@@ -23,8 +23,9 @@ const TOPIC_HUES: Record<Topic, number> = {
 };
 const READING_ICONS = { notYet: Ear, starting: Sprout, confident: GraduationCap };
 
-/** The first and last tiles stand for "or younger" and "or older". */
-const AGES = [2, 3, 4, 5, 6, 7, 8, 9];
+/** The first and last tiles stand for "under 2" and "over 8". */
+const AGES = [1, 2, 3, 4, 5, 6, 7, 8, 9];
+const AGE_SIGNS: Record<number, string> = { 1: "< 2", 9: "> 8" };
 
 const STEPS = ["name", "age", "listens", "reads", "interests", "styles", "books", "more"] as const;
 type Step = (typeof STEPS)[number];
@@ -49,11 +50,15 @@ const EMPTY: Draft = {
 };
 const toDraft = ({ id, ...child }: Child): Draft => ({ ...child, newBooks: [], notes: child.notes ?? "" });
 
-const spoken = (d: Draft) => LANGUAGES.filter((l) => d.languages[l].exposure !== "none");
+/** Until they say otherwise: Spanish at home, English at a bilingual school. Shown as an assumption. */
+const ASSUMED = { es: "dominant", en: "regular" } as const;
+const exposure = (d: Draft, l: Language) => d.languages[l].exposure ?? ASSUMED[l];
+const assumed = (d: Draft) => LANGUAGES.some((l) => !d.languages[l].exposure);
+const spoken = (d: Draft) => LANGUAGES.filter((l) => exposure(d, l) !== "none");
 const done: Record<Step, (d: Draft) => boolean> = {
   name: (d) => d.nickname.trim() !== "",
   age: (d) => d.birthYear !== null,
-  listens: (d) => LANGUAGES.every((l) => d.languages[l].exposure) && spoken(d).length > 0,
+  listens: (d) => spoken(d).length > 0,
   reads: (d) => spoken(d).every((l) => d.languages[l].reading),
   interests: (d) => d.interests.length > 0,
   styles: (d) => d.styles.length > 0,
@@ -139,7 +144,7 @@ export function ProfileBuilder({ child, works, onSave, onCancel }: {
         // If a later step fails, trying again must not add this book twice.
         set({ favouriteWorkIds, newBooks: draft.newBooks.slice(i + 1) });
       }
-      const language = (l: Language) => ({ exposure: draft.languages[l].exposure ?? "none", reading: draft.languages[l].reading ?? "notYet" });
+      const language = (l: Language) => ({ exposure: exposure(draft, l), reading: draft.languages[l].reading ?? "notYet" });
       await onSave({
         nickname: name, birthYear: draft.birthYear!, languages: { es: language("es"), en: language("en") },
         interests: draft.interests, styles: draft.styles, favouriteWorkIds, favouriteAuthors: draft.favouriteAuthors, notes: draft.notes.trim() || null,
@@ -153,7 +158,7 @@ export function ProfileBuilder({ child, works, onSave, onCancel }: {
   const values: Record<Step, string[]> = {
     name: name ? [name] : [],
     age: draft.birthYear === null ? [] : [t.build.ageRange[new Date().getFullYear() - draft.birthYear] ?? t.family.age(new Date().getFullYear() - draft.birthYear)],
-    listens: LANGUAGES.flatMap((l) => { const v = draft.languages[l].exposure; return v ? [`${t.bookLanguage[l]}: ${t.family.exposures[v].toLowerCase()}`] : []; }),
+    listens: LANGUAGES.map((l) => `${t.bookLanguage[l]}: ${t.build.exposures[exposure(draft, l)].toLowerCase()}`),
     reads: spoken(draft).flatMap((l) => { const v = draft.languages[l].reading; return v ? [`${t.bookLanguage[l]}: ${t.family.readings[v].toLowerCase()}`] : []; }),
     interests: draft.interests.map((v) => t.topics[v]),
     styles: draft.styles.map((v) => t.traits[v]),
@@ -186,7 +191,7 @@ export function ProfileBuilder({ child, works, onSave, onCancel }: {
   if (view === "talk") {
     return (
       <div className="builder" ref={top} tabIndex={-1}>
-        <Talk draft={draft} onBack={() => setView(messages.length || child || missing(draft).length < STEPS.length - 1 ? "summary" : "start")}
+        <Talk draft={draft} onBack={() => setView(messages.length || child || draft !== EMPTY ? "summary" : "start")}
           onHeard={(heard) => {
             setDraft((d) => merge(d, heard, works));
             setMessages((m) => [...m, heard.text]);
@@ -220,7 +225,7 @@ export function ProfileBuilder({ child, works, onSave, onCancel }: {
                     <strong>{t.build.short[s]}</strong>
                     {values[s].length ? <span>{values[s].join(" · ")}</span> : <span className="muted">{s === "more" ? t.build.optional : t.build.tapToAnswer}</span>}
                   </span>
-                  {complete ? <Check size={18} className="ok" aria-hidden="true" /> : s !== "more" && <span className="tag">{t.build.missing}</span>}
+                  {complete && s === "listens" && assumed(draft) ? <span className="tag">{t.build.assumed}</span> : complete ? <Check size={18} className="ok" aria-hidden="true" /> : s !== "more" && <span className="tag">{t.build.missing}</span>}
                 </button>
               </li>
             );
@@ -243,6 +248,10 @@ export function ProfileBuilder({ child, works, onSave, onCancel }: {
   const index = STEPS.indexOf(view);
   const complete = done[view](draft);
   const next = () => {
+    // Moving on accepts the sliders as they stand.
+    if (view === "listens") {
+      setDraft((d) => ({ ...d, languages: { es: { ...d.languages.es, exposure: exposure(d, "es") }, en: { ...d.languages.en, exposure: exposure(d, "en") } } }));
+    }
     if (!touring || index === STEPS.length - 1) return setView("summary");
     setView(STEPS[index + 1]);
   };
@@ -315,7 +324,7 @@ function Talk({ draft, onHeard, onBack }: { draft: Draft; onHeard: (heard: Heard
       <ul className="prompts">
         {STEPS.map((s) => {
           const Icon = STEP_ICONS[s];
-          const known = done[s](draft);
+          const known = done[s](draft) && !(s === "listens" && assumed(draft));
           return (
             <li key={s} className={known ? "known" : ""}>
               <span className="fact-icon">{known ? <Check size={18} aria-hidden="true" /> : <Icon size={18} aria-hidden="true" />}</span>
@@ -377,26 +386,36 @@ function StepFields({ step, draft, set, works }: { step: Step; draft: Draft; set
         <div className="ages">
           {AGES.map((n) => (
             // An exact age they told us, such as 11, survives a tap on the tile it already belongs to.
-            <button type="button" key={n} className={t.build.ageRange[n] ? "range" : ""} aria-pressed={tile === n} aria-label={t.build.ageRange[n] ?? t.build.years(n)}
-              onClick={() => tile !== n && set({ birthYear: year - n })}>{t.build.ageRange[n] ?? n}</button>
+            <button type="button" key={n} aria-pressed={tile === n} aria-label={t.build.ageRange[n] ?? t.build.years(n)}
+              onClick={() => tile !== n && set({ birthYear: year - n })}>{AGE_SIGNS[n] ?? n}</button>
           ))}
         </div>
       );
     }
-    case "listens":
-      return LANGUAGES.map((l) => (
-        <fieldset key={l}>
-          <legend className="big-legend">{t.bookLanguage[l]}</legend>
-          <div className="options">
-            {EXPOSURES.map((v, i) => (
-              <button type="button" key={v} aria-pressed={draft.languages[l].exposure === v} onClick={() => setLanguage(l, { exposure: v, ...(v === "none" && { reading: "notYet" }) })}>
-                <span className="amount" aria-hidden="true">{[0, 1, 2].map((n) => <i key={n} className={n < 3 - i ? "on" : ""} />)}</span>
-                {t.build.exposures[v]}
-              </button>
-            ))}
-          </div>
-        </fieldset>
-      ));
+    case "listens": {
+      // From nothing on the left to native on the right.
+      const levels = [...EXPOSURES].reverse();
+      return (
+        <>
+          {LANGUAGES.map((l) => {
+            const value = exposure(draft, l);
+            return (
+              <label className="slider" key={l}>
+                <span className="big-legend">{t.bookLanguage[l]}</span>
+                <strong>{t.build.exposures[value]}</strong>
+                <input type="range" min={0} max={levels.length - 1} step={1} value={levels.indexOf(value)} aria-label={t.bookLanguage[l]} aria-valuetext={t.build.exposures[value]}
+                  onChange={(e) => {
+                    const v = levels[Number(e.target.value)];
+                    setLanguage(l, { exposure: v, ...(v === "none" && { reading: "notYet" }) });
+                  }} />
+                <span className="ends" aria-hidden="true"><span>{t.build.least}</span><span>{t.build.most}</span></span>
+              </label>
+            );
+          })}
+          <p className="muted">{t.build.moreLanguages}</p>
+        </>
+      );
+    }
     case "reads":
       return spoken(draft).map((l) => (
         <fieldset key={l}>

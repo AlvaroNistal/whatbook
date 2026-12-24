@@ -89,7 +89,7 @@ A profile can be made by talking, one question at a time, or both (`apps/web/src
 
 - A recording takes two OpenAI calls (transcription with `gpt-transcribe`, then matching to the profile); text takes one. Both count towards the daily limits.
 - Neither the recording nor the transcript is stored. Nothing is saved until the parent confirms the summary.
-- Anything not said stays empty and is shown as missing. More messages add to it: single answers are replaced, lists grow.
+- Anything not said stays empty and is shown as missing, except languages: Spanish is assumed native and English regular, marked as an assumption until confirmed. More messages add to it: single answers are replaced, lists grow.
 - The preview does not record; it replays two sample answers and says so.
 
 ## Adding books
