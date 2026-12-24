@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import {
   Backpack, Bone, BookHeart, BookOpen, Cake, Check, Cookie, Ear, FlaskConical, Ghost, GraduationCap, House, Keyboard, Languages,
-  Leaf, MessageCircle, Mic, Moon, Palette, PawPrint, Rocket, Smile, Sparkles, Sprout, Square, WandSparkles, Waves, X, type LucideIcon,
+  Leaf, MessageCircle, Mic, Minus, Moon, Palette, PawPrint, Plus, Rocket, Smile, Sparkles, Sprout, Square, WandSparkles, Waves, X, type LucideIcon,
 } from "lucide-react";
 import {
   bestMatch, EXPOSURES, fold, LANGUAGES, primaryEdition, READING_LEVELS, STYLES, TOPICS,
@@ -23,9 +23,10 @@ const TOPIC_HUES: Record<Topic, number> = {
 };
 const READING_ICONS = { notYet: Ear, starting: Sprout, confident: GraduationCap };
 
-/** The first and last tiles stand for "or less" and "or more". */
-const AGES = [2, 3, 4, 5, 6, 7, 8];
-const AGE_SIGNS: Record<number, string> = { 2: "2−", 8: "8+" };
+/** The buttons go from "2 or less" to "8 or more"; an exact age outside that can be typed or said. */
+const YOUNGEST = 2;
+const OLDEST = 8;
+const FIRST_AGE = 5;
 
 const STEPS = ["name", "age", "listens", "reads", "interests", "styles", "books", "more"] as const;
 type Step = (typeof STEPS)[number];
@@ -246,9 +247,10 @@ export function ProfileBuilder({ child, works, onSave, onCancel }: {
   }
 
   const index = STEPS.indexOf(view);
-  const complete = done[view](draft);
+  const complete = view === "age" || done[view](draft);
   const next = () => {
-    // Moving on accepts the sliders as they stand.
+    // Moving on accepts the age and the sliders as they stand.
+    if (view === "age" && draft.birthYear === null) set({ birthYear: new Date().getFullYear() - FIRST_AGE });
     if (view === "listens") {
       setDraft((d) => ({ ...d, languages: { es: { ...d.languages.es, exposure: exposure(d, "es") }, en: { ...d.languages.en, exposure: exposure(d, "en") } } }));
     }
@@ -369,6 +371,31 @@ function Tile({ on, icon: Icon, hue, onClick, children }: { on: boolean; icon?: 
   );
 }
 
+function AgeField({ age, onChange }: { age: number; onChange: (age: number) => void }) {
+  const { t } = useI18n();
+  /** While typing, the field may be empty; otherwise it shows the age. */
+  const [typed, setTyped] = useState<string | null>(null);
+  const step = (by: number) => {
+    setTyped(null);
+    onChange(age + by);
+  };
+  return (
+    <div className="stepper">
+      <button type="button" aria-label={t.build.younger} disabled={age <= YOUNGEST} onClick={() => step(-1)}><Minus size={30} aria-hidden="true" /></button>
+      <label>
+        <input type="number" inputMode="numeric" name="age" min={0} max={18} required aria-label={t.build.short.age} value={typed ?? age}
+          onChange={(e) => {
+            setTyped(e.target.value);
+            if (e.target.value && e.target.validity.valid) onChange(Number(e.target.value));
+          }}
+          onBlur={(e) => e.target.validity.valid && setTyped(null)} />
+        <span aria-live="polite">{t.build.ageUnit(age)}</span>
+      </label>
+      <button type="button" aria-label={t.build.older} disabled={age >= OLDEST} onClick={() => step(1)}><Plus size={30} aria-hidden="true" /></button>
+    </div>
+  );
+}
+
 function StepFields({ step, draft, set, works }: { step: Step; draft: Draft; set: (patch: Partial<Draft>) => void; works: Work[] }) {
   const { t } = useI18n();
   const [query, setQuery] = useState("");
@@ -379,19 +406,8 @@ function StepFields({ step, draft, set, works }: { step: Step; draft: Draft; set
   switch (step) {
     case "name":
       return <input className="big" name="nickname" aria-label={t.family.nickname} value={draft.nickname} onChange={(e) => set({ nickname: e.target.value })} maxLength={40} autoComplete="off" autoFocus />;
-    case "age": {
-      const age = draft.birthYear === null ? null : year - draft.birthYear;
-      const tile = age === null ? null : Math.min(Math.max(age, AGES[0]), AGES[AGES.length - 1]);
-      return (
-        <div className="ages">
-          {AGES.map((n) => (
-            // An exact age they told us, such as 11, survives a tap on the tile it already belongs to.
-            <button type="button" key={n} aria-pressed={tile === n} aria-label={t.build.ageRange[n] ?? t.build.years(n)}
-              onClick={() => tile !== n && set({ birthYear: year - n })}>{AGE_SIGNS[n] ?? n}</button>
-          ))}
-        </div>
-      );
-    }
+    case "age":
+      return <AgeField age={draft.birthYear === null ? FIRST_AGE : year - draft.birthYear} onChange={(age) => set({ birthYear: year - age })} />;
     case "listens": {
       // From nothing on the left to native on the right.
       const levels = [...EXPOSURES].reverse();

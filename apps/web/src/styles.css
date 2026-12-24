@@ -208,9 +208,12 @@ section + .lookup { margin-top: 32px; }
 .builder-bar button { flex: 1; min-height: 50px; gap: 8px; }
 .builder-bar .primary { flex: 1.4; }
 input.big { font-family: var(--serif); font-size: 1.8rem; padding: 16px; text-align: center; border-radius: 16px; }
-.ages { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }
-.ages button:last-child { grid-column: span 2; }
-.ages button { min-height: 84px; font-family: var(--serif); font-size: 1.7rem; border-radius: 18px; padding: 0; }
+.stepper { display: flex; align-items: center; justify-content: center; gap: 16px; margin: 32px 0; }
+.stepper button { flex: none; margin-bottom: 30px; width: 68px; height: 68px; padding: 0; border-radius: 50%; border-width: 2px; border-color: var(--accent); color: var(--accent); }
+.stepper button:disabled { border-color: var(--line); color: var(--muted); opacity: 0.5; }
+.stepper label { margin: 0; text-align: center; min-width: 116px; }
+.stepper input { appearance: textfield; width: 116px; height: 104px; margin: 0 auto 6px; display: block; padding: 0; text-align: center; font-family: var(--serif); font-size: 3.6rem; border-radius: 24px; }
+.stepper input::-webkit-inner-spin-button { appearance: none; margin: 0; }
 .big-legend { font-family: var(--serif); font-size: 1.2rem; font-weight: 560; margin-top: 12px; }
 .slider { display: block; padding: 14px 18px 16px; margin-bottom: 12px; background: var(--card); border: 1px solid var(--line); border-radius: 18px; }
 .slider .big-legend { display: block; margin: 0; color: var(--ink); }
