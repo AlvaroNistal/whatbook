@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useState } from "react";
-import { Bookmark, X } from "lucide-react";
+import { Bookmark, Check, X } from "lucide-react";
 import { Link, useSearchParams } from "react-router-dom";
 import {
   primaryEdition, RATINGS,
-  type Child, type DismissReason, type Feedback, type FeedbackPatch, type Rating, type Reason, type Recommendation, type Section, type Work,
+  type Child, type DismissReason, type Edition, type Feedback, type FeedbackPatch, type Rating, type Reason, type Recommendation, type Section, type Work,
 } from "@whatbook/shared";
 import { api, ApiError } from "../api";
 import { Cover } from "../components/Cover";
@@ -24,9 +24,9 @@ export function Discover() {
   const wanted = params.get("para");
   const [data, setData] = useState<Data | null>(null);
   const [error, setError] = useState<ApiError | null>(null);
-  /** The book whose card is asking why it is being dismissed. */
-  const [asking, setAsking] = useState<string | null>(null);
-  const [notice, setNotice] = useState<{ workId: string; reason: DismissReason; targets: string[] } | null>(null);
+  /** The card showing a quick question instead of its buttons. "owned" is the answer to the first one. */
+  const [asking, setAsking] = useState<{ workId: string; step: "whyNot" | "have" | "opinion"; owned?: boolean } | null>(null);
+  const [notice, setNotice] = useState<{ text: string; undo: () => Promise<unknown> } | null>(null);
 
   const load = useCallback(async () => {
     try {
@@ -115,16 +115,36 @@ export function Discover() {
     }
   }
   const mark = (workId: string, patch: FeedbackPatch) =>
-    act(() => Promise.all(targets.map((id) => api.setFeedback(id, workId, patch))));
+    act(() => setAll(workId, patch));
 
-  const dismiss = async (workId: string, dismissReason: DismissReason) => {
+  /** Applies an answer from a card and offers to undo it. */
+  async function answer(action: () => Promise<unknown>, text: string, undo: () => Promise<unknown>) {
     setAsking(null);
-    if (await mark(workId, { dismissed: true, dismissReason })) setNotice({ workId, reason: dismissReason, targets });
-  };
-  const undo = () => {
-    const { workId, targets: ids } = notice!;
-    setNotice(null);
-    act(() => Promise.all(ids.map((id) => api.setFeedback(id, workId, { dismissed: false }))));
+    if (await act(action)) setNotice({ text, undo });
+  }
+  const setAll = (workId: string, patch: FeedbackPatch) =>
+    Promise.all(targets.map((id) => api.setFeedback(id, workId, patch)));
+  const dismiss = (workId: string, dismissReason: DismissReason) =>
+    answer(
+      () => setAll(workId, { dismissed: true, dismissReason }),
+      t.discover.learned[dismissReason],
+      () => setAll(workId, { dismissed: false }),
+    );
+  /** Records owning and an opinion together, so neither answer hides the card before the other. */
+  const know = (edition: Edition, owned: boolean, rating: Rating | null) => {
+    const own = (value: boolean) => api.updateEdition(edition.workId, edition.id, { ...edition, owned: value });
+    const newlyOwned = owned && !edition.owned;
+    return answer(
+      async () => {
+        if (newlyOwned) await own(true);
+        if (rating) await setAll(edition.workId, { rating });
+      },
+      rating && childId ? t.discover.noted(nameOf(childId), t.ratings[rating]) : t.discover.addedHome,
+      async () => {
+        if (newlyOwned) await own(false);
+        if (rating) await setAll(edition.workId, { rating: null });
+      },
+    );
   };
 
   const marked = (key: "saved" | "dismissed") => [
@@ -133,6 +153,23 @@ export function Discover() {
   const reasonFor = (workId: string) => feedback.find((f) => f.workId === workId && f.dismissed && targets.includes(f.childId))?.dismissReason;
   const saved = marked("saved");
   const dismissed = marked("dismissed");
+
+  function question(edition: Edition): { title: string; options: [string, () => void][] } {
+    const { workId, step, owned = false } = asking!;
+    if (step === "whyNot") {
+      const reasons = ["topic", "tooEasy", "tooHard", edition.language === "es" ? "languageEs" : "languageEn", "other"] as const;
+      return { title: t.discover.whyNot, options: reasons.map((r) => [t.discover.dismissReasons[r], () => dismiss(workId, r)]) };
+    }
+    if (step === "have") {
+      // An opinion belongs to one child, so the shared view only records owning.
+      if (!childId) return { title: t.discover.haveIt, options: [[t.discover.yesHome, () => know(edition, true, null)]] };
+      const next = (value: boolean) => () => setAsking({ workId, step: "opinion", owned: value });
+      return { title: t.discover.haveIt, options: [[t.discover.yesHome, next(true)], [t.discover.notHome, next(false)]] };
+    }
+    const options: [string, () => void][] = RATINGS.map((r) => [t.ratings[r], () => know(edition, owned, r)]);
+    if (owned && !edition.owned) options.push([t.discover.unread, () => know(edition, true, null)]);
+    return { title: t.discover.opinion(nameOf(childId!)), options };
+  }
 
   function card(item: Recommendation) {
     const work = workById.get(item.workId)!;
@@ -146,7 +183,8 @@ export function Discover() {
           <Cover edition={edition} author={work.author} />
         </Link>
         <div className="rec-body">
-          <span className={`label ${item.label}`}>{t.discover.labels[item.label]}</span>
+          {/* Only the two ends of the scale are worth a label. */}
+          {item.label !== "explore" && <span className={`label ${item.label}`}>{t.discover.labels[item.label]}</span>}
           <h3><Link to={`/biblioteca/${work.id}`} lang={edition.language}>{edition.title}</Link></h3>
           <p className="muted">
             {[work.author, t.bookLanguage[edition.language]].filter(Boolean).join(" · ")}
@@ -167,37 +205,20 @@ export function Discover() {
             </details>
           )}
         </div>
-        {asking === work.id ? (
-          <div className="why-not" role="group" aria-label={t.discover.whyNot}>
-            <strong>{t.discover.whyNot}</strong>
-            <button className="close" aria-label={t.form.cancel} onClick={() => setAsking(null)}>
-              <X size={18} aria-hidden="true" />
-            </button>
-            <div className="chips">
-              {(["topic", "tooEasy", "tooHard", edition.language === "es" ? "languageEs" : "languageEn", "other"] as const).map((reason) => (
-                <button key={reason} onClick={() => dismiss(work.id, reason)}>{t.discover.dismissReasons[reason]}</button>
-              ))}
-            </div>
-          </div>
+        {asking?.workId === work.id ? (
+          <Question key={asking.step} {...question(edition)} cancel={t.form.cancel} onCancel={() => setAsking(null)} />
         ) : (
           <div className="actions">
             <button aria-pressed={isSaved} onClick={() => mark(work.id, { saved: !isSaved })}>
               <Bookmark size={16} fill={isSaved ? "currentColor" : "none"} aria-hidden="true" /> {t.discover.save}
             </button>
-            <button onClick={() => setAsking(work.id)}>
+            <button onClick={() => setAsking({ workId: work.id, step: "whyNot" })}>
               <X size={16} aria-hidden="true" /> {t.discover.dismiss}
             </button>
             {(childId || !edition.owned) && (
-              <select aria-label={`${t.discover.known}: ${edition.title}`} value=""
-                onChange={(e) =>
-                  e.target.value === "own"
-                    ? act(() => api.updateEdition(work.id, edition.id, { ...edition, owned: true }))
-                    : mark(work.id, { rating: e.target.value as Rating })
-                }>
-                <option value="" disabled>{t.discover.known}</option>
-                {!edition.owned && <option value="own">{t.discover.own}</option>}
-                {childId && RATINGS.map((r) => <option key={r} value={r}>{t.ratings[r]}</option>)}
-              </select>
+              <button onClick={() => setAsking({ workId: work.id, step: edition.owned ? "opinion" : "have", owned: edition.owned })}>
+                <Check size={16} aria-hidden="true" /> {t.discover.known}
+              </button>
             )}
           </div>
         )}
@@ -247,10 +268,28 @@ export function Discover() {
       {shelf(t.discover.dismissedList, dismissed, t.discover.restore, { dismissed: false })}
       {notice && (
         <div className="notice" role="status">
-          {t.discover.learned[notice.reason]}
-          <button onClick={undo}>{t.discover.undo}</button>
+          {notice.text}
+          <button onClick={() => {
+            setNotice(null);
+            act(notice.undo);
+          }}>{t.discover.undo}</button>
         </div>
       )}
     </>
+  );
+}
+
+/** A question answered with one tap, shown in place of a card's buttons. */
+function Question(props: { title: string; options: [string, () => void][]; cancel: string; onCancel: () => void }) {
+  return (
+    <div className="question" role="group" aria-label={props.title}>
+      <strong>{props.title}</strong>
+      <button className="close" aria-label={props.cancel} onClick={props.onCancel}>
+        <X size={18} aria-hidden="true" />
+      </button>
+      <div className="chips">
+        {props.options.map(([label, choose]) => <button key={label} onClick={choose}>{label}</button>)}
+      </div>
+    </div>
   );
 }

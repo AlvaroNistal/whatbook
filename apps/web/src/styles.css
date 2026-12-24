@@ -124,12 +124,15 @@ fieldset .chips { margin: 0; }
 .rec summary { cursor: pointer; padding: 6px 0; }
 .rec p.why { margin: 6px 0 2px; }
 
-.rec .actions, .why-not { grid-column: 1 / -1; }
-.rec .actions { flex-wrap: nowrap; margin: 0; }
-.rec .actions button, .rec .actions select { flex: 1 1 0; min-width: 0; min-height: 44px; padding: 6px 8px; gap: 6px; font-size: 0.85rem; white-space: nowrap; }
-.why-not { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; border-top: 1px solid var(--line); padding-top: 8px; }
-.why-not .close { border: 0; width: 44px; padding: 0; }
-.why-not .chips { width: 100%; margin: 4px 0 0; }
-.why-not .chips button { min-height: 44px; font-size: 0.88rem; padding: 6px 14px; }
+.rec .actions, .question { grid-column: 1 / -1; }
+.rec .actions { flex-wrap: nowrap; gap: 6px; margin: 0; }
+.rec .actions button { flex: 1 1 auto; min-height: 44px; padding: 6px; gap: 5px; font-size: 0.8rem; white-space: nowrap; }
+.question { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; border-top: 1px solid var(--line); padding-top: 8px; }
+.question .close { border: 0; width: 44px; padding: 0; }
+.question .chips { width: 100%; margin: 4px 0 0; }
+.question .chips button { min-height: 44px; font-size: 0.88rem; padding: 6px 14px; }
 .notice { position: fixed; z-index: 20; left: 16px; right: 16px; bottom: calc(76px + env(safe-area-inset-bottom)); max-width: 480px; margin: 0 auto; display: flex; align-items: center; justify-content: space-between; gap: 12px; background: var(--ink); color: var(--paper); border-radius: var(--radius); padding: 8px 8px 8px 16px; font-size: 0.9rem; }
 .notice button { background: transparent; color: inherit; border-color: #6b645a; }
+@media (max-width: 385px) {
+  .rec .actions { flex-wrap: wrap; }
+}
