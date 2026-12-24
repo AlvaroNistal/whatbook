@@ -8,6 +8,7 @@ import { api, ApiError } from "../api";
 import { Choices, Pills } from "../components/Choices";
 import { Cover } from "../components/Cover";
 import { FormCard } from "../components/Forms";
+import { History } from "../components/History";
 import { useI18n } from "../i18n";
 
 const ageOf = (child: Child) => new Date().getFullYear() - child.birthYear;
@@ -170,6 +171,8 @@ export function ChildPage() {
 
       {child.favouriteAuthors.length > 0 && <><h2>{t.family.authors}</h2><p>{child.favouriteAuthors.join(", ")}</p></>}
       {child.notes && <><h2>{t.family.notes}</h2><p className="notes">{child.notes}</p></>}
+
+      <History childId={child.id} works={works} />
 
       <div className="danger-zone">
         <button className="danger" onClick={() => {

@@ -30,7 +30,7 @@ pnpm build
 1. Shell, navigation, design system, works and editions (done)
 2. Family profiles and sample data with Book DNA (done)
 3. Book details, ISBN lookup, covers, shelves, reading status
-4. Discover feed and recommendations
+4. Discover feed and recommendations (done, ahead of stage 3)
 5. Explore and mobile polish
 
 ## Sample data
@@ -39,10 +39,19 @@ A new, empty database is filled with two children (Leo and Grace) and 28 real bo
 Ages and Book DNA are estimates. ISBNs, publishers and translators are left empty, and titles
 and credits still need checking against a catalogue. Set `SAMPLE_DATA=false` to start empty.
 
+## Recommendations
+
+Rule-based, in `packages/shared/src/recommend.ts`; no AI model is involved. It scores Book DNA
+against a child's interests, story tastes, favourites, favourite authors and ratings, and only
+states a reason when the data supports it. Owning a book does not count as liking it.
+The weights are first guesses, to be tuned with parents.
+
 ## API
 
 - `GET /api/works?q=` search by title, ISBN, author or illustrator, ignoring accents
 - `POST /api/works`, `GET|PATCH|DELETE /api/works/:id`
+- `GET /api/children/:id/feed`, `GET /api/feed/together`
+- `GET /api/feedback`, `PUT /api/children/:id/feedback/:workId`
 - `GET|POST /api/children`, `GET|PATCH|DELETE /api/children/:id`
 - `POST /api/works/:id/editions`, `PATCH|DELETE /api/works/:id/editions/:editionId`
 

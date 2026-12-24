@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { parseDna, summarizeFavourites, type Child, type Work } from "@whatbook/shared";
+import { parseDna, summarizeFavourites, type Child, type Section, type Work } from "@whatbook/shared";
 import { seedOnce } from "./seed.js";
 import { createApp } from "./app.js";
 import { createChildStore } from "./children.js";
@@ -128,4 +128,52 @@ test("only summarizes a pattern from at least two favourites", () => {
   assert.deepEqual(summarizeFavourites([dna]).topics, []);
   const both = summarizeFavourites([dna, dna, null]);
   assert.deepEqual([both.books, both.topics, both.traits], [2, ["animals"], ["humour"]]);
+});
+
+test("recommends from explicit signals, explains truthfully and obeys feedback", async () => {
+  const db = openDatabase(":memory:");
+  const works = createWorkStore(db);
+  const kids = createChildStore(db);
+  seedOnce(db, works, kids);
+  const app = createApp(works, kids);
+  const [leo] = kids.list();
+  const feed = async () => (await (await app.request(`/api/children/${leo.id}/feed`)).json()) as Section[];
+  const all = (sections: Section[]) => sections.flatMap((s) => s.items);
+
+  const first = await feed();
+  assert.ok(first.some((s) => s.key === "forYou"));
+  const ids = all(first).map((i) => i.workId);
+  assert.equal(new Set(ids).size, ids.length, "a book appears once per feed");
+
+  for (const item of all(first)) {
+    const work = works.get(item.workId)!;
+    for (const reason of item.because[0].reasons) {
+      if (reason.kind === "interest") assert.ok(reason.topics.every((t) => leo.interests.includes(t) && work.dna!.topics.includes(t)));
+      if (reason.kind === "style") assert.ok(reason.traits.every((t) => work.dna!.traits[t] >= 2));
+    }
+  }
+  for (const section of first) {
+    for (const item of section.items) {
+      const edition = works.get(item.workId)!.editions.find((e) => e.id === item.editionId)!;
+      if (section.key === "forYou" || section.key === "translation") assert.equal(edition.owned, false);
+      if (section.key === "english") assert.equal(edition.language, "en");
+      if (section.key === "atHome") assert.equal(edition.owned, true);
+    }
+  }
+
+  const [dismissed, rated] = ids;
+  const put = (workId: string, body: unknown) => send(app, `/api/children/${leo.id}/feedback/${workId}`, "PUT", body);
+  assert.equal((await put(dismissed, { dismissed: true })).status, 200);
+  await put(rated, { rating: "notForUs" });
+  const after = all(await feed()).map((i) => i.workId);
+  assert.ok(!after.includes(dismissed) && !after.includes(rated));
+  await put(dismissed, { dismissed: false });
+  assert.ok(all(await feed()).some((i) => i.workId === dismissed), "restoring brings it back");
+  assert.equal((await put(rated, { rating: "amazing" })).status, 400);
+
+  const together = (await (await app.request("/api/feed/together")).json()) as Section[];
+  assert.ok(together[0].items.every((i) => i.because.length === 2 && i.because.every((b) => b.reasons.length)));
+
+  kids.update(leo.id, { ...leo, languages: { ...leo.languages, en: { exposure: "none", reading: "notYet" } } });
+  assert.ok(all(await feed()).every((i) => works.get(i.workId)!.editions.find((e) => e.id === i.editionId)!.language === "es"));
 });

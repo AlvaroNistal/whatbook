@@ -6,6 +6,7 @@ import { optionalAge, optionalText, record, ValidationError } from "./validate.j
 
 export * from "./child.js";
 export * from "./dna.js";
+export * from "./recommend.js";
 export * from "./validate.js";
 
 /** A physical or published form of a work: one language, one publisher, one ISBN. */

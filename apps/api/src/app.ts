@@ -1,5 +1,5 @@
 import { Hono, type Context } from "hono";
-import { parseChildInput, parseEditionInput, parseNewWorkInput, parseWorkInput, ValidationError } from "@whatbook/shared";
+import { buildFeed, buildTogether, parseChildInput, parseFeedbackPatch, parseEditionInput, parseNewWorkInput, parseWorkInput, ValidationError } from "@whatbook/shared";
 import type { ChildStore } from "./children.js";
 import type { WorkStore } from "./works.js";
 
@@ -84,6 +84,17 @@ export function createApp(store: WorkStore, children: ChildStore) {
     children.remove(findChild(c).id);
     return c.body(null, 204);
   });
+
+  app.get("/api/feedback", (c) => c.json(children.feedback()));
+  app.put("/api/children/:id/feedback/:workId", async (c) => {
+    const child = findChild(c);
+    const work = store.get(c.req.param("workId"));
+    if (!work) throw new ValidationError("notFound");
+    const patch = parseFeedbackPatch(await readJson(c.req.raw));
+    return c.json(children.setFeedback(child.id, work.id, patch));
+  });
+  app.get("/api/children/:id/feed", (c) => c.json(buildFeed(findChild(c), store.list(), children.feedback())));
+  app.get("/api/feed/together", (c) => c.json(buildTogether(children.list(), store.list(), children.feedback())));
 
   return app;
 }

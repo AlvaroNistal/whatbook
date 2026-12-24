@@ -4,6 +4,7 @@ import { LANGUAGES } from "@whatbook/shared";
 import { I18nProvider, useI18n } from "./i18n";
 import { BookPage } from "./pages/BookPage";
 import { ComingSoon } from "./pages/ComingSoon";
+import { Discover } from "./pages/Discover";
 import { ChildPage, Family, NewChild } from "./pages/Family";
 import { Library, NewBook } from "./pages/Library";
 import "@fontsource-variable/fraunces";
@@ -49,7 +50,7 @@ function Shell() {
       </header>
       <main>
         <Routes>
-          <Route path="/" element={<ComingSoon section="discover" />} />
+          <Route path="/" element={<Discover />} />
           <Route path="/explorar" element={<ComingSoon section="explore" />} />
           <Route path="/biblioteca" element={<Library />} />
           <Route path="/biblioteca/nuevo" element={<NewBook />} />

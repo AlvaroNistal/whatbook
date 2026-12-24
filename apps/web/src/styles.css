@@ -95,3 +95,29 @@ fieldset .chips { margin: 0; }
 .meter { display: inline-flex; gap: 3px; }
 .meter i { width: 14px; height: 6px; border-radius: 3px; background: var(--line); }
 .meter i.on { background: var(--accent); }
+
+.recs { list-style: none; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(420px, 100%), 1fr)); gap: 16px; }
+.rec { display: grid; grid-template-columns: 112px 1fr; gap: 16px; align-content: start; }
+.rec-cover { text-decoration: none; }
+.rec-cover .cover { padding: 10px 8px 8px 14px; }
+.rec-cover .cover-title { font-size: 0.95rem; }
+.rec-cover .cover-author { font-size: 0.65rem; }
+.rec-body { min-width: 0; }
+.rec h3 { font-family: var(--serif); font-weight: 560; font-size: 1.15rem; line-height: 1.25; margin: 4px 0; }
+.rec h3 a { text-decoration: none; }
+.rec p { margin: 4px 0; }
+.label { font-size: 0.72rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted); }
+.label.strong { color: var(--accent); }
+.label.different { color: #2f5f63; }
+.why { font-size: 0.95rem; margin: 8px 0; }
+.rec .actions { margin-top: 8px; }
+.rec .actions button, .rec .actions select { font-size: 0.85rem; min-height: 40px; padding: 6px 12px; }
+.rec .actions select { width: auto; max-width: 100%; }
+.list { list-style: none; padding: 0; max-width: 560px; }
+.list li { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 8px 0; border-bottom: 1px solid var(--line); }
+.list select { width: auto; }
+@media (max-width: 420px) {
+  .rec { grid-template-columns: 84px 1fr; gap: 12px; }
+  .rec-cover .cover-title { font-size: 0.75rem; }
+  .rec-cover .cover-author { display: none; }
+}

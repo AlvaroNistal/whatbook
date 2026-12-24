@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import type { DatabaseSync } from "node:sqlite";
-import type { Child, ChildInput } from "@whatbook/shared";
+import type { Child, ChildInput, Feedback, FeedbackPatch } from "@whatbook/shared";
 
 export function createChildStore(db: DatabaseSync) {
   const toChild = (r: { id: string; data: string }): Child => ({ id: r.id, ...(JSON.parse(r.data) as ChildInput) });
@@ -23,6 +23,25 @@ export function createChildStore(db: DatabaseSync) {
     },
     remove(id: string): void {
       db.prepare("DELETE FROM children WHERE id = ?").run(id);
+    },
+    feedback(): Feedback[] {
+      const rows = db.prepare("SELECT * FROM feedback").all() as Record<string, string | number | null>[];
+      return rows.map((r) => ({
+        childId: r.child_id as string,
+        workId: r.work_id as string,
+        saved: r.saved === 1,
+        dismissed: r.dismissed === 1,
+        rating: r.rating as Feedback["rating"],
+      }));
+    },
+    setFeedback(childId: string, workId: string, patch: FeedbackPatch): Feedback {
+      const current = store.feedback().find((f) => f.childId === childId && f.workId === workId);
+      const next: Feedback = { saved: false, dismissed: false, rating: null, ...current, ...patch, childId, workId };
+      db.prepare(
+        `INSERT INTO feedback (child_id, work_id, saved, dismissed, rating) VALUES (?, ?, ?, ?, ?)
+         ON CONFLICT (child_id, work_id) DO UPDATE SET saved = excluded.saved, dismissed = excluded.dismissed, rating = excluded.rating`,
+      ).run(childId, workId, next.saved ? 1 : 0, next.dismissed ? 1 : 0, next.rating);
+      return next;
     },
     forgetWork(workId: string): void {
       for (const { id, ...child } of store.list()) {

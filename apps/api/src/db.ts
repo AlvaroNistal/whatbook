@@ -31,6 +31,14 @@ export function openDatabase(path: string): DatabaseSync {
       id   TEXT PRIMARY KEY,
       data TEXT NOT NULL
     );
+    CREATE TABLE IF NOT EXISTS feedback (
+      child_id  TEXT NOT NULL REFERENCES children (id) ON DELETE CASCADE,
+      work_id   TEXT NOT NULL REFERENCES works (id) ON DELETE CASCADE,
+      saved     INTEGER NOT NULL DEFAULT 0,
+      dismissed INTEGER NOT NULL DEFAULT 0,
+      rating    TEXT,
+      PRIMARY KEY (child_id, work_id)
+    );
   `);
   const columns = db.prepare("PRAGMA table_info(works)").all() as { name: string }[];
   if (!columns.some((c) => c.name === "dna")) db.exec("ALTER TABLE works ADD COLUMN dna TEXT");
