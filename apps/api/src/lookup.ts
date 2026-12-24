@@ -67,7 +67,13 @@ export function createLookup({ googleKey, fetch: get = fetch, openLibraryGapMs =
   }
 
   async function googleBooks(query: string, isbn: string | null): Promise<FoundBook[]> {
-    const params = new URLSearchParams({ q: isbn ? `isbn:${isbn}` : query, maxResults: String(MAX_RESULTS), printType: "books" });
+    const params = new URLSearchParams({
+      q: isbn ? `isbn:${isbn}` : query,
+      maxResults: String(MAX_RESULTS),
+      printType: "books",
+      // Google refuses requests from servers whose country it cannot work out.
+      country: "ES",
+    });
     const data = await json(
       `https://www.googleapis.com/books/v1/volumes?${params}`,
       googleKey ? { "X-Goog-Api-Key": googleKey } : {},

@@ -44,6 +44,7 @@ test("falls back to Google Books with the key", async () => {
   assert.equal(book.coverUrl, "https://books.google.com/x");
   assert.equal(calls[1].headers["X-Goog-Api-Key"], "secret");
   assert.ok(!calls[1].url.href.includes("secret"));
+  assert.equal(calls[1].url.searchParams.get("country"), "ES");
 });
 
 test("retries a dropped connection and tells failure from no result", async () => {
