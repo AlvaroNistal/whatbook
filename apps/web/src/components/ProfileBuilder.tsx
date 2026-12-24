@@ -26,6 +26,7 @@ const READING_ICONS = { notYet: Ear, starting: Sprout, confident: GraduationCap 
 /** The buttons go from "2 or less" to "8 or more"; an exact age outside that can be typed or said. */
 const YOUNGEST = 2;
 const OLDEST = 8;
+/** Where the buttons start when no age has been typed. */
 const FIRST_AGE = 5;
 
 const STEPS = ["name", "age", "listens", "reads", "interests", "styles", "books", "more"] as const;
@@ -123,8 +124,8 @@ export function ProfileBuilder({ child, works, onSave, onCancel }: {
   // A new question starts at the top, and screen readers hear it.
   useEffect(() => {
     window.scrollTo(0, 0);
-    // The name field takes the focus itself, ready to type.
-    if (view !== "name") top.current?.focus({ preventScroll: true });
+    // The name and age fields take the focus themselves, ready to type.
+    if (view !== "name" && view !== "age") top.current?.focus({ preventScroll: true });
   }, [view]);
 
   const set = (patch: Partial<Draft>) => setDraft((d) => ({ ...d, ...patch }));
@@ -247,10 +248,9 @@ export function ProfileBuilder({ child, works, onSave, onCancel }: {
   }
 
   const index = STEPS.indexOf(view);
-  const complete = view === "age" || done[view](draft);
+  const complete = done[view](draft);
   const next = () => {
-    // Moving on accepts the age and the sliders as they stand.
-    if (view === "age" && draft.birthYear === null) set({ birthYear: new Date().getFullYear() - FIRST_AGE });
+    // Moving on accepts the sliders as they stand.
     if (view === "listens") {
       setDraft((d) => ({ ...d, languages: { es: { ...d.languages.es, exposure: exposure(d, "es") }, en: { ...d.languages.en, exposure: exposure(d, "en") } } }));
     }
@@ -371,27 +371,29 @@ function Tile({ on, icon: Icon, hue, onClick, children }: { on: boolean; icon?: 
   );
 }
 
-function AgeField({ age, onChange }: { age: number; onChange: (age: number) => void }) {
+function AgeField({ age, onChange }: { age: number | null; onChange: (age: number | null) => void }) {
   const { t } = useI18n();
-  /** While typing, the field may be empty; otherwise it shows the age. */
+  /** What they are typing, which may not be an age yet; otherwise the field shows the age. */
   const [typed, setTyped] = useState<string | null>(null);
+  const wrong = age === null && !!typed;
   const step = (by: number) => {
     setTyped(null);
-    onChange(age + by);
+    onChange(age === null ? FIRST_AGE : age + by);
   };
   return (
     <div className="stepper">
-      <button type="button" aria-label={t.build.younger} disabled={age <= YOUNGEST} onClick={() => step(-1)}><Minus size={30} aria-hidden="true" /></button>
+      <button type="button" aria-label={t.build.younger} disabled={age !== null && age <= YOUNGEST} onClick={() => step(-1)}><Minus size={30} aria-hidden="true" /></button>
       <label>
-        <input type="number" inputMode="numeric" name="age" min={0} max={18} required aria-label={t.build.short.age} value={typed ?? age}
+        <input type="number" inputMode="numeric" name="age" min={0} max={18} autoFocus aria-label={t.build.short.age} aria-invalid={wrong} value={typed ?? age ?? ""}
+          onFocus={(e) => e.target.select()}
           onChange={(e) => {
             setTyped(e.target.value);
-            if (e.target.value && e.target.validity.valid) onChange(Number(e.target.value));
+            onChange(e.target.value && e.target.validity.valid ? Number(e.target.value) : null);
           }}
-          onBlur={(e) => e.target.validity.valid && setTyped(null)} />
-        <span aria-live="polite">{t.build.ageUnit(age)}</span>
+          onBlur={() => age !== null && setTyped(null)} />
+        <span aria-live="polite">{wrong ? t.build.ageLimits : t.build.ageUnit(age)}</span>
       </label>
-      <button type="button" aria-label={t.build.older} disabled={age >= OLDEST} onClick={() => step(1)}><Plus size={30} aria-hidden="true" /></button>
+      <button type="button" aria-label={t.build.older} disabled={age !== null && age >= OLDEST} onClick={() => step(1)}><Plus size={30} aria-hidden="true" /></button>
     </div>
   );
 }
@@ -407,7 +409,7 @@ function StepFields({ step, draft, set, works }: { step: Step; draft: Draft; set
     case "name":
       return <input className="big" name="nickname" aria-label={t.family.nickname} value={draft.nickname} onChange={(e) => set({ nickname: e.target.value })} maxLength={40} autoComplete="off" autoFocus />;
     case "age":
-      return <AgeField age={draft.birthYear === null ? FIRST_AGE : year - draft.birthYear} onChange={(age) => set({ birthYear: year - age })} />;
+      return <AgeField age={draft.birthYear === null ? null : year - draft.birthYear} onChange={(age) => set({ birthYear: age === null ? null : year - age })} />;
     case "listens": {
       // From nothing on the left to native on the right.
       const levels = [...EXPOSURES].reverse();
