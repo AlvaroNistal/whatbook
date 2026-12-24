@@ -52,9 +52,13 @@ export interface BookMatch {
 }
 
 /** A book as read from a photo, before it is matched to a catalogue. */
+/** Most photos read in one go. */
+export const MAX_PHOTOS = 6;
+
 export interface ScannedBook {
   title: string;
   author: string | null;
+  isbn: string | null;
   language: Language | null;
 }
 
@@ -65,7 +69,7 @@ const words = (s: string) => fold(s).replace(/[^\p{L}\p{N}]+/gu, " ").trim();
  * give or take a subtitle, so that a sequel is never taken for the book itself.
  */
 export function bestMatch<T extends { title: string; author: string | null; language: Language | null; coverUrl: string | null }>(
-  book: ScannedBook, candidates: T[],
+  book: Omit<ScannedBook, "isbn">, candidates: T[],
 ): T | null {
   const title = words(book.title);
   // Spines often list several people, or surnames only, so one name in common is enough.

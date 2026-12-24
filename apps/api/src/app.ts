@@ -143,8 +143,8 @@ export function createApp({ accounts, stores, lookup, ai, adminKey, contact }: S
   app.get("/api/features", (c) => c.json({ describe: !!ai, scan: !!ai }));
   app.post("/api/scan", bodyLimit({ maxSize: 7_000_000, onError: () => { throw new ValidationError("photo", "photo"); } }), async (c) => {
     if (!ai) throw new ValidationError("aiOff");
-    const { photo } = record(await readJson(c.req.raw));
-    return c.json(await ai.scan(photo, c.var.family.id));
+    const { photos } = record(await readJson(c.req.raw));
+    return c.json(await ai.scan(photos, c.var.family.id));
   });
   app.get("/api/lookup", async (c) => {
     const q = c.req.query("q")?.trim() ?? "";

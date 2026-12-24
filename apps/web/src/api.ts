@@ -60,7 +60,7 @@ export const api = {
   consent: () => request<void>("/api/consent", "POST", { accept: true }),
   deleteFamily: () => request<void>("/api/family", "DELETE"),
   features: () => request<{ describe: boolean; scan: boolean }>("/api/features"),
-  scan: (photo: string) => request<ScannedBook[]>("/api/scan", "POST", { photo }),
+  scan: (photos: string[]) => request<ScannedBook[]>("/api/scan", "POST", { photos }),
   describeWork: (id: string) => request<Work>(`${work(id)}/dna`, "POST"),
   lookup: (q: string) => request<BookMatch[]>(`/api/lookup?q=${encodeURIComponent(q)}`),
   listFeedback: () => request<Feedback[]>("/api/feedback"),

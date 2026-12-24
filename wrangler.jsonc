@@ -1,7 +1,7 @@
 // The whole app as one Cloudflare Worker: the web pages as static files, and the API.
 {
   "$schema": "node_modules/wrangler/config-schema.json",
-  "name": "whatbook",
+  "name": "whatbookapp",
   "main": "apps/api/src/worker.ts",
   "compatibility_date": "2026-12-17",
   // Values set in the Cloudflare dashboard survive each deploy.

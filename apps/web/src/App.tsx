@@ -9,8 +9,8 @@ import { BookPage } from "./pages/BookPage";
 import { ComingSoon } from "./pages/ComingSoon";
 import { Discover } from "./pages/Discover";
 import { ChildPage, Family, NewChild } from "./pages/Family";
-import { Library, NewBook } from "./pages/Library";
-import { Scan } from "./pages/Scan";
+import { Library } from "./pages/Library";
+import { AddBooks } from "./pages/AddBooks";
 import "@fontsource-variable/fraunces";
 import "@fontsource-variable/inter";
 import "./styles.css";
@@ -80,8 +80,7 @@ function Pages() {
       <Route path="/" element={<Discover />} />
       <Route path="/explorar" element={<ComingSoon section="explore" />} />
       <Route path="/biblioteca" element={<Library />} />
-      <Route path="/biblioteca/nuevo" element={<NewBook />} />
-      <Route path="/biblioteca/foto" element={<Scan />} />
+      <Route path="/biblioteca/nuevo" element={<AddBooks />} />
       <Route path="/biblioteca/:id" element={<BookPage />} />
       <Route path="/familia" element={<Family />} />
       <Route path="/familia/nuevo" element={<NewChild />} />

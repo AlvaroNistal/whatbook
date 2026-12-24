@@ -172,3 +172,21 @@ fieldset .chips { margin: 0; }
 .prose li { margin-bottom: 8px; }
 .prose label.check { align-items: flex-start; font-size: 1rem; margin: 16px 0; }
 .prose label.check input { flex: none; margin-top: 2px; }
+
+.capture { display: flex; flex-direction: column; gap: 10px; max-width: 560px; margin-top: 12px; }
+.capture > * { display: flex; align-items: center; justify-content: center; gap: 10px; }
+.capture .primary { padding: 16px; font-size: 1.05rem; }
+.ask-title { flex-direction: column !important; align-items: stretch !important; gap: 6px !important; }
+.scanned .ask-title input { width: 100%; height: auto; }
+.camera { width: 100vw; height: 100dvh; max-width: none; max-height: none; margin: 0; padding: 0; border: 0; background: #000; color: #fff; }
+.camera video { width: 100%; height: 100%; object-fit: contain; }
+.camera-close { position: absolute; top: 12px; right: 12px; }
+.camera-bar { position: absolute; inset: auto 0 0; padding: 14px 16px 24px; background: rgb(0 0 0 / 0.65); }
+.camera-bar p { margin: 0 0 10px; }
+.shots { display: flex; gap: 6px; margin-bottom: 10px; }
+.shots button { position: relative; padding: 0; width: 48px; height: 48px; overflow: hidden; }
+.shots img { width: 100%; height: 100%; object-fit: cover; }
+.shots svg { position: absolute; top: 2px; right: 2px; color: #fff; background: rgb(0 0 0 / 0.6); border-radius: 50%; }
+.title-only { margin-top: 12px; }
+.title-only label { font-weight: 400; margin-bottom: 12px; }
+section + .lookup { margin-top: 32px; }

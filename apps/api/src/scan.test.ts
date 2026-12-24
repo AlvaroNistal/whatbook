@@ -14,19 +14,22 @@ async function setup(respond: () => Response) {
     ai: { scan: createScan(createAsk({ db, apiKey: "k", fetch: fake as never })), describe: async () => { throw new Error("unused"); } },
   }));
   const { send } = await family();
-  const scan = async (photo: unknown) => {
-    const { status, body } = await send("/api/scan", "POST", { photo });
+  const scan = async (...photos: unknown[]) => {
+    const { status, body } = await send("/api/scan", "POST", { photos });
     return { status, body };
   };
   return { calls, scan };
 }
 const reply = (books: object[]) => Response.json({ status: "completed", output: [{ content: [{ type: "output_text", text: JSON.stringify({ books }) }] }] });
 
-test("reads titles from a photo with one call", async () => {
-  const { calls, scan } = await setup(() => reply([{ title: " Elmer ", author: "David McKee", language: "es" }, { title: " ", author: null, language: null }]));
-  assert.deepEqual((await scan(PHOTO)).body, [{ title: "Elmer", author: "David McKee", language: "es" }]);
+test("reads titles from several photos with one call", async () => {
+  const { calls, scan } = await setup(() => reply([{ title: " Elmer ", author: "David McKee", isbn: "978-84-939877-4-9", language: "es" }, { title: "Otro", author: null, isbn: "9788493987740", language: null }, { title: " ", author: null, isbn: null, language: null }]));
+  assert.deepEqual((await scan(PHOTO, PHOTO)).body, [
+    { title: "Elmer", author: "David McKee", isbn: "9788493987749", language: "es" },
+    { title: "Otro", author: null, isbn: null, language: null },
+  ], "a misread ISBN is dropped, not the book");
   assert.equal(calls.length, 1);
-  assert.equal(calls[0].input[0].content[0].image_url, PHOTO);
+  assert.deepEqual(calls[0].input[0].content.map((c: any) => c.image_url), [PHOTO, PHOTO]);
   assert.equal(calls[0].store, false);
 });
 
@@ -35,6 +38,9 @@ test("refuses anything but a reasonable photo without calling the model", async 
   for (const bad of [undefined, "https://example.com/a.jpg", "data:text/html;base64,AAAA", PHOTO + "A".repeat(6_000_000), PHOTO + "A".repeat(8_000_000)]) {
     assert.deepEqual(await scan(bad), { status: 400, body: { code: "photo", field: "photo" } });
   }
+  assert.equal((await scan()).body.code, "photo", "none");
+  assert.equal((await scan(...Array(7).fill(PHOTO))).body.code, "photo", "too many");
+  assert.equal((await scan(PHOTO, "nope")).body.code, "photo", "one bad photo");
   assert.equal(calls.length, 0);
 });
 

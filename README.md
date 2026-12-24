@@ -82,11 +82,17 @@ similar books, and restoring the book undoes it. The weights are first guesses, 
 
 Only titles, author and illustrator are sent. A book the model does not know is left undescribed.
 
-## Scanning photos
+## Adding books
 
-`POST /api/scan` (`apps/api/src/scan.ts`) reads the titles in a photo of covers or spines: one OpenAI call per
-photo, under the same daily limits. The browser shrinks the photo and drops its metadata first, and WhatBook does not store it.
-Titles are matched to our own library, then to the catalogues. Nothing is added until a parent confirms the list.
+Everything starts from the camera; the parent only confirms the list (`apps/web/src/pages/AddBooks.tsx`).
+
+1. *Barcodes*: the camera stays open and collects the ISBN of each book it is shown (`barcode.ts`). No AI, and no picture is sent.
+2. *Covers or shelves*: up to six photos go together to `POST /api/scan` (`apps/api/src/scan.ts`), which reads titles, and any printed ISBN,
+   with one OpenAI call, under the same daily limits. The browser shrinks the photos and drops their metadata first, and WhatBook does not store them.
+   Photos chosen from the phone are checked for a barcode first, and only the rest are sent.
+3. Books are matched to the family's library, then to the catalogues.
+
+Without a book at hand, parents search by title. If no catalogue has it, a title is enough; the rest can be edited on the book's page.
 
 ## API
 
