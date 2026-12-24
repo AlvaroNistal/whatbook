@@ -89,12 +89,6 @@ fieldset .chips { margin: 0; }
 .avatar { width: 48px; height: 48px; flex-shrink: 0; border-radius: 50%; display: grid; place-items: center; background: var(--accent); color: var(--accent-ink); font-family: var(--serif); font-size: 1.4rem; }
 .language { flex: 1 1 240px; }
 .language dl { margin-bottom: 0; }
-.traits { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 8px 24px; margin: 16px 0; }
-.traits div { display: flex; justify-content: space-between; gap: 8px; border-bottom: 1px solid var(--line); padding-bottom: 6px; }
-.traits dd { display: flex; align-items: center; gap: 8px; }
-.meter { display: inline-flex; gap: 3px; }
-.meter i { width: 14px; height: 6px; border-radius: 3px; background: var(--line); }
-.meter i.on { background: var(--accent); }
 
 .recs { list-style: none; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(420px, 100%), 1fr)); gap: 16px; }
 .rec { display: grid; grid-template-columns: 112px 1fr; gap: 16px; align-content: start; }
@@ -121,3 +115,12 @@ fieldset .chips { margin: 0; }
   .rec-cover .cover-title { font-size: 0.75rem; }
   .rec-cover .cover-author { display: none; }
 }
+
+.rings { list-style: none; padding: 0; margin: 20px 0 8px; display: grid; grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); gap: 16px 8px; max-width: 560px; }
+.rings li { display: flex; flex-direction: column; align-items: center; gap: 6px; font-size: 0.8rem; text-align: center; }
+.ring { position: relative; width: 64px; height: 64px; display: grid; place-items: center; color: var(--ink); }
+.ring svg:first-child { position: absolute; inset: 0; width: 100%; height: 100%; fill: none; stroke-width: 6; }
+.ring > svg:first-child circle { stroke: var(--line); stroke-linecap: round; }
+.ring > svg:first-child circle.on { stroke: var(--accent); }
+.rings li.none { color: var(--muted); }
+.rings li.none .ring { color: #b3aa9c; }
