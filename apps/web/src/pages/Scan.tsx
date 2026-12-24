@@ -16,6 +16,8 @@ interface Row extends ScannedBook {
   language: Language;
 }
 
+type MyEdition = BookMatch & { owned: boolean };
+
 export function Scan() {
   const { t } = useI18n();
   const [enabled, setEnabled] = useState<boolean | null>(null);
@@ -47,11 +49,12 @@ export function Scan() {
       if (current !== run.current) return;
       setRows(books.map((b) => ({ ...b, language: b.language ?? "es", match: undefined, owned: false, chosen: true, added: false })));
       setReading(false);
+      const own = await myEditions();
       // A few at a time; the server spaces out the requests to each catalogue.
       const queue = [...books.entries()];
       const worker = async () => {
         for (let next = queue.shift(); next && current === run.current; next = queue.shift()) {
-          const { match, owned } = await identify(next[1]);
+          const { match, owned } = await identify(next[1], own);
           if (current === run.current) patch(next[0], { match, ...(owned && { owned, chosen: false }) });
         }
       };
@@ -141,13 +144,16 @@ export function Scan() {
     </>
   );
 
+  async function myEditions(): Promise<MyEdition[]> {
+    return (await api.listWorks("")).flatMap((w) => w.editions.map((e) => ({
+      source: "openLibrary" as const, title: e.title, author: w.author, language: e.language, publisher: e.publisher,
+      isbn: e.isbn, coverUrl: e.coverUrl, workId: w.id, owned: e.owned,
+    })));
+  }
+
   /** Our own library first, which is free and instant; then the outside catalogues. */
-  async function identify(book: ScannedBook): Promise<{ match: BookMatch | null; owned: boolean }> {
+  async function identify(book: ScannedBook, own: MyEdition[]): Promise<{ match: BookMatch | null; owned: boolean }> {
     try {
-      const own = (await api.listWorks("")).flatMap((w) => w.editions.map((e): BookMatch & { owned: boolean } => ({
-        source: "openLibrary", title: e.title, author: w.author, language: e.language, publisher: e.publisher,
-        isbn: e.isbn, coverUrl: e.coverUrl, workId: w.id, owned: e.owned,
-      })));
       const mine = bestMatch(book, own.filter((e) => e.owned)) ?? bestMatch(book, own);
       if (mine) return { match: mine, owned: own.some((e) => e.owned && e.workId === mine.workId && e.title === mine.title) };
       return { match: bestMatch(book, await api.lookup([book.title, book.author].filter(Boolean).join(" "))), owned: false };

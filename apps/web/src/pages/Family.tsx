@@ -10,6 +10,7 @@ import { Cover } from "../components/Cover";
 import { FormCard } from "../components/Forms";
 import { History } from "../components/History";
 import { useI18n } from "../i18n";
+import { YourData } from "./Access";
 
 const ageOf = (child: Child) => new Date().getFullYear() - child.birthYear;
 
@@ -38,7 +39,6 @@ export function Family() {
         <h1>{t.family.title}</h1>
         <Link className="button primary" to="/familia/nuevo">{t.family.add}</Link>
       </div>
-      <p className="muted">{t.sample}</p>
       {error && <p className="error" role="alert">{t.errors[error.code]}</p>}
       {!children ? (
         !error && <p className="muted">{t.loading}</p>
@@ -60,6 +60,7 @@ export function Family() {
           ))}
         </ul>
       )}
+      <YourData />
     </>
   );
 }

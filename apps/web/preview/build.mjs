@@ -15,7 +15,7 @@ await build({
     // The preview frame cannot change the address, so routes live in memory.
     transform: (code, id) => (id.endsWith("/src/App.tsx") ? code.replaceAll("BrowserRouter", "MemoryRouter") : null),
   }],
-  build: { outDir: out, emptyOutDir: true, assetsInlineLimit: 1e8, cssCodeSplit: false, modulePreload: false },
+  build: { target: "es2022", outDir: out, emptyOutDir: true, assetsInlineLimit: 1e8, cssCodeSplit: false, modulePreload: false },
 });
 
 const read = (path) => readFileSync(out + path, "utf8");

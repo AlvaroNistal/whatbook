@@ -1,38 +1,37 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { bestMatch } from "@whatbook/shared";
-import { createApp } from "./app.js";
-import { createChildStore } from "./children.js";
-import { openDatabase } from "./db.js";
 import { createAsk } from "./openai.js";
 import { createScan } from "./scan.js";
-import { createWorkStore } from "./works.js";
+import { setup as start } from "./testing.js";
 
-const PHOTO = "data:image/jpeg;base64,AAAA";
+const PHOTO = "data:image/jpeg;base64,/9j/4AAQ";
 
-function setup(respond: () => Response) {
-  const db = openDatabase(":memory:");
+async function setup(respond: () => Response) {
   const calls: any[] = [];
   const fake = async (_url: string, init: { body: string }) => (calls.push(JSON.parse(init.body)), respond());
-  const app = createApp(createWorkStore(db), createChildStore(db), async () => [], { scan: createScan(createAsk({ db, apiKey: "k", fetch: fake as never })) });
+  const { family } = await start((db) => ({
+    ai: { scan: createScan(createAsk({ db, apiKey: "k", fetch: fake as never })), describe: async () => { throw new Error("unused"); } },
+  }));
+  const { send } = await family();
   const scan = async (photo: unknown) => {
-    const res = await app.request("/api/scan", { method: "POST", body: JSON.stringify({ photo }) });
-    return { status: res.status, body: (await res.json()) as any };
+    const { status, body } = await send("/api/scan", "POST", { photo });
+    return { status, body };
   };
   return { calls, scan };
 }
 const reply = (books: object[]) => Response.json({ status: "completed", output: [{ content: [{ type: "output_text", text: JSON.stringify({ books }) }] }] });
 
-test("reads titles from a photo, once per photo", async () => {
-  const { calls, scan } = setup(() => reply([{ title: " Elmer ", author: "David McKee", language: "es" }, { title: " ", author: null, language: null }]));
-  for (let i = 0; i < 2; i++) assert.deepEqual((await scan(PHOTO)).body, [{ title: "Elmer", author: "David McKee", language: "es" }]);
+test("reads titles from a photo with one call", async () => {
+  const { calls, scan } = await setup(() => reply([{ title: " Elmer ", author: "David McKee", language: "es" }, { title: " ", author: null, language: null }]));
+  assert.deepEqual((await scan(PHOTO)).body, [{ title: "Elmer", author: "David McKee", language: "es" }]);
   assert.equal(calls.length, 1);
   assert.equal(calls[0].input[0].content[0].image_url, PHOTO);
   assert.equal(calls[0].store, false);
 });
 
 test("refuses anything but a reasonable photo without calling the model", async () => {
-  const { calls, scan } = setup(() => reply([]));
+  const { calls, scan } = await setup(() => reply([]));
   for (const bad of [undefined, "https://example.com/a.jpg", "data:text/html;base64,AAAA", PHOTO + "A".repeat(6_000_000), PHOTO + "A".repeat(8_000_000)]) {
     assert.deepEqual(await scan(bad), { status: 400, body: { code: "photo", field: "photo" } });
   }
@@ -41,7 +40,7 @@ test("refuses anything but a reasonable photo without calling the model", async 
 
 test("a failed photo can be tried again", async () => {
   let ok = false;
-  const { scan } = setup(() => (ok ? reply([]) : new Response("", { status: 500 })));
+  const { scan } = await setup(() => (ok ? reply([]) : new Response("", { status: 500 })));
   assert.equal((await scan(PHOTO)).body.code, "aiOff");
   ok = true;
   assert.deepEqual((await scan(PHOTO)).body, []);

@@ -1,135 +1,242 @@
 import { Hono, type Context } from "hono";
 import { bodyLimit } from "hono/body-limit";
-import { buildFeed, buildTogether, fold, parseChildInput, parseFeedbackPatch, parseEditionInput, parseNewWorkInput, parseWorkInput, record, ValidationError, type BookMatch, type ErrorCode } from "@whatbook/shared";
+import { deleteCookie, getCookie, setCookie } from "hono/cookie";
+import {
+  buildFeed, buildTogether, fold, optionalText, parseChildInput, parseEditionInput, parseFeedbackPatch, parseNewWorkInput,
+  parseWorkInput, record, ValidationError, type BookMatch, type ErrorCode,
+} from "@whatbook/shared";
+import { hash, SESSION_DAYS, type Accounts, type Family } from "./accounts.js";
+import type { ChildStore } from "./children.js";
 import type { Describe } from "./describe.js";
 import type { Lookup } from "./lookup.js";
 import type { Scan } from "./scan.js";
-import type { ChildStore } from "./children.js";
+import { starterBooks } from "./seed.js";
 import type { WorkStore } from "./works.js";
 
-const STATUS: Partial<Record<ErrorCode, 404 | 422 | 429 | 502 | 503>> = {
-  notFound: 404, lookup: 502, aiOff: 503, aiLimit: 429, aiUnknown: 422,
-};
+export interface Services {
+  accounts: Accounts;
+  /** The books and children of one family. */
+  stores: (familyId: string) => { works: WorkStore; children: ChildStore };
+  lookup: Lookup;
+  /** Left out when there is no OpenAI key. */
+  ai?: { describe: Describe; scan: Scan };
+  /** Opens the page that manages family links. Without a long one, that page is off. */
+  adminKey?: string;
+  /** Who is responsible for the data, shown on the privacy page. No family can join until it is set. */
+  contact?: { name: string; email: string };
+}
 
-export function createApp(store: WorkStore, children: ChildStore, lookup: Lookup, { describe, scan }: { describe?: Describe; scan?: Scan } = {}) {
-  const app = new Hono();
+const STATUS: Partial<Record<ErrorCode, 401 | 403 | 404 | 422 | 429 | 502 | 503>> = {
+  notFound: 404, lookup: 502, aiOff: 503, aiLimit: 429, aiUnknown: 422, login: 401, link: 401, admin: 401, consent: 403, setup: 503,
+};
+const COOKIE = "session";
+const MIN_ADMIN_KEY = 16;
+
+type Env = { Variables: { family: Family; works: WorkStore; children: ChildStore } };
+
+export function createApp({ accounts, stores, lookup, ai, adminKey, contact }: Services) {
+  const app = new Hono<Env>();
+  type C = Context<Env>;
 
   app.onError((err, c) => {
-    if (err instanceof ValidationError) {
-      return c.json({ code: err.code, field: err.field }, STATUS[err.code] ?? 400);
-    }
-    console.error(err);
+    if (err instanceof ValidationError) return c.json({ code: err.code, field: err.field }, STATUS[err.code] ?? 400);
+    console.error(JSON.stringify({ message: "request failed", path: c.req.routePath, error: err instanceof Error ? err.stack : String(err) }));
     return c.json({ code: "server" }, 500);
   });
+  app.use("/api/*", async (c, next) => {
+    await next();
+    c.header("Cache-Control", "no-store");
+  });
 
-  const findWork = (c: Context) => {
-    const work = store.get(c.req.param("id")!);
+  // Open to everyone.
+
+  app.get("/api/health", (c) => c.json({ ok: true }));
+
+  const currentFamily = (c: C) => accounts.bySession(getCookie(c, COOKIE, "host"));
+  app.get("/api/session", async (c) => c.json({ family: await currentFamily(c), contact: contact ?? null }));
+  app.post("/api/session", async (c) => {
+    const link = optionalText(record(await readJson(c.req.raw)).link, "link", 100);
+    const login = link && (await accounts.login(link));
+    if (!login) throw new ValidationError("link");
+    setCookie(c, COOKIE, login.session, { prefix: "host", secure: true, httpOnly: true, sameSite: "Lax", path: "/", maxAge: SESSION_DAYS * 86_400 });
+    return c.json({ family: login.family, contact: contact ?? null });
+  });
+  app.delete("/api/session", async (c) => {
+    const session = getCookie(c, COOKIE, "host");
+    if (session) await accounts.logout(session);
+    deleteCookie(c, COOKIE, { prefix: "host", secure: true, path: "/" });
+    return c.body(null, 204);
+  });
+
+  // For whoever runs WhatBook. It never shows anything a family has saved.
+
+  app.use("/api/admin/*", async (c, next) => {
+    if (!adminKey || adminKey.length < MIN_ADMIN_KEY) throw new ValidationError("setup");
+    // Comparing hashes takes the same time however much of the key is right.
+    if ((await hash(c.req.header("X-Admin-Key") ?? "")) !== (await hash(encodeURIComponent(adminKey)))) throw new ValidationError("admin");
+    await next();
+  });
+  app.get("/api/admin/families", async (c) => c.json({ families: await accounts.list(), ready: { contact: !!contact, ai: !!ai } }));
+  app.post("/api/admin/families", async (c) => {
+    if (!contact) throw new ValidationError("setup");
+    const name = optionalText(record(await readJson(c.req.raw)).name, "name", 60);
+    if (!name) throw new ValidationError("required", "name");
+    return c.json({ link: await accounts.create(name) }, 201);
+  });
+  app.post("/api/admin/families/:id/link", async (c) => {
+    const link = await accounts.renewLink(c.req.param("id"));
+    if (!link) throw new ValidationError("notFound");
+    return c.json({ link });
+  });
+  app.delete("/api/admin/families/:id", async (c) => {
+    if (!(await accounts.remove(c.req.param("id")))) throw new ValidationError("notFound");
+    return c.body(null, 204);
+  });
+
+  // From here on, only for a logged-in family, and only that family's data.
+
+  app.use("/api/*", async (c, next) => {
+    const family = await currentFamily(c);
+    if (!family) throw new ValidationError("login");
+    if (!family.consented && c.req.path !== "/api/consent") throw new ValidationError("consent");
+    const { works, children } = stores(family.id);
+    c.set("family", family);
+    c.set("works", works);
+    c.set("children", children);
+    await next();
+  });
+
+  app.post("/api/consent", async (c) => {
+    const { id, consented } = c.var.family;
+    if (record(await readJson(c.req.raw)).accept !== true) throw new ValidationError("consent");
+    if (!consented) {
+      await accounts.consent(id);
+      // Nothing is stored for a family before this point.
+      if (!(await c.var.works.list()).length) await c.var.works.addAll(starterBooks());
+    }
+    return c.body(null, 204);
+  });
+  app.get("/api/export", async (c) => {
+    const [children, books, feedback] = await Promise.all([c.var.children.list(), c.var.works.list(), c.var.children.feedback()]);
+    c.header("Content-Disposition", 'attachment; filename="whatbook.json"');
+    return c.json({ family: c.var.family.name, children, books, feedback });
+  });
+  app.delete("/api/family", async (c) => {
+    await accounts.remove(c.var.family.id);
+    deleteCookie(c, COOKIE, { prefix: "host", secure: true, path: "/" });
+    return c.body(null, 204);
+  });
+
+  const findWork = async (c: C, param = "id") => {
+    const work = await c.var.works.get(c.req.param(param)!);
     if (!work) throw new ValidationError("notFound");
     return work;
   };
-  const findEdition = (c: Context) => {
-    const work = findWork(c);
+  const findEdition = async (c: C) => {
+    const work = await findWork(c);
     const edition = work.editions.find((e) => e.id === c.req.param("editionId"));
     if (!edition) throw new ValidationError("notFound");
     return { work, edition };
   };
 
-  app.get("/api/health", (c) => c.json({ ok: true }));
   /** What this server can do, so clients never show a button that cannot work. */
-  app.get("/api/features", (c) => c.json({ describe: describe !== undefined, scan: scan !== undefined }));
+  app.get("/api/features", (c) => c.json({ describe: !!ai, scan: !!ai }));
   app.post("/api/scan", bodyLimit({ maxSize: 7_000_000, onError: () => { throw new ValidationError("photo", "photo"); } }), async (c) => {
-    if (!scan) throw new ValidationError("aiOff");
+    if (!ai) throw new ValidationError("aiOff");
     const { photo } = record(await readJson(c.req.raw));
-    return c.json(await scan(photo));
+    return c.json(await ai.scan(photo, c.var.family.id));
   });
   app.get("/api/lookup", async (c) => {
     const q = c.req.query("q")?.trim() ?? "";
     if (!q) throw new ValidationError("required", "q");
     if (q.length > 200) throw new ValidationError("tooLong", "q");
-    const works = store.list();
+    const [works, found] = await Promise.all([c.var.works.list(), lookup(q)]);
     const same = (match: Omit<BookMatch, "workId">) =>
       works.find((w) => w.editions.some((e) => (e.isbn && e.isbn === match.isbn) || fold(e.title) === fold(match.title)));
-    return c.json((await lookup(q)).map((m): BookMatch => ({ ...m, workId: same(m)?.id ?? null })));
+    return c.json(found.map((m): BookMatch => ({ ...m, workId: same(m)?.id ?? null })));
   });
-  app.get("/api/works", (c) => c.json(store.list(c.req.query("q"))));
-  app.post("/api/works", async (c) => c.json(store.create(parseNewWorkInput(await readJson(c.req.raw))), 201));
-  app.get("/api/works/:id", (c) => c.json(findWork(c)));
 
+  app.get("/api/works", async (c) => c.json(await c.var.works.list(c.req.query("q"))));
+  app.post("/api/works", async (c) => c.json(await c.var.works.create(parseNewWorkInput(await readJson(c.req.raw))), 201));
+  app.get("/api/works/:id", async (c) => c.json(await findWork(c)));
   app.patch("/api/works/:id", async (c) => {
-    const work = findWork(c);
-    return c.json(store.update(work.id, parseWorkInput(await readJson(c.req.raw), work)));
+    const work = await findWork(c);
+    return c.json(await c.var.works.update(work.id, parseWorkInput(await readJson(c.req.raw), work)));
   });
-
   /** Drafts the Book DNA. A book that already has one is returned as it is. */
   app.post("/api/works/:id/dna", async (c) => {
-    const work = findWork(c);
+    const work = await findWork(c);
     if (work.dna) return c.json(work);
-    if (!describe) throw new ValidationError("aiOff");
-    const dna = await describe(work);
+    if (!ai) throw new ValidationError("aiOff");
+    const dna = await ai.describe(work, c.var.family.id);
     // A parent may have edited or deleted the book in the meantime; their version wins.
-    const { id, editions, ...current } = findWork(c);
-    return c.json(current.dna ? { id, editions, ...current } : store.update(id, { ...current, dna }));
+    const now = await findWork(c);
+    return c.json(now.dna ? now : await c.var.works.update(now.id, { ...now, dna }));
   });
-
-  app.delete("/api/works/:id", (c) => {
-    const { id } = findWork(c);
-    store.remove(id);
-    children.forgetWork(id);
+  app.delete("/api/works/:id", async (c) => {
+    const { id } = await findWork(c);
+    await c.var.works.remove(id);
+    await c.var.children.forgetWork(id);
     return c.body(null, 204);
   });
 
   app.post("/api/works/:id/editions", async (c) => {
-    const work = findWork(c);
-    return c.json(store.addEdition(work.id, parseEditionInput(await readJson(c.req.raw))), 201);
+    const work = await findWork(c);
+    return c.json(await c.var.works.addEdition(work.id, parseEditionInput(await readJson(c.req.raw))), 201);
   });
-
   app.patch("/api/works/:id/editions/:editionId", async (c) => {
-    const { work, edition } = findEdition(c);
+    const { work, edition } = await findEdition(c);
     const input = parseEditionInput(await readJson(c.req.raw), edition);
-    return c.json(store.updateEdition(work.id, edition.id, input));
+    return c.json(await c.var.works.updateEdition(work.id, edition.id, input));
   });
-
-  app.delete("/api/works/:id/editions/:editionId", (c) => {
-    const { work, edition } = findEdition(c);
+  app.delete("/api/works/:id/editions/:editionId", async (c) => {
+    const { work, edition } = await findEdition(c);
     // A work with no editions would be invisible; delete the whole work instead.
     if (work.editions.length === 1) throw new ValidationError("lastEdition");
-    return c.json(store.removeEdition(work.id, edition.id));
+    return c.json(await c.var.works.removeEdition(work.id, edition.id));
   });
 
-  const findChild = (c: Context) => {
-    const child = children.get(c.req.param("id")!);
+  const findChild = async (c: C) => {
+    const child = await c.var.children.get(c.req.param("id")!);
     if (!child) throw new ValidationError("notFound");
     return child;
   };
   /** Favourites must point at books that exist. */
-  const known = (ids: string[]) => ids.filter((id) => store.get(id));
+  const known = async (c: C, ids: string[]) => {
+    if (!ids.length) return [];
+    const mine = new Set((await c.var.works.list()).map((w) => w.id));
+    return ids.filter((id) => mine.has(id));
+  };
 
-  app.get("/api/children", (c) => c.json(children.list()));
-  app.get("/api/children/:id", (c) => c.json(findChild(c)));
+  app.get("/api/children", async (c) => c.json(await c.var.children.list()));
+  app.get("/api/children/:id", async (c) => c.json(await findChild(c)));
   app.post("/api/children", async (c) => {
     const input = parseChildInput(await readJson(c.req.raw));
-    return c.json(children.create({ ...input, favouriteWorkIds: known(input.favouriteWorkIds) }), 201);
+    return c.json(await c.var.children.create({ ...input, favouriteWorkIds: await known(c, input.favouriteWorkIds) }), 201);
   });
   app.patch("/api/children/:id", async (c) => {
-    const child = findChild(c);
+    const child = await findChild(c);
     const input = parseChildInput(await readJson(c.req.raw), child);
-    return c.json(children.update(child.id, { ...input, favouriteWorkIds: known(input.favouriteWorkIds) }));
+    return c.json(await c.var.children.update(child.id, { ...input, favouriteWorkIds: await known(c, input.favouriteWorkIds) }));
   });
-  app.delete("/api/children/:id", (c) => {
-    children.remove(findChild(c).id);
+  app.delete("/api/children/:id", async (c) => {
+    await c.var.children.remove((await findChild(c)).id);
     return c.body(null, 204);
   });
 
-  app.get("/api/feedback", (c) => c.json(children.feedback()));
+  app.get("/api/feedback", async (c) => c.json(await c.var.children.feedback()));
   app.put("/api/children/:id/feedback/:workId", async (c) => {
-    const child = findChild(c);
-    const work = store.get(c.req.param("workId"));
-    if (!work) throw new ValidationError("notFound");
-    const patch = parseFeedbackPatch(await readJson(c.req.raw));
-    return c.json(children.setFeedback(child.id, work.id, patch));
+    const [child, work] = await Promise.all([findChild(c), findWork(c, "workId")]);
+    return c.json(await c.var.children.setFeedback(child.id, work.id, parseFeedbackPatch(await readJson(c.req.raw))));
   });
-  app.get("/api/children/:id/feed", (c) => c.json(buildFeed(findChild(c), store.list(), children.feedback())));
-  app.get("/api/feed/together", (c) => c.json(buildTogether(children.list(), store.list(), children.feedback())));
+  app.get("/api/children/:id/feed", async (c) => {
+    const [child, works, feedback] = await Promise.all([findChild(c), c.var.works.list(), c.var.children.feedback()]);
+    return c.json(buildFeed(child, works, feedback));
+  });
+  app.get("/api/feed/together", async (c) => {
+    const [children, works, feedback] = await Promise.all([c.var.children.list(), c.var.works.list(), c.var.children.feedback()]);
+    return c.json(buildTogether(children, works, feedback));
+  });
 
   return app;
 }

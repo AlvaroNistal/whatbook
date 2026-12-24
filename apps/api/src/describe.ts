@@ -1,9 +1,9 @@
-import type { DatabaseSync } from "node:sqlite";
 import { fold, FORMATS, GENRES, parseDna, THEMES, TOPICS, TRAITS, ValidationError, type BookDna, type Trait, type Work } from "@whatbook/shared";
+import type { Database } from "./db.js";
 import { object, type Ask } from "./openai.js";
 
 /** Drafts a book's DNA with a language model. Every answer is kept, so a book is never paid for twice. */
-export type Describe = (work: Work) => Promise<BookDna>;
+export type Describe = (work: Work, familyId: string) => Promise<BookDna>;
 
 const TRAIT_GUIDE: Record<Trait, string> = {
   humour: "how funny it is",
@@ -34,12 +34,9 @@ const SCHEMA = object({
   traits: object(Object.fromEntries(TRAITS.map((t) => [t, { type: "integer", enum: [0, 1, 2, 3] }]))),
 });
 
-export function createDescribe(db: DatabaseSync, model: Ask): Describe {
-  db.exec("CREATE TABLE IF NOT EXISTS ai_books (key TEXT PRIMARY KEY, dna TEXT)");
-  const running = new Map<string, Promise<BookDna | null>>();
-
+export function createDescribe(db: Database, model: Ask): Describe {
   /** Null means the model does not know the book. */
-  async function ask(work: Work): Promise<BookDna | null> {
+  async function ask(work: Work, familyId: string): Promise<BookDna | null> {
     const answer = await model({
       name: "book_dna",
       instructions: INSTRUCTIONS,
@@ -51,7 +48,7 @@ export function createDescribe(db: DatabaseSync, model: Ask): Describe {
       }),
       schema: SCHEMA,
       maxOutputTokens: 3000,
-    });
+    }, familyId);
     if (!answer.known) return null;
     try {
       return parseDna({ ...answer, source: "ai" });
@@ -61,27 +58,16 @@ export function createDescribe(db: DatabaseSync, model: Ask): Describe {
     }
   }
 
-  return async (work) => {
+  return async (work, familyId) => {
     const keys = work.editions.map((e) => fold(`${e.title}|${work.author ?? ""}`));
-    let result: BookDna | null | undefined;
-    for (const key of keys) {
-      const row = db.prepare("SELECT dna FROM ai_books WHERE key = ?").get(key) as { dna: string | null } | undefined;
-      if (row) result = row.dna ? JSON.parse(row.dna) : (result ?? null);
-      if (result) break;
-    }
-    if (result === undefined) {
-      // Two taps, or two families adding the same book at once, share one call.
-      let call = keys.map((k) => running.get(k)).find(Boolean);
-      if (!call) {
-        call = ask(work);
-        keys.forEach((k) => running.set(k, call!));
-        try {
-          result = await call;
-        } finally {
-          keys.forEach((k) => running.delete(k));
-        }
-      } else result = await call;
-      for (const key of keys) db.prepare("INSERT OR REPLACE INTO ai_books (key, dna) VALUES (?, ?)").run(key, result && JSON.stringify(result));
+    const { results } = await db.prepare("SELECT dna FROM ai_books WHERE key IN (SELECT value FROM json_each(?)) ORDER BY dna IS NULL")
+      .bind(JSON.stringify(keys)).all<{ dna: string | null }>();
+    // A row with no DNA means we asked before and the model did not know the book.
+    let result: BookDna | null = results[0]?.dna ? JSON.parse(results[0].dna) : null;
+    if (!results.length) {
+      result = await ask(work, familyId);
+      await db.prepare("INSERT OR REPLACE INTO ai_books (key, dna) SELECT value, ? FROM json_each(?)")
+        .bind(result && JSON.stringify(result), JSON.stringify(keys)).run();
     }
     if (!result) throw new ValidationError("aiUnknown");
     return result;

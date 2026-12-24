@@ -3,17 +3,23 @@
   "private": true,
   "packageManager": "pnpm@10.28.0",
   "scripts": {
+    "dev": "wrangler dev --port 8787",
     "dev:web": "pnpm --filter @whatbook/web dev",
-    "dev:api": "pnpm --filter @whatbook/api dev",
     "build": "pnpm -r build",
-    "typecheck": "pnpm -r typecheck"
+    "typecheck": "pnpm -r typecheck",
+    "test": "pnpm --filter @whatbook/api test",
+    "deploy": "wrangler deploy"
   },
   "engines": {
     "node": ">=22"
   },
   "pnpm": {
     "onlyBuiltDependencies": [
-      "esbuild"
+      "esbuild",
+      "workerd"
     ]
+  },
+  "devDependencies": {
+    "wrangler": "^4.177.0"
   }
 }

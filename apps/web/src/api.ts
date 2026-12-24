@@ -10,12 +10,21 @@ export class ApiError extends Error {
   }
 }
 
-async function request<T>(path: string, method = "GET", body?: unknown): Promise<T> {
+export interface Session {
+  family: { id: string; name: string; consented: boolean } | null;
+  contact: { name: string; email: string } | null;
+}
+export interface AdminView {
+  families: { id: string; name: string; consented: boolean; createdAt: string }[];
+  ready: { contact: boolean; ai: boolean };
+}
+
+async function request<T>(path: string, method = "GET", body?: unknown, headers: Record<string, string> = {}): Promise<T> {
   let res: Response;
   try {
     res = await fetch(path, {
       method,
-      headers: { "Content-Type": "application/json" },
+      headers: { "Content-Type": "application/json", ...headers },
       body: body === undefined ? undefined : JSON.stringify(body),
     });
   } catch {
@@ -23,6 +32,7 @@ async function request<T>(path: string, method = "GET", body?: unknown): Promise
   }
   if (res.status === 204) return undefined as T;
   const data = await res.json().catch(() => ({}));
+  if (data.code === "login" || data.code === "consent") window.dispatchEvent(new Event("whatbook:session"));
   if (!res.ok) throw new ApiError(data.code ?? "server", data.field);
   return data as T;
 }
@@ -31,7 +41,24 @@ const work = (id: string) => `/api/works/${encodeURIComponent(id)}`;
 
 const child = (id: string) => `/api/children/${encodeURIComponent(id)}`;
 
+/** Requests from the administration page, which sends its key each time. */
+export const adminApi = (key: string) => {
+  const send = <T>(path: string, method?: string, body?: unknown) =>
+    request<T>(`/api/admin/families${path}`, method, body, { "X-Admin-Key": encodeURIComponent(key) });
+  return {
+    list: () => send<AdminView>(""),
+    create: (name: string) => send<{ link: string }>("", "POST", { name }),
+    renew: (id: string) => send<{ link: string }>(`/${id}/link`, "POST"),
+    remove: (id: string) => send<void>(`/${id}`, "DELETE"),
+  };
+};
+
 export const api = {
+  session: () => request<Session>("/api/session"),
+  login: (link: string) => request<Session>("/api/session", "POST", { link }),
+  logout: () => request<void>("/api/session", "DELETE"),
+  consent: () => request<void>("/api/consent", "POST", { accept: true }),
+  deleteFamily: () => request<void>("/api/family", "DELETE"),
   features: () => request<{ describe: boolean; scan: boolean }>("/api/features"),
   scan: (photo: string) => request<ScannedBook[]>("/api/scan", "POST", { photo }),
   describeWork: (id: string) => request<Work>(`${work(id)}/dna`, "POST"),

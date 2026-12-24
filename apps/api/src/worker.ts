@@ -1,0 +1,58 @@
+import { createAccounts } from "./accounts.js";
+import { createApp } from "./app.js";
+import { createChildStore } from "./children.js";
+import { migrate } from "./db.js";
+import { createDescribe } from "./describe.js";
+import { createLookup } from "./lookup.js";
+import { createAsk } from "./openai.js";
+import { createScan } from "./scan.js";
+import { createWorkStore } from "./works.js";
+
+/** Everything but DB is set by hand in the Cloudflare dashboard. */
+interface Env {
+  DB: import("./db.js").Database;
+  ADMIN_KEY?: string;
+  CONTACT_NAME?: string;
+  CONTACT_EMAIL?: string;
+  OPENAI_API_KEY?: string;
+  OPENAI_MODEL?: string;
+  AI_DAILY_LIMIT?: string;
+  AI_FAMILY_LIMIT?: string;
+  GOOGLE_BOOKS_API_KEY?: string;
+}
+
+function build(env: Env) {
+  const db = env.DB;
+  const ask = env.OPENAI_API_KEY
+    ? createAsk({
+        db,
+        apiKey: env.OPENAI_API_KEY,
+        model: env.OPENAI_MODEL || undefined,
+        dailyLimit: Number(env.AI_DAILY_LIMIT || 50),
+        familyLimit: Number(env.AI_FAMILY_LIMIT || 15),
+      })
+    : undefined;
+  return createApp({
+    accounts: createAccounts(db),
+    stores: (familyId) => ({ works: createWorkStore(db, familyId), children: createChildStore(db, familyId) }),
+    lookup: createLookup({ googleKey: env.GOOGLE_BOOKS_API_KEY }),
+    ai: ask && { describe: createDescribe(db, ask), scan: createScan(ask) },
+    adminKey: env.ADMIN_KEY,
+    contact: env.CONTACT_NAME && env.CONTACT_EMAIL ? { name: env.CONTACT_NAME, email: env.CONTACT_EMAIL } : undefined,
+  });
+}
+
+// Kept between requests on the same machine; neither holds anything about a request.
+let app: ReturnType<typeof build> | undefined;
+let migrated = false;
+
+export default {
+  async fetch(request: Request, env: Env): Promise<Response> {
+    if (!migrated) {
+      await migrate(env.DB);
+      migrated = true;
+    }
+    app ??= build(env);
+    return app.fetch(request);
+  },
+};

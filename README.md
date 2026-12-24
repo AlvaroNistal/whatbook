@@ -6,18 +6,41 @@ that learns what each child likes and recommends what to buy next.
 ## Layout
 
 - `apps/web`: web app for phone and desktop (React + Vite)
-- `apps/api`: API (Hono on Node)
+- `apps/api`: API (Hono on Cloudflare Workers, with a D1 database)
 - `packages/shared`: types used by both
 
 ## Develop
 
 ```sh
 pnpm install
-pnpm dev:api   # http://localhost:8787
-pnpm dev:web   # http://localhost:5173, proxies /api to the API
+cp .dev.vars.example .dev.vars   # then fill it in
+pnpm dev       # the whole app as it runs online: http://localhost:8787
+pnpm dev:web   # optional: http://localhost:5173, reloads the pages as you edit
 pnpm typecheck
-pnpm build
+pnpm test
 ```
+
+Open `/admin` to create a family link, then open the link.
+
+## Put it online
+
+`wrangler.jsonc` describes everything: one Worker serves the pages and the API, on Cloudflare's free plan.
+
+1. In the Cloudflare dashboard, create a Worker from this GitHub repository. Leave the build command empty; the deploy command is `npx wrangler deploy`.
+   The first deploy creates the `whatbook` database in the EU. The API creates and updates the tables itself.
+2. In the Worker's settings, add `ADMIN_KEY` and `OPENAI_API_KEY` (and `GOOGLE_BOOKS_API_KEY`) as secrets, and `CONTACT_NAME` and `CONTACT_EMAIL` as text.
+3. Open `/admin` and create a link for each family.
+
+Every later push to the connected branch is deployed. To change the tables, add a version at the end of `MIGRATIONS` in `apps/api/src/db.ts`.
+
+## Families and privacy
+
+- A family gets in with a private link, exchanged for a cookie that lasts 180 days. Only hashes of links and sessions are stored.
+- Every query in `works.ts` and `children.ts` names the family; `accounts.test.ts` checks that one family cannot reach another's data.
+- Nothing is saved about a family's children or books until a parent accepts. Raise `CONSENT_VERSION` when the privacy text changes in substance.
+- Parents can download or delete everything under Familia. `/admin` shows only names, dates and whether they accepted.
+- D1 keeps automatic backups for 7 days on the free plan. The privacy text says so; change it if the plan changes.
+- The privacy text has not been reviewed by a professional.
 
 ## Product decisions
 
@@ -33,11 +56,11 @@ pnpm build
 4. Discover feed and recommendations (done, ahead of stage 3)
 5. Explore and mobile polish
 
-## Sample data
+## Starting books
 
-A new, empty database is filled with two children (Leo and Grace) and 28 real books.
+Each new family starts with 28 real books as suggestions, none marked as at home (`apps/api/src/seed.ts`).
 Ages and Book DNA are estimates. ISBNs, publishers and translators are left empty, and titles
-and credits still need checking against a catalogue. Set `SAMPLE_DATA=false` to start empty.
+and credits still need checking against a catalogue. The sample children Leo and Grace exist only in the tests and the preview.
 
 ## Recommendations
 
@@ -54,7 +77,7 @@ similar books, and restoring the book undoes it. The weights are first guesses, 
 
 - only when a parent taps "Describir con IA", never in the background
 - each title and author is asked about once; the answer, or "unknown book", is reused by every family
-- no automatic retries, and at most `AI_DAILY_LIMIT` calls a day (50 by default)
+- no automatic retries, and at most `AI_DAILY_LIMIT` calls a day in all (50) and `AI_FAMILY_LIMIT` per family (15)
 - tokens used are logged in the `ai_calls` table
 
 Only titles, author and illustrator are sent. A book the model does not know is left undescribed.
@@ -62,11 +85,15 @@ Only titles, author and illustrator are sent. A book the model does not know is 
 ## Scanning photos
 
 `POST /api/scan` (`apps/api/src/scan.ts`) reads the titles in a photo of covers or spines: one OpenAI call per
-photo, under the same daily limit. The browser shrinks the photo and drops its metadata first, and WhatBook does not store it.
+photo, under the same daily limits. The browser shrinks the photo and drops its metadata first, and WhatBook does not store it.
 Titles are matched to our own library, then to the catalogues. Nothing is added until a parent confirms the list.
 
 ## API
 
+Everything except `/api/health`, `/api/session` and `/api/admin` needs a logged-in family that has accepted.
+
+- `GET|POST|DELETE /api/session`, `POST /api/consent`, `GET /api/export`, `DELETE /api/family`
+- `GET|POST /api/admin/families`, `POST /api/admin/families/:id/link`, `DELETE /api/admin/families/:id`
 - `GET /api/lookup?q=` ISBN or title search in Open Library, then Google Books
 - `GET /api/works?q=` search by title, ISBN, author or illustrator, ignoring accents
 - `POST /api/works`, `GET|PATCH|DELETE /api/works/:id`
@@ -74,5 +101,3 @@ Titles are matched to our own library, then to the catalogues. Nothing is added 
 - `GET /api/feedback`, `PUT /api/children/:id/feedback/:workId`
 - `GET|POST /api/children`, `GET|PATCH|DELETE /api/children/:id`
 - `POST /api/works/:id/editions`, `PATCH|DELETE /api/works/:id/editions/:editionId`
-
-The database is `apps/api/data/whatbook.db`, or `DB_PATH`. Tests: `pnpm --filter @whatbook/api test`.

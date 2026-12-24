@@ -167,3 +167,8 @@ fieldset .chips { margin: 0; }
 .scanned .cover.photo { padding: 0; }
 .scanned .cover-title { font-size: 0.42rem; }
 .scanned .cover-author { display: none; }
+
+.prose { max-width: 640px; }
+.prose li { margin-bottom: 8px; }
+.prose label.check { align-items: flex-start; font-size: 1rem; margin: 16px 0; }
+.prose label.check input { flex: none; margin-top: 2px; }

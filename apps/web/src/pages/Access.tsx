@@ -1,0 +1,117 @@
+import { useEffect, useState } from "react";
+import { Link, useNavigate } from "react-router-dom";
+import { api, ApiError } from "../api";
+import { useI18n } from "../i18n";
+import { useSession } from "../session";
+
+const toError = (err: unknown) => (err instanceof ApiError ? err : new ApiError("server"));
+
+export function Welcome() {
+  const { t } = useI18n();
+  return (
+    <section className="soon">
+      <h1>{t.access.welcome}</h1>
+      <p>{t.access.needLink}</p>
+      <p><Link to="/privacidad">{t.privacy.title}</Link></p>
+    </section>
+  );
+}
+
+/** Opened from a family's private link. The secret is after the #, which browsers never send to servers or link previews. */
+export function Enter() {
+  const { t } = useI18n();
+  const navigate = useNavigate();
+  const { refresh } = useSession();
+  const [link] = useState(() => window.location.hash.slice(1));
+  const [error, setError] = useState<ApiError | null>(null);
+
+  useEffect(() => {
+    // Keep the secret out of the browser history.
+    window.history.replaceState(window.history.state, "", window.location.pathname);
+    api.login(link).then(refresh).then(() => navigate("/", { replace: true }), (err) => setError(toError(err)));
+  }, []);
+
+  return error ? <p className="error" role="alert">{t.errors[error.code]}</p> : <p className="muted">{t.access.entering}</p>;
+}
+
+export function Consent() {
+  const { t } = useI18n();
+  const { refresh } = useSession();
+  const [accepted, setAccepted] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState<ApiError | null>(null);
+
+  async function accept() {
+    setSaving(true);
+    try {
+      await api.consent();
+      await refresh();
+    } catch (err) {
+      setError(toError(err));
+      setSaving(false);
+    }
+  }
+
+  return (
+    <section className="prose">
+      <h1>{t.consent.title}</h1>
+      <p>{t.consent.intro}</p>
+      <ul>{t.consent.points.map((p) => <li key={p}>{p}</li>)}</ul>
+      <p><Link to="/privacidad">{t.consent.more}</Link></p>
+      <label className="check">
+        <input type="checkbox" checked={accepted} onChange={(e) => setAccepted(e.target.checked)} />
+        <span>{t.consent.accept}</span>
+      </label>
+      {error && <p className="error" role="alert">{t.errors[error.code]}</p>}
+      <button className="primary" disabled={!accepted || saving} onClick={accept}>{saving ? t.form.saving : t.consent.start}</button>
+    </section>
+  );
+}
+
+export function Privacy() {
+  const { t } = useI18n();
+  const contact = useSession().session?.contact;
+  return (
+    <section className="prose">
+      <Link className="back" to="/">← {t.privacy.back}</Link>
+      <h1>{t.privacy.title}</h1>
+      <h2>{t.privacy.who}</h2>
+      {contact ? <p>{contact.name}, <a href={`mailto:${contact.email}`}>{contact.email}</a></p> : <p>{t.privacy.noContact}</p>}
+      {t.privacy.sections.map(([heading, text]) => (
+        <div key={heading}>
+          <h2>{heading}</h2>
+          <p>{text}</p>
+        </div>
+      ))}
+    </section>
+  );
+}
+
+/** Shown under Family: take the data away, leave this device, or delete everything. */
+export function YourData() {
+  const { t } = useI18n();
+  const navigate = useNavigate();
+  const { refresh, account } = useSession();
+  const [error, setError] = useState<ApiError | null>(null);
+  if (!account) return null;
+
+  const run = (action: () => Promise<unknown>) => action().then(() => setError(null), (err) => setError(toError(err)));
+  const leave = async (action: () => Promise<unknown>) => {
+    await action();
+    await refresh();
+    navigate("/", { replace: true });
+  };
+
+  return (
+    <section className="danger-zone">
+      <h2>{t.data.title}</h2>
+      <p className="muted">{t.data.hint} <Link to="/privacidad">{t.privacy.title}</Link></p>
+      {error && <p className="error" role="alert">{t.errors[error.code]}</p>}
+      <div className="actions">
+        <a className="button" href="/api/export" download="whatbook.json">{t.data.download}</a>
+        <button onClick={() => run(() => leave(api.logout))}>{t.data.logout}</button>
+        <button className="danger" onClick={() => window.confirm(t.data.confirmDelete) && run(() => leave(api.deleteFamily))}>{t.data.delete}</button>
+      </div>
+    </section>
+  );
+}

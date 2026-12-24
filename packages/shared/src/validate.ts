@@ -1,4 +1,4 @@
-export type ErrorCode = "required" | "invalid" | "tooLong" | "age" | "ageOrder" | "isbn" | "notFound" | "lastEdition" | "lookup" | "aiOff" | "aiLimit" | "aiUnknown" | "photo";
+export type ErrorCode = "required" | "invalid" | "tooLong" | "age" | "ageOrder" | "isbn" | "notFound" | "lastEdition" | "lookup" | "aiOff" | "aiLimit" | "aiUnknown" | "photo" | "login" | "link" | "consent" | "admin" | "setup";
 
 /** Carries a code and field so each client can show the message in its own language. */
 export class ValidationError extends Error {

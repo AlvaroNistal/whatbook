@@ -1,0 +1,35 @@
+import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from "react";
+import { api, ApiError, type Session } from "./api";
+
+interface Value {
+  session: Session | null;
+  error: ApiError | null;
+  refresh: () => Promise<void>;
+  /** False in the preview, where there is no account to leave or delete. */
+  account: boolean;
+}
+const Context = createContext<Value>(null!);
+export const useSession = () => useContext(Context);
+
+export function SessionProvider({ account, children }: { account: boolean; children: ReactNode }) {
+  const [session, setSession] = useState<Session | null>(null);
+  const [error, setError] = useState<ApiError | null>(null);
+
+  const refresh = useCallback(async () => {
+    try {
+      setSession(await api.session());
+      setError(null);
+    } catch (err) {
+      setError(err instanceof ApiError ? err : new ApiError("server"));
+    }
+  }, []);
+
+  useEffect(() => {
+    refresh();
+    // Any request can find that the session has ended, for example because the link was replaced.
+    window.addEventListener("whatbook:session", refresh);
+    return () => window.removeEventListener("whatbook:session", refresh);
+  }, [refresh]);
+
+  return <Context.Provider value={{ session, error, refresh, account }}>{children}</Context.Provider>;
+}

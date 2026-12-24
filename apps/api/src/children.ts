@@ -1,54 +1,63 @@
-import { randomUUID } from "node:crypto";
-import type { DatabaseSync } from "node:sqlite";
 import { applyFeedback, type Child, type ChildInput, type Feedback, type FeedbackPatch } from "@whatbook/shared";
+import type { Database } from "./db.js";
 
-export function createChildStore(db: DatabaseSync) {
-  const toChild = (r: { id: string; data: string }): Child => ({ id: r.id, ...(JSON.parse(r.data) as ChildInput) });
+type ChildRow = { id: string; data: string };
+type FeedbackRow = { child_id: string; work_id: string; saved: number; dismissed: number; dismiss_reason: string | null; rating: string | null };
+
+const toChild = (r: ChildRow): Child => ({ id: r.id, ...(JSON.parse(r.data) as ChildInput) });
+const toFeedback = (r: FeedbackRow): Feedback => ({
+  childId: r.child_id,
+  workId: r.work_id,
+  saved: r.saved === 1,
+  dismissed: r.dismissed === 1,
+  dismissReason: r.dismiss_reason as Feedback["dismissReason"],
+  rating: r.rating as Feedback["rating"],
+});
+
+/** One family's children and what they thought of each book. Every statement names the family. */
+export function createChildStore(db: Database, familyId: string) {
   const store = {
-    list(): Child[] {
-      return (db.prepare("SELECT id, data FROM children ORDER BY rowid").all() as { id: string; data: string }[]).map(toChild);
+    async list(): Promise<Child[]> {
+      const { results } = await db.prepare("SELECT id, data FROM children WHERE family_id = ? ORDER BY rowid").bind(familyId).all<ChildRow>();
+      return results.map(toChild);
     },
-    get(id: string): Child | null {
-      const row = db.prepare("SELECT id, data FROM children WHERE id = ?").get(id) as { id: string; data: string } | undefined;
-      return row ? toChild(row) : null;
+    async get(id: string): Promise<Child | null> {
+      const row = await db.prepare("SELECT id, data FROM children WHERE id = ? AND family_id = ?").bind(id, familyId).first<ChildRow>();
+      return row && toChild(row);
     },
-    create(input: ChildInput): Child {
-      const id = randomUUID();
-      db.prepare("INSERT INTO children (id, data) VALUES (?, ?)").run(id, JSON.stringify(input));
-      return store.get(id)!;
+    async create(input: ChildInput): Promise<Child> {
+      const id = crypto.randomUUID();
+      await db.prepare("INSERT INTO children (id, family_id, data) VALUES (?, ?, ?)").bind(id, familyId, JSON.stringify(input)).run();
+      return { id, ...input };
     },
-    update(id: string, input: ChildInput): Child {
-      db.prepare("UPDATE children SET data = ? WHERE id = ?").run(JSON.stringify(input), id);
-      return store.get(id)!;
+    async update(id: string, input: ChildInput): Promise<Child> {
+      await db.prepare("UPDATE children SET data = ? WHERE id = ? AND family_id = ?").bind(JSON.stringify(input), id, familyId).run();
+      return { ...input, id };
     },
-    remove(id: string): void {
-      db.prepare("DELETE FROM children WHERE id = ?").run(id);
+    async remove(id: string): Promise<void> {
+      await db.prepare("DELETE FROM children WHERE id = ? AND family_id = ?").bind(id, familyId).run();
     },
-    feedback(): Feedback[] {
-      const rows = db.prepare("SELECT * FROM feedback").all() as Record<string, string | number | null>[];
-      return rows.map((r) => ({
-        childId: r.child_id as string,
-        workId: r.work_id as string,
-        saved: r.saved === 1,
-        dismissed: r.dismissed === 1,
-        dismissReason: r.dismiss_reason as Feedback["dismissReason"],
-        rating: r.rating as Feedback["rating"],
-      }));
+    async feedback(): Promise<Feedback[]> {
+      const { results } = await db.prepare(
+        "SELECT f.* FROM children c JOIN feedback f ON f.child_id = c.id WHERE c.family_id = ?",
+      ).bind(familyId).all<FeedbackRow>();
+      return results.map(toFeedback);
     },
-    setFeedback(childId: string, workId: string, patch: FeedbackPatch): Feedback {
-      const current = store.feedback().find((f) => f.childId === childId && f.workId === workId);
-      const next = applyFeedback(childId, workId, current, patch);
-      db.prepare(
+    /** The caller has already checked that the child and the book belong to this family. */
+    async setFeedback(childId: string, workId: string, patch: FeedbackPatch): Promise<Feedback> {
+      const row = await db.prepare("SELECT * FROM feedback WHERE child_id = ? AND work_id = ?").bind(childId, workId).first<FeedbackRow>();
+      const next = applyFeedback(childId, workId, row ? toFeedback(row) : undefined, patch);
+      await db.prepare(
         `INSERT INTO feedback (child_id, work_id, saved, dismissed, dismiss_reason, rating) VALUES (?, ?, ?, ?, ?, ?)
          ON CONFLICT (child_id, work_id) DO UPDATE SET saved = excluded.saved, dismissed = excluded.dismissed,
            dismiss_reason = excluded.dismiss_reason, rating = excluded.rating`,
-      ).run(childId, workId, next.saved ? 1 : 0, next.dismissed ? 1 : 0, next.dismissReason, next.rating);
+      ).bind(childId, workId, next.saved ? 1 : 0, next.dismissed ? 1 : 0, next.dismissReason, next.rating).run();
       return next;
     },
-    forgetWork(workId: string): void {
-      for (const { id, ...child } of store.list()) {
+    async forgetWork(workId: string): Promise<void> {
+      for (const { id, ...child } of await store.list()) {
         if (child.favouriteWorkIds.includes(workId)) {
-          store.update(id, { ...child, favouriteWorkIds: child.favouriteWorkIds.filter((w) => w !== workId) });
+          await store.update(id, { ...child, favouriteWorkIds: child.favouriteWorkIds.filter((w) => w !== workId) });
         }
       }
     },

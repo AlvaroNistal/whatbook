@@ -3,7 +3,7 @@ import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { applyFeedback, fold, primaryEdition, type Child, type Edition, type Feedback, type Work } from "@whatbook/shared";
 import { createApp } from "../../api/src/app";
-import { seedOnce } from "../../api/src/seed";
+import { seedSample } from "../../api/src/seed";
 import { App } from "../src/App";
 import saved from "./lookup.json";
 
@@ -37,11 +37,13 @@ const workStore = {
       .sort((a, b) => primaryEdition(a).title.localeCompare(primaryEdition(b).title, "es"))
       .map(copy),
   get: (i: string) => (works.has(i) ? copy(works.get(i)!) : null),
-  create: ({ edition, ...w }: any) => {
-    const i = id();
-    works.set(i, { ...w, id: i, editions: [{ ...edition, id: id(), workId: i }] });
-    return copy(works.get(i)!);
-  },
+  create: ({ edition, ...w }: any) => copy(works.get(workStore.addAll([{ ...w, editions: [edition] }])[0])!),
+  addAll: (list: any[]): string[] =>
+    list.map((w) => {
+      const i = id();
+      works.set(i, { ...w, id: i, editions: w.editions.map((e: any) => ({ ...e, id: id(), workId: i })) });
+      return i;
+    }),
   update: (i: string, input: any) => {
     const { edition, editions, ...rest } = input;
     Object.assign(works.get(i)!, rest, { id: i });
@@ -80,13 +82,15 @@ const childStore = {
   },
   forgetWork: (w: string) => kids.forEach((c) => (c.favouriteWorkIds = c.favouriteWorkIds.filter((x) => x !== w))),
 };
-seedOnce({ prepare: () => ({ get: () => ({ user_version: 0 }) }), exec: () => {} } as never, workStore as never, childStore as never);
+await seedSample(workStore as never, childStore as never);
+/** Always the same sample family, already logged in. */
+const accounts = { bySession: async () => ({ id: "sample", name: "Ejemplo", consented: true }) };
 // The preview cannot reach outside sites, so search covers a few real results saved from Open Library.
 const lookup = async (query: string) => {
   const words = fold(query).replace(/[^\p{L}\p{N}\s]/gu, "").split(/\s+/);
   return saved.filter((b) => words.every((w) => fold([b.title, b.author, b.isbn].join(" ")).includes(w))) as never;
 };
-const api = createApp(workStore as never, childStore as never, lookup);
+const api = createApp({ accounts: accounts as never, stores: () => ({ works: workStore, children: childStore }) as never, lookup });
 window.fetch = async (input, init) => api.request(String(input), init);
 
 const banner = {
@@ -97,6 +101,6 @@ const banner = {
 createRoot(document.getElementById("root")!).render(
   <StrictMode>
     <p style={banner}>Vista previa · los cambios se pierden al recargar · buscador con {saved.length} libros de ejemplo</p>
-    <App />
+    <App account={false} />
   </StrictMode>,
 );

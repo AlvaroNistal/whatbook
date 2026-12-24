@@ -1,0 +1,22 @@
+// The whole app as one Cloudflare Worker: the web pages as static files, and the API.
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "whatbook",
+  "main": "apps/api/src/worker.ts",
+  "compatibility_date": "2026-12-17",
+  // Values set in the Cloudflare dashboard survive each deploy.
+  "keep_vars": true,
+  "workers_dev": true,
+  "preview_urls": false,
+  "build": { "command": "pnpm --filter @whatbook/web build", "watch_dir": ["apps/web/src", "packages/shared/src"] },
+  "assets": {
+    "directory": "apps/web/dist",
+    "not_found_handling": "single-page-application",
+    "run_worker_first": ["/api/*"]
+  },
+  // Created by the first deploy. It can only be placed in the EU then, not later.
+  "d1_databases": [{ "binding": "DB", "database_name": "whatbook", "jurisdiction": "eu" }],
+  // Runs the API near the database, since most requests make several queries.
+  "placement": { "mode": "smart" },
+  "observability": { "enabled": true, "traces": { "enabled": true } }
+}

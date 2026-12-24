@@ -19,7 +19,7 @@ const OPEN_LIBRARY_LANGUAGES: Record<string, Language> = { spa: "es", eng: "en" 
 
 class Paused extends Error {}
 
-export function createLookup({ googleKey, fetch: get = fetch, openLibraryGapMs = 1000 }: Options = {}): Lookup {
+export function createLookup({ googleKey, fetch: get = (...args) => fetch(...args), openLibraryGapMs = 1000 }: Options = {}): Lookup {
   const cache = new Map<string, FoundBook[]>();
   let nextSlot = 0;
   let pausedUntil = 0;

@@ -51,7 +51,6 @@ export function Library() {
           </button>
         ))}
       </div>
-      <p className="muted">{t.sample}</p>
       {error && <p className="error" role="alert">{t.errors[error.code]}</p>}
       {!visible ? (
         !error && <p className="muted">{t.loading}</p>

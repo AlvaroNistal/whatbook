@@ -15,7 +15,7 @@ export async function shrinkPhoto(file: File): Promise<string> {
     canvas.width = Math.round(image.naturalWidth * scale);
     canvas.height = Math.round(image.naturalHeight * scale);
     canvas.getContext("2d")!.drawImage(image, 0, 0, canvas.width, canvas.height);
-    return canvas.toDataURL("image/jpeg", 0.82);
+    return canvas.toDataURL("image/jpeg", 0.78);
   } catch {
     throw new ApiError("photo");
   } finally {

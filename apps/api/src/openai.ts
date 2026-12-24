@@ -1,5 +1,5 @@
-import type { DatabaseSync } from "node:sqlite";
 import { ValidationError } from "@whatbook/shared";
+import type { Database } from "./db.js";
 
 export interface Question {
   name: string;
@@ -9,14 +9,16 @@ export interface Question {
   maxOutputTokens: number;
 }
 /** Asks the model one question and returns its JSON answer. */
-export type Ask = (question: Question) => Promise<any>;
+export type Ask = (question: Question, familyId: string) => Promise<any>;
 
 interface Options {
-  db: DatabaseSync;
+  db: Database;
   apiKey: string;
   model?: string;
-  /** Most model calls per UTC day, for every feature and family together. Failed calls count too. */
+  /** Most model calls per UTC day, for every family together. Failed calls count too. */
   dailyLimit?: number;
+  /** The same for one family, so that nobody uses up everyone's share. */
+  familyLimit?: number;
   fetch?: typeof fetch;
 }
 
@@ -25,14 +27,17 @@ export const object = (properties: Record<string, object>) => ({
   type: "object", properties, required: Object.keys(properties), additionalProperties: false,
 });
 
-export function createAsk({ db, apiKey, model = "gpt-6-luna", dailyLimit = 50, fetch: post = fetch }: Options): Ask {
-  db.exec("CREATE TABLE IF NOT EXISTS ai_calls (at TEXT NOT NULL, model TEXT NOT NULL, input_tokens INTEGER, output_tokens INTEGER)");
-
-  return async ({ name, instructions, input, schema, maxOutputTokens }) => {
+export function createAsk({ db, apiKey, model = "gpt-6-luna", dailyLimit = 50, familyLimit = 15, fetch: post = (...args) => fetch(...args) }: Options): Ask {
+  return async ({ name, instructions, input, schema, maxOutputTokens }, familyId) => {
     const now = new Date().toISOString();
-    const { used } = db.prepare("SELECT count(*) AS used FROM ai_calls WHERE at >= ?").get(now.slice(0, 10)) as { used: number };
-    if (used >= dailyLimit) throw new ValidationError("aiLimit");
-    const { lastInsertRowid } = db.prepare("INSERT INTO ai_calls (at, model) VALUES (?, ?)").run(now, model);
+    // Counting and reserving in one statement, so that simultaneous calls cannot slip past the limit.
+    const call = await db.prepare(
+      `INSERT INTO ai_calls (at, family_id, model) SELECT ?1, ?2, ?3
+       WHERE (SELECT count(*) FROM ai_calls WHERE at >= ?4) < ?5
+         AND (SELECT count(*) FROM ai_calls WHERE at >= ?4 AND family_id = ?2) < ?6
+       RETURNING id`,
+    ).bind(now, familyId, model, now.slice(0, 10), dailyLimit, familyLimit).first<{ id: number }>();
+    if (!call) throw new ValidationError("aiLimit");
     try {
       const res = await post("https://api.openai.com/v1/responses", {
         method: "POST",
@@ -48,8 +53,8 @@ export function createAsk({ db, apiKey, model = "gpt-6-luna", dailyLimit = 50, f
       });
       if (!res.ok) throw new Error(`OpenAI answered ${res.status}: ${(await res.text()).slice(0, 300)}`);
       const data: any = await res.json();
-      db.prepare("UPDATE ai_calls SET input_tokens = ?, output_tokens = ? WHERE rowid = ?")
-        .run(data.usage?.input_tokens ?? null, data.usage?.output_tokens ?? null, lastInsertRowid);
+      await db.prepare("UPDATE ai_calls SET input_tokens = ?, output_tokens = ? WHERE id = ?")
+        .bind(data.usage?.input_tokens ?? null, data.usage?.output_tokens ?? null, call.id).run();
       const text = (data.output ?? []).flatMap((item: any) => item.content ?? []).find((c: any) => c.type === "output_text")?.text;
       if (data.status !== "completed" || !text) throw new Error(`OpenAI gave no answer (${data.incomplete_details?.reason ?? data.status})`);
       return JSON.parse(text);

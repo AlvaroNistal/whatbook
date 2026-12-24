@@ -1,8 +1,9 @@
-import { randomUUID } from "node:crypto";
-import type { DatabaseSync } from "node:sqlite";
 import { fold, primaryEdition, type Edition, type EditionInput, type NewWorkInput, type Work, type WorkInput } from "@whatbook/shared";
+import type { Database } from "./db.js";
 
 type Row = Record<string, string | number | null>;
+/** A work with all its editions, as added in bulk. */
+export type NewWork = WorkInput & { editions: EditionInput[] };
 
 const toEdition = (r: Row): Edition => ({
   id: r.id as string,
@@ -28,89 +29,94 @@ const toWork = (r: Row, editions: Edition[]): Work => ({
   editions,
 });
 
-export function createWorkStore(db: DatabaseSync) {
+/** One family's books. Every statement names the family, so an id from another family never matches. */
+export function createWorkStore(db: Database, familyId: string) {
   const workValues = (w: WorkInput) => [w.author, w.illustrator, w.originalLanguage, w.ageMin, w.ageMax, w.notes, w.dna && JSON.stringify(w.dna)];
   const editionValues = (e: EditionInput) => [e.title, e.language, e.publisher, e.translator, e.isbn, e.coverUrl, e.owned ? 1 : 0];
-
-  function insertEdition(workId: string, input: EditionInput): string {
-    const id = randomUUID();
-    db.prepare(
-      `INSERT INTO editions (title, language, publisher, translator, isbn, cover_url, owned, id, work_id)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-    ).run(...editionValues(input), id, workId);
-    return id;
-  }
+  const MINE = "work_id IN (SELECT id FROM works WHERE family_id = ?)";
 
   const store = {
     /** Matches any edition's title or ISBN, or the work's author or illustrator. */
-    list(query?: string): Work[] {
-      const editions = (db.prepare("SELECT * FROM editions ORDER BY language DESC, title").all() as Row[]).map(toEdition);
+    async list(query?: string): Promise<Work[]> {
+      const [works, editions] = await db.batch<Row>([
+        db.prepare("SELECT * FROM works WHERE family_id = ?").bind(familyId),
+        db.prepare("SELECT e.* FROM works w JOIN editions e ON e.work_id = w.id WHERE w.family_id = ? ORDER BY e.language DESC, e.title").bind(familyId),
+      ]);
       const byWork = new Map<string, Edition[]>();
-      for (const e of editions) byWork.set(e.workId, [...(byWork.get(e.workId) ?? []), e]);
-      const works = (db.prepare("SELECT * FROM works").all() as Row[]).map((r) =>
-        toWork(r, byWork.get(r.id as string) ?? []),
-      );
+      for (const e of editions.results.map(toEdition)) {
+        const list = byWork.get(e.workId);
+        if (list) list.push(e);
+        else byWork.set(e.workId, [e]);
+      }
+      const all = works.results.map((r) => toWork(r, byWork.get(r.id as string) ?? []));
       const q = fold(query?.trim() ?? "");
       const matches = q
-        ? works.filter((w) =>
+        ? all.filter((w) =>
             [w.author, w.illustrator, ...w.editions.flatMap((e) => [e.title, e.isbn])].some((v) => v && fold(v).includes(q)),
           )
-        : works;
-      return matches.sort((a, b) => primaryEdition(a).title.localeCompare(primaryEdition(b).title, "es"));
+        : all;
+      const { compare } = new Intl.Collator("es");
+      return matches.sort((a, b) => compare(primaryEdition(a).title, primaryEdition(b).title));
     },
 
-    get(id: string): Work | null {
-      const row = db.prepare("SELECT * FROM works WHERE id = ?").get(id) as Row | undefined;
-      if (!row) return null;
-      const editions = db.prepare("SELECT * FROM editions WHERE work_id = ? ORDER BY language DESC, title").all(id) as Row[];
-      return toWork(row, editions.map(toEdition));
+    async get(id: string): Promise<Work | null> {
+      const [works, editions] = await db.batch<Row>([
+        db.prepare("SELECT * FROM works WHERE id = ? AND family_id = ?").bind(id, familyId),
+        db.prepare(`SELECT * FROM editions WHERE work_id = ? AND ${MINE} ORDER BY language DESC, title`).bind(id, familyId),
+      ]);
+      return works.results[0] ? toWork(works.results[0], editions.results.map(toEdition)) : null;
     },
 
-    create(input: NewWorkInput): Work {
-      const id = randomUUID();
-      db.exec("BEGIN");
-      try {
-        db.prepare(
-          `INSERT INTO works (author, illustrator, original_language, age_min, age_max, notes, dna, id)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
-        ).run(...workValues(input), id);
-        insertEdition(id, input.edition);
-        db.exec("COMMIT");
-      } catch (err) {
-        db.exec("ROLLBACK");
-        throw err;
-      }
-      return store.get(id)!;
+    async create({ edition, ...work }: NewWorkInput): Promise<Work> {
+      const [id] = await store.addAll([{ ...work, editions: [edition] }]);
+      return (await store.get(id))!;
     },
 
-    update(id: string, input: WorkInput): Work {
-      db.prepare(
+    /** Adds many books in two statements, because the free plan limits statements per request. Returns their ids. */
+    async addAll(input: NewWork[]): Promise<string[]> {
+      const works = input.map((w) => ({ id: crypto.randomUUID(), w }));
+      const editions = works.flatMap(({ id, w }) => w.editions.map((e) => [crypto.randomUUID(), id, ...editionValues(e)]));
+      const columns = (n: number) => Array.from({ length: n }, (_, i) => `value ->> ${i}`).join(", ");
+      await db.batch([
+        db.prepare(`INSERT INTO works (id, family_id, author, illustrator, original_language, age_min, age_max, notes, dna)
+                    SELECT ${columns(9)} FROM json_each(?)`).bind(JSON.stringify(works.map(({ id, w }) => [id, familyId, ...workValues(w)]))),
+        db.prepare(`INSERT INTO editions (id, work_id, title, language, publisher, translator, isbn, cover_url, owned)
+                    SELECT ${columns(9)} FROM json_each(?)`).bind(JSON.stringify(editions)),
+      ]);
+      return works.map((w) => w.id);
+    },
+
+    async update(id: string, input: WorkInput): Promise<Work> {
+      await db.prepare(
         `UPDATE works SET author = ?, illustrator = ?, original_language = ?, age_min = ?, age_max = ?, notes = ?, dna = ?
-         WHERE id = ?`,
-      ).run(...workValues(input), id);
-      return store.get(id)!;
+         WHERE id = ? AND family_id = ?`,
+      ).bind(...workValues(input), id, familyId).run();
+      return (await store.get(id))!;
     },
 
-    remove(id: string): boolean {
-      return db.prepare("DELETE FROM works WHERE id = ?").run(id).changes > 0;
+    async remove(id: string): Promise<void> {
+      await db.prepare("DELETE FROM works WHERE id = ? AND family_id = ?").bind(id, familyId).run();
     },
 
-    addEdition(workId: string, input: EditionInput): Work {
-      insertEdition(workId, input);
-      return store.get(workId)!;
+    async addEdition(workId: string, input: EditionInput): Promise<Work> {
+      await db.prepare(
+        `INSERT INTO editions (id, work_id, title, language, publisher, translator, isbn, cover_url, owned)
+         SELECT ?, id, ?, ?, ?, ?, ?, ?, ? FROM works WHERE id = ? AND family_id = ?`,
+      ).bind(crypto.randomUUID(), ...editionValues(input), workId, familyId).run();
+      return (await store.get(workId))!;
     },
 
-    updateEdition(workId: string, editionId: string, input: EditionInput): Work {
-      db.prepare(
+    async updateEdition(workId: string, editionId: string, input: EditionInput): Promise<Work> {
+      await db.prepare(
         `UPDATE editions SET title = ?, language = ?, publisher = ?, translator = ?, isbn = ?, cover_url = ?, owned = ?
-         WHERE id = ? AND work_id = ?`,
-      ).run(...editionValues(input), editionId, workId);
-      return store.get(workId)!;
+         WHERE id = ? AND work_id = ? AND ${MINE}`,
+      ).bind(...editionValues(input), editionId, workId, familyId).run();
+      return (await store.get(workId))!;
     },
 
-    removeEdition(workId: string, editionId: string): Work {
-      db.prepare("DELETE FROM editions WHERE id = ? AND work_id = ?").run(editionId, workId);
-      return store.get(workId)!;
+    async removeEdition(workId: string, editionId: string): Promise<Work> {
+      await db.prepare(`DELETE FROM editions WHERE id = ? AND work_id = ? AND ${MINE}`).bind(editionId, workId, familyId).run();
+      return (await store.get(workId))!;
     },
   };
   return store;

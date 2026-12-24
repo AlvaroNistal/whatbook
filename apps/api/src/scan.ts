@@ -1,9 +1,8 @@
-import { createHash } from "node:crypto";
 import { optionalText, ValidationError, type ScannedBook } from "@whatbook/shared";
 import { object, type Ask } from "./openai.js";
 
 /** Reads the titles in a photo, given as a data URL. The photo is not stored. */
-export type Scan = (photo: unknown) => Promise<ScannedBook[]>;
+export type Scan = (photo: unknown, familyId: string) => Promise<ScannedBook[]>;
 
 const MAX_BOOKS = 40;
 /** About 4 MB of image; the app sends far less because it shrinks photos first. */
@@ -29,34 +28,20 @@ const SCHEMA = object({
 });
 
 export function createScan(ask: Ask): Scan {
-  // Sending the same photo again, for example after a lost connection, is free.
-  const recent = new Map<string, Promise<ScannedBook[]>>();
-
-  async function read(photo: string): Promise<ScannedBook[]> {
+  return async (photo, familyId) => {
+    if (typeof photo !== "string" || photo.length > MAX_LENGTH || !/^data:image\/(jpeg|png|webp);base64,[\w+/]/.test(photo)) {
+      throw new ValidationError("photo", "photo");
+    }
     const answer = await ask({
       name: "book_titles",
       instructions: INSTRUCTIONS,
       input: [{ role: "user", content: [{ type: "input_image", image_url: photo, detail: "high" }] }],
       schema: SCHEMA,
       maxOutputTokens: 6000,
-    });
+    }, familyId);
     return (answer.books as any[]).slice(0, MAX_BOOKS).flatMap((b) => {
       const title = optionalText(String(b.title).slice(0, 200), "title");
       return title ? [{ title, author: optionalText(b.author?.slice(0, 200), "author"), language: b.language }] : [];
     });
-  }
-
-  return (photo) => {
-    if (typeof photo !== "string" || !/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/]+=*$/.test(photo)) throw new ValidationError("photo", "photo");
-    if (photo.length > MAX_LENGTH) throw new ValidationError("photo", "photo");
-    const key = createHash("sha256").update(photo).digest("hex");
-    let result = recent.get(key);
-    if (!result) {
-      result = read(photo);
-      recent.set(key, result);
-      if (recent.size > 100) recent.delete(recent.keys().next().value!);
-      result.catch(() => recent.delete(key));
-    }
-    return result;
   };
 }

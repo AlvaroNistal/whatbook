@@ -1,0 +1,15 @@
+# For local use: copy to .dev.vars, which git ignores. Online, set these in the Cloudflare dashboard instead.
+
+# Opens /admin, where family links are created. At least 16 characters.
+ADMIN_KEY=
+# Who is responsible for the data; shown on the privacy page. No family can be invited without both.
+CONTACT_NAME=
+CONTACT_EMAIL=
+
+# Optional. Without it, the AI features are hidden.
+OPENAI_API_KEY=
+# Optional. Without it, Google Books may refuse searches and Open Library is used alone.
+GOOGLE_BOOKS_API_KEY=
+# Optional: most AI calls per day, for everyone together and for each family.
+AI_DAILY_LIMIT=50
+AI_FAMILY_LIMIT=15

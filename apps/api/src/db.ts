@@ -1,22 +1,37 @@
-import { mkdirSync } from "node:fs";
-import { dirname } from "node:path";
-import { DatabaseSync } from "node:sqlite";
+import type { D1Database } from "@cloudflare/workers-types";
 
-export function openDatabase(path: string): DatabaseSync {
-  if (path !== ":memory:") mkdirSync(dirname(path), { recursive: true });
-  const db = new DatabaseSync(path);
-  db.exec("PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON;");
-  db.exec(`
-    CREATE TABLE IF NOT EXISTS works (
+export type Database = D1Database;
+
+/** One entry per schema version, applied in order. Never edit an entry that has been deployed: add a new one. */
+const MIGRATIONS: string[][] = [
+  [
+    `CREATE TABLE families (
+      id              TEXT PRIMARY KEY,
+      name            TEXT NOT NULL,
+      link_hash       TEXT NOT NULL UNIQUE,
+      created_at      TEXT NOT NULL,
+      consent_version INTEGER,
+      consented_at    TEXT
+    )`,
+    `CREATE TABLE sessions (
+      hash       TEXT PRIMARY KEY,
+      family_id  TEXT NOT NULL REFERENCES families (id) ON DELETE CASCADE,
+      expires_at TEXT NOT NULL
+    )`,
+    `CREATE INDEX sessions_family_idx ON sessions (family_id)`,
+    `CREATE TABLE works (
       id                TEXT PRIMARY KEY,
+      family_id         TEXT NOT NULL REFERENCES families (id) ON DELETE CASCADE,
       author            TEXT,
       illustrator       TEXT,
       original_language TEXT CHECK (original_language IN ('es', 'en')),
       age_min           INTEGER,
       age_max           INTEGER,
-      notes             TEXT
-    );
-    CREATE TABLE IF NOT EXISTS editions (
+      notes             TEXT,
+      dna               TEXT
+    )`,
+    `CREATE INDEX works_family_idx ON works (family_id)`,
+    `CREATE TABLE editions (
       id         TEXT PRIMARY KEY,
       work_id    TEXT NOT NULL REFERENCES works (id) ON DELETE CASCADE,
       title      TEXT NOT NULL,
@@ -24,27 +39,54 @@ export function openDatabase(path: string): DatabaseSync {
       publisher  TEXT,
       translator TEXT,
       isbn       TEXT,
+      cover_url  TEXT,
       owned      INTEGER NOT NULL DEFAULT 1
-    );
-    CREATE INDEX IF NOT EXISTS editions_work_idx ON editions (work_id);
-    CREATE TABLE IF NOT EXISTS children (
-      id   TEXT PRIMARY KEY,
-      data TEXT NOT NULL
-    );
-    CREATE TABLE IF NOT EXISTS feedback (
-      child_id  TEXT NOT NULL REFERENCES children (id) ON DELETE CASCADE,
-      work_id   TEXT NOT NULL REFERENCES works (id) ON DELETE CASCADE,
-      saved     INTEGER NOT NULL DEFAULT 0,
-      dismissed INTEGER NOT NULL DEFAULT 0,
-      rating    TEXT,
+    )`,
+    `CREATE INDEX editions_work_idx ON editions (work_id)`,
+    `CREATE TABLE children (
+      id        TEXT PRIMARY KEY,
+      family_id TEXT NOT NULL REFERENCES families (id) ON DELETE CASCADE,
+      data      TEXT NOT NULL
+    )`,
+    `CREATE INDEX children_family_idx ON children (family_id)`,
+    `CREATE TABLE feedback (
+      child_id       TEXT NOT NULL REFERENCES children (id) ON DELETE CASCADE,
+      work_id        TEXT NOT NULL REFERENCES works (id) ON DELETE CASCADE,
+      saved          INTEGER NOT NULL DEFAULT 0,
+      dismissed      INTEGER NOT NULL DEFAULT 0,
+      dismiss_reason TEXT,
+      rating         TEXT,
       PRIMARY KEY (child_id, work_id)
-    );
-  `);
-  const columns = db.prepare("PRAGMA table_info(works)").all() as { name: string }[];
-  if (!columns.some((c) => c.name === "dna")) db.exec("ALTER TABLE works ADD COLUMN dna TEXT");
-  const feedbackColumns = db.prepare("PRAGMA table_info(feedback)").all() as { name: string }[];
-  if (!feedbackColumns.some((c) => c.name === "dismiss_reason")) db.exec("ALTER TABLE feedback ADD COLUMN dismiss_reason TEXT");
-  const editionColumns = db.prepare("PRAGMA table_info(editions)").all() as { name: string }[];
-  if (!editionColumns.some((c) => c.name === "cover_url")) db.exec("ALTER TABLE editions ADD COLUMN cover_url TEXT");
-  return db;
+    )`,
+    `CREATE INDEX feedback_work_idx ON feedback (work_id)`,
+    // Shared by all families: public facts about books, and how much the model has been used.
+    `CREATE TABLE ai_books (key TEXT PRIMARY KEY, dna TEXT)`,
+    `CREATE TABLE ai_calls (
+      id            INTEGER PRIMARY KEY,
+      at            TEXT NOT NULL,
+      family_id     TEXT REFERENCES families (id) ON DELETE SET NULL,
+      model         TEXT NOT NULL,
+      input_tokens  INTEGER,
+      output_tokens INTEGER
+    )`,
+    `CREATE INDEX ai_calls_at_idx ON ai_calls (at)`,
+    `CREATE INDEX ai_calls_family_idx ON ai_calls (family_id)`,
+  ],
+];
+
+/** Brings the database up to date. Each version is applied whole or not at all, even if two requests race. */
+export async function migrate(db: Database): Promise<void> {
+  await db.prepare("CREATE TABLE IF NOT EXISTS schema_version (version INTEGER PRIMARY KEY)").run();
+  const version = async () => (await db.prepare("SELECT max(version) AS v FROM schema_version").first<{ v: number | null }>())?.v ?? 0;
+  for (let next = (await version()) + 1; next <= MIGRATIONS.length; next++) {
+    try {
+      await db.batch([
+        db.prepare("INSERT INTO schema_version (version) VALUES (?)").bind(next),
+        ...MIGRATIONS[next - 1].map((sql) => db.prepare(sql)),
+      ]);
+    } catch (err) {
+      // Another request may have just applied it.
+      if ((await version()) < next) throw err;
+    }
+  }
 }

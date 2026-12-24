@@ -1,10 +1,9 @@
-import type { DatabaseSync } from "node:sqlite";
-import { parseChildInput, parseNewWorkInput, parseEditionInput, TRAITS, type BookDna, type Language, type Theme, type Topic } from "@whatbook/shared";
+import { parseChildInput, parseEditionInput, parseWorkInput, TRAITS, type BookDna, type Language, type Theme, type Topic } from "@whatbook/shared";
 import type { ChildStore } from "./children.js";
-import type { WorkStore } from "./works.js";
+import type { NewWork, WorkStore } from "./works.js";
 
 /*
- * Sample data. Titles, authors and illustrators are real books. ISBNs, publishers and
+ * The starting list of books. Titles, authors and illustrators are real books. ISBNs, publishers and
  * translators are left empty because they have not been checked against a catalogue.
  * Ages and Book DNA are editorial estimates, marked as such in the app.
  */
@@ -49,45 +48,45 @@ const BOOKS: SampleBook[] = [
   [null, "There’s No Place Like Space!", "en", "Tish Rabe", "Aristides Ruiz", [4, 8], "en", "nonfiction", ["space", "science"], ["curiosity"], "213123220"],
 ];
 
-export function seedOnce(db: DatabaseSync, works: WorkStore, children: ChildStore): void {
-  const { user_version } = db.prepare("PRAGMA user_version").get() as { user_version: number };
-  // Never add sample data to a library that someone has already used.
-  if (user_version > 0 || works.list().length || children.list().length) return;
+/** The books in the list, with or without the sample family's ownership. */
+function books(withOwners: boolean): NewWork[] {
+  return BOOKS.map(([es, en, original, author, illustrator, [ageMin, ageMax], shelf, genre, topics, themes, traits]) => ({
+    ...parseWorkInput({
+      author, illustrator, originalLanguage: original, ageMin, ageMax,
+      dna: {
+        genre,
+        format: genre === "concept" ? "interactive" : "readAloud",
+        topics,
+        themes,
+        traits: Object.fromEntries(TRAITS.map((t, i) => [t, Number(traits[i])])),
+        source: "estimate",
+      },
+    }),
+    editions: ([["es", es], ["en", en]] as const)
+      .filter((e): e is [Language, string] => e[1] !== null)
+      .map(([language, title]) => parseEditionInput({ title, language, owned: withOwners && (shelf === language || shelf === "both") })),
+  }));
+}
 
-  const ids = new Map<string, string>();
-  for (const [es, en, original, author, illustrator, [ageMin, ageMax], shelf, genre, topics, themes, traits] of BOOKS) {
-      const editions = ([["es", es], ["en", en]] as const)
-        .filter((e): e is [Language, string] => e[1] !== null)
-        .map(([language, title]) => ({ title, language, owned: shelf === language || shelf === "both" }));
-      const input = parseNewWorkInput({
-        author, illustrator, originalLanguage: original, ageMin, ageMax,
-        dna: {
-          genre,
-          format: genre === "concept" ? "interactive" : "readAloud",
-          topics,
-          themes,
-          traits: Object.fromEntries(TRAITS.map((t, i) => [t, Number(traits[i])])),
-          source: "estimate",
-        },
-        edition: editions[0],
-      });
-      const work = works.create(input);
-      for (const extra of editions.slice(1)) works.addEdition(work.id, parseEditionInput(extra));
-      ids.set(editions[0].title, work.id);
-    }
-    const favourites = (...titles: string[]) => titles.map((t) => ids.get(t)!);
-    const spanishDominant = { es: { exposure: "dominant", reading: "starting" }, en: { exposure: "regular", reading: "notYet" } };
-    const year = new Date().getFullYear();
-    children.create(parseChildInput({
-      nickname: "Leo", birthYear: year - 6, languages: spanishDominant,
-      interests: ["animals", "dinosaurs", "science"], styles: ["adventure", "humour"],
-      favouriteWorkIds: favourites("El grúfalo", "Vamos a cazar un oso", "Daniela pirata"),
-      favouriteAuthors: ["Julia Donaldson"],
-    }));
-    children.create(parseChildInput({
-      nickname: "Grace", birthYear: year - 5, languages: spanishDominant,
-      interests: ["animals", "colours"], styles: ["humour", "visual"],
-      favouriteWorkIds: favourites("Elmer", "¿De qué color es un beso?", "Perdido y encontrado"),
-    }));
-  db.exec("PRAGMA user_version = 1");
+/** What every new family starts with: suggestions to discover, none of them marked as at home. */
+export const starterBooks = () => books(false);
+
+/** A made-up family for the preview and the tests. */
+export async function seedSample(works: WorkStore, children: ChildStore): Promise<void> {
+  const list = books(true);
+  const ids = await works.addAll(list);
+  const favourites = (...titles: string[]) => titles.map((t) => ids[list.findIndex((w) => w.editions[0].title === t)]);
+  const languages = { es: { exposure: "dominant", reading: "starting" }, en: { exposure: "regular", reading: "notYet" } };
+  const year = new Date().getFullYear();
+  await children.create(parseChildInput({
+    nickname: "Leo", birthYear: year - 6, languages,
+    interests: ["animals", "dinosaurs", "science"], styles: ["adventure", "humour"],
+    favouriteWorkIds: favourites("El grúfalo", "Vamos a cazar un oso", "Daniela pirata"),
+    favouriteAuthors: ["Julia Donaldson"],
+  }));
+  await children.create(parseChildInput({
+    nickname: "Grace", birthYear: year - 5, languages,
+    interests: ["animals", "colours"], styles: ["humour", "visual"],
+    favouriteWorkIds: favourites("Elmer", "¿De qué color es un beso?", "Perdido y encontrado"),
+  }));
 }
