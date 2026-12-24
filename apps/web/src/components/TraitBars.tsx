@@ -2,7 +2,7 @@ import { BookA, Compass, Heart, Image, Laugh, Music, Puzzle, Repeat, TextQuote, 
 import { TRAITS, type BookDna, type Trait } from "@whatbook/shared";
 import { useI18n } from "../i18n";
 
-const ICONS: Record<Trait, LucideIcon> = {
+export const TRAIT_ICONS: Record<Trait, LucideIcon> = {
   humour: Laugh,
   adventure: Compass,
   rhyme: Music,
@@ -20,7 +20,7 @@ export function TraitBars({ traits }: { traits: BookDna["traits"] }) {
   return (
     <ul className="bars">
       {TRAITS.map((trait) => {
-        const Icon = ICONS[trait];
+        const Icon = TRAIT_ICONS[trait];
         const level = traits[trait];
         return (
           <li key={trait}>

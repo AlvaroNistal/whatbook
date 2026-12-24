@@ -91,7 +91,56 @@ const lookup = async (query: string) => {
   return saved.filter((b) => words.every((w) => fold([b.title, b.author, b.isbn].join(" ")).includes(w))) as never;
 };
 const api = createApp({ accounts: accounts as never, stores: () => ({ works: workStore, children: childStore }) as never, lookup });
-window.fetch = async (input, init) => api.request(String(input), init);
+
+// Voice is simulated, and the banner says so: nothing is recorded, and these answers come back whatever is said.
+const nobody = { exposure: null, reading: null };
+const heard = [
+  {
+    text: "Se llama Lola y tiene cinco años. En casa hablamos español y en el cole le hablan inglés todos los días. Le encantan los animales y todo lo del espacio. Su favorito es El grúfalo, y también El pez arcoíris.",
+    nickname: "Lola", age: 5, languages: { es: { exposure: "dominant", reading: null }, en: { exposure: "regular", reading: null } },
+    interests: ["animals", "space"], styles: [], books: [{ title: "El grúfalo", author: null, language: "es" }, { title: "El pez arcoíris", author: null, language: "es" }], authors: [], notes: null,
+  },
+  {
+    text: "Está empezando a leer en español, en inglés todavía no. Le gustan los cuentos que hacen reír y los que riman, y mejor sin nada de miedo por la noche.",
+    nickname: null, age: null, languages: { es: { ...nobody, reading: "starting" }, en: { ...nobody, reading: "notYet" } },
+    interests: [], styles: ["humour", "rhyme"], books: [], authors: [], notes: "Mejor sin cuentos de miedo por la noche",
+  },
+];
+let turn = 0;
+const pause = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+window.fetch = async (input, init) => {
+  const path = String(input);
+  if (path === "/api/features") return Response.json({ describe: false, scan: false, listen: true });
+  if (path === "/api/listen") {
+    await pause(1200);
+    return Response.json(heard[turn++ % heard.length]);
+  }
+  return api.request(path, init);
+};
+const camera = navigator.mediaDevices?.getUserMedia?.bind(navigator.mediaDevices);
+Object.defineProperty(navigator, "mediaDevices", {
+  value: {
+    getUserMedia: async (wanted: MediaStreamConstraints) => {
+      if (!wanted.audio) return camera!(wanted);
+      return { getTracks: () => [] };
+    },
+  },
+});
+Object.assign(window, {
+  MediaRecorder: class {
+    static isTypeSupported = () => true;
+    state = "inactive";
+    mimeType = "audio/webm";
+    onstop?: () => void;
+    start() { this.state = "recording"; }
+    stop() { this.state = "inactive"; this.onstop?.(); }
+  },
+  AudioContext: class {
+    createAnalyser = () => ({ fftSize: 32, getByteTimeDomainData: (a: Uint8Array) => a.fill(128 + Math.random() * 40) });
+    createMediaStreamSource = () => ({ connect: () => {} });
+    close = async () => {};
+  },
+});
 
 const banner = {
   margin: 0, padding: "6px 16px", paddingTop: "calc(6px + env(safe-area-inset-top))",
@@ -100,7 +149,7 @@ const banner = {
 
 createRoot(document.getElementById("root")!).render(
   <StrictMode>
-    <p style={banner}>Vista previa · los cambios se pierden al recargar · buscador con {saved.length} libros de ejemplo</p>
+    <p style={banner}>Vista previa · los cambios se pierden al recargar · buscador con {saved.length} libros · la voz no graba: usa respuestas de ejemplo</p>
     <App account={false} />
   </StrictMode>,
 );

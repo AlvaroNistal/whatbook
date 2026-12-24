@@ -3,8 +3,9 @@ import { createApp } from "./app.js";
 import { createChildStore } from "./children.js";
 import { migrate } from "./db.js";
 import { createDescribe } from "./describe.js";
+import { createListen } from "./listen.js";
 import { createLookup } from "./lookup.js";
-import { createAsk } from "./openai.js";
+import { createAsk, createTranscribe } from "./openai.js";
 import { createScan } from "./scan.js";
 import { createWorkStore } from "./works.js";
 
@@ -23,20 +24,20 @@ interface Env {
 
 function build(env: Env) {
   const db = env.DB;
-  const ask = env.OPENAI_API_KEY
-    ? createAsk({
+  const openai = env.OPENAI_API_KEY
+    ? {
         db,
         apiKey: env.OPENAI_API_KEY,
-        model: env.OPENAI_MODEL || undefined,
         dailyLimit: Number(env.AI_DAILY_LIMIT || 50),
         familyLimit: Number(env.AI_FAMILY_LIMIT || 15),
-      })
+      }
     : undefined;
+  const ask = openai && createAsk({ ...openai, model: env.OPENAI_MODEL || undefined });
   return createApp({
     accounts: createAccounts(db),
     stores: (familyId) => ({ works: createWorkStore(db, familyId), children: createChildStore(db, familyId) }),
     lookup: createLookup({ googleKey: env.GOOGLE_BOOKS_API_KEY }),
-    ai: ask && { describe: createDescribe(db, ask), scan: createScan(ask) },
+    ai: ask && { describe: createDescribe(db, ask), scan: createScan(ask), listen: createListen(ask, createTranscribe(openai)) },
     adminKey: env.ADMIN_KEY,
     contact: env.CONTACT_NAME && env.CONTACT_EMAIL ? { name: env.CONTACT_NAME, email: env.CONTACT_EMAIL } : undefined,
   });

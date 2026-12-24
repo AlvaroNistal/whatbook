@@ -82,6 +82,16 @@ similar books, and restoring the book undoes it. The weights are first guesses, 
 
 Only titles, author and illustrator are sent. A book the model does not know is left undescribed.
 
+## Profiles by voice
+
+A profile can be made by talking, one question at a time, or both (`apps/web/src/components/ProfileBuilder.tsx`).
+`POST /api/listen` (`apps/api/src/listen.ts`) takes a recording of up to two minutes, or text, and returns what it says about the child.
+
+- A recording takes two OpenAI calls (transcription with `gpt-transcribe`, then matching to the profile); text takes one. Both count towards the daily limits.
+- Neither the recording nor the transcript is stored. Nothing is saved until the parent confirms the summary.
+- Anything not said stays empty and is shown as missing. More messages add to it: single answers are replaced, lists grow.
+- The preview does not record; it replays two sample answers and says so.
+
 ## Adding books
 
 Everything starts from the camera; the parent only confirms the list (`apps/web/src/pages/AddBooks.tsx`).
@@ -105,5 +115,6 @@ Everything except `/api/health`, `/api/session` and `/api/admin` needs a logged-
 - `POST /api/works`, `GET|PATCH|DELETE /api/works/:id`
 - `GET /api/children/:id/feed`, `GET /api/feed/together`
 - `GET /api/feedback`, `PUT /api/children/:id/feedback/:workId`
+- `POST /api/listen` what a voice message or text says about a child; saves nothing
 - `GET|POST /api/children`, `GET|PATCH|DELETE /api/children/:id`
 - `POST /api/works/:id/editions`, `PATCH|DELETE /api/works/:id/editions/:editionId`

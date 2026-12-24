@@ -27,17 +27,29 @@ export const object = (properties: Record<string, object>) => ({
   type: "object", properties, required: Object.keys(properties), additionalProperties: false,
 });
 
-export function createAsk({ db, apiKey, model = "gpt-6-luna", dailyLimit = 50, familyLimit = 15, fetch: post = (...args) => fetch(...args) }: Options): Ask {
+/** Turns a recording into text. */
+export type Transcribe = (audio: Blob, familyId: string) => Promise<string>;
+
+/** Counts a call against today's limits before making it, and returns how to record the tokens it used. */
+async function reserve({ db, dailyLimit = 50, familyLimit = 15 }: Options, model: string, familyId: string) {
+  const now = new Date().toISOString();
+  // Counting and reserving in one statement, so that simultaneous calls cannot slip past the limit.
+  const call = await db.prepare(
+    `INSERT INTO ai_calls (at, family_id, model) SELECT ?1, ?2, ?3
+     WHERE (SELECT count(*) FROM ai_calls WHERE at >= ?4) < ?5
+       AND (SELECT count(*) FROM ai_calls WHERE at >= ?4 AND family_id = ?2) < ?6
+     RETURNING id`,
+  ).bind(now, familyId, model, now.slice(0, 10), dailyLimit, familyLimit).first<{ id: number }>();
+  if (!call) throw new ValidationError("aiLimit");
+  return (usage?: { input_tokens?: number; output_tokens?: number }) =>
+    db.prepare("UPDATE ai_calls SET input_tokens = ?, output_tokens = ? WHERE id = ?")
+      .bind(usage?.input_tokens ?? null, usage?.output_tokens ?? null, call.id).run();
+}
+
+export function createAsk(options: Options): Ask {
+  const { apiKey, model = "gpt-6-luna", fetch: post = (...args) => fetch(...args) } = options;
   return async ({ name, instructions, input, schema, maxOutputTokens }, familyId) => {
-    const now = new Date().toISOString();
-    // Counting and reserving in one statement, so that simultaneous calls cannot slip past the limit.
-    const call = await db.prepare(
-      `INSERT INTO ai_calls (at, family_id, model) SELECT ?1, ?2, ?3
-       WHERE (SELECT count(*) FROM ai_calls WHERE at >= ?4) < ?5
-         AND (SELECT count(*) FROM ai_calls WHERE at >= ?4 AND family_id = ?2) < ?6
-       RETURNING id`,
-    ).bind(now, familyId, model, now.slice(0, 10), dailyLimit, familyLimit).first<{ id: number }>();
-    if (!call) throw new ValidationError("aiLimit");
+    const used = await reserve(options, model, familyId);
     try {
       const res = await post("https://api.openai.com/v1/responses", {
         method: "POST",
@@ -53,14 +65,46 @@ export function createAsk({ db, apiKey, model = "gpt-6-luna", dailyLimit = 50, f
       });
       if (!res.ok) throw new Error(`OpenAI answered ${res.status}: ${(await res.text()).slice(0, 300)}`);
       const data: any = await res.json();
-      await db.prepare("UPDATE ai_calls SET input_tokens = ?, output_tokens = ? WHERE id = ?")
-        .bind(data.usage?.input_tokens ?? null, data.usage?.output_tokens ?? null, call.id).run();
+      await used(data.usage);
       const text = (data.output ?? []).flatMap((item: any) => item.content ?? []).find((c: any) => c.type === "output_text")?.text;
       if (data.status !== "completed" || !text) throw new Error(`OpenAI gave no answer (${data.incomplete_details?.reason ?? data.status})`);
       return JSON.parse(text);
     } catch (err) {
       // No automatic retry: each attempt costs money, so trying again is the parent's choice.
       console.warn(`${name} failed:`, err instanceof Error ? err.message : err);
+      throw new ValidationError("aiOff");
+    }
+  };
+}
+
+/** The extension tells OpenAI the format; browsers record one of these. */
+const EXTENSIONS: Record<string, string> = { "audio/webm": "webm", "audio/mp4": "m4a", "audio/ogg": "ogg", "audio/mpeg": "mp3", "audio/wav": "wav" };
+export const isAudio = (type: string) => type in EXTENSIONS;
+
+export function createTranscribe(options: Options): Transcribe {
+  const { apiKey, fetch: post = (...args) => fetch(...args) } = options;
+  const model = "gpt-transcribe";
+  return async (audio, familyId) => {
+    const used = await reserve(options, model, familyId);
+    try {
+      const form = new FormData();
+      form.set("file", audio, `message.${EXTENSIONS[audio.type]}`);
+      form.set("model", model);
+      form.set("response_format", "json");
+      form.append("languages[]", "es");
+      form.append("languages[]", "en");
+      const res = await post("https://api.openai.com/v1/audio/transcriptions", {
+        method: "POST",
+        headers: { Authorization: `Bearer ${apiKey}` },
+        body: form,
+        signal: AbortSignal.timeout(45_000),
+      });
+      if (!res.ok) throw new Error(`OpenAI answered ${res.status}: ${(await res.text()).slice(0, 300)}`);
+      const data: any = await res.json();
+      await used(data.usage);
+      return String(data.text ?? "");
+    } catch (err) {
+      console.warn("transcription failed:", err instanceof Error ? err.message : err);
       throw new ValidationError("aiOff");
     }
   };

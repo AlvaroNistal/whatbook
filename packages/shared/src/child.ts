@@ -28,6 +28,24 @@ export interface Child {
 
 export type ChildInput = Omit<Child, "id">;
 
+export interface HeardLanguage {
+  exposure: LanguageProfile["exposure"] | null;
+  reading: LanguageProfile["reading"] | null;
+}
+/** What we understood from a parent's message. Null or empty means they did not say. */
+export interface HeardProfile {
+  /** Their words, so that they can check them. */
+  text: string;
+  nickname: string | null;
+  age: number | null;
+  languages: { es: HeardLanguage; en: HeardLanguage };
+  interests: Topic[];
+  styles: Child["styles"];
+  books: { title: string; author: string | null; language: "es" | "en" | null }[];
+  authors: string[];
+  notes: string | null;
+}
+
 export function parseChildInput(body: unknown, base?: ChildInput, now = new Date()): ChildInput {
   const b: Record<string, unknown> = { ...base, ...record(body) };
   const nickname = optionalText(b.nickname, "nickname", 40);

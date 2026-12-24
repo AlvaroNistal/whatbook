@@ -8,7 +8,9 @@ import {
 import { hash, SESSION_DAYS, type Accounts, type Family } from "./accounts.js";
 import type { ChildStore } from "./children.js";
 import type { Describe } from "./describe.js";
+import type { Listen } from "./listen.js";
 import type { Lookup } from "./lookup.js";
+import { isAudio } from "./openai.js";
 import type { Scan } from "./scan.js";
 import { starterBooks } from "./seed.js";
 import type { WorkStore } from "./works.js";
@@ -19,7 +21,7 @@ export interface Services {
   stores: (familyId: string) => { works: WorkStore; children: ChildStore };
   lookup: Lookup;
   /** Left out when there is no OpenAI key. */
-  ai?: { describe: Describe; scan: Scan };
+  ai?: { describe: Describe; scan: Scan; listen: Listen };
   /** Opens the page that manages family links. Without a long one, that page is off. */
   adminKey?: string;
   /** Who is responsible for the data, shown on the privacy page. No family can join until it is set. */
@@ -140,11 +142,20 @@ export function createApp({ accounts, stores, lookup, ai, adminKey, contact }: S
   };
 
   /** What this server can do, so clients never show a button that cannot work. */
-  app.get("/api/features", (c) => c.json({ describe: !!ai, scan: !!ai }));
+  app.get("/api/features", (c) => c.json({ describe: !!ai, scan: !!ai, listen: !!ai }));
   app.post("/api/scan", bodyLimit({ maxSize: 7_000_000, onError: () => { throw new ValidationError("photo", "photo"); } }), async (c) => {
     if (!ai) throw new ValidationError("aiOff");
     const { photos } = record(await readJson(c.req.raw));
     return c.json(await ai.scan(photos, c.var.family.id));
+  });
+  /** A voice message as raw audio, or { text }. Returns what it says about a child; saving is a separate step. */
+  app.post("/api/listen", bodyLimit({ maxSize: 4_000_000, onError: () => { throw new ValidationError("audio"); } }), async (c) => {
+    if (!ai) throw new ValidationError("aiOff");
+    const type = (c.req.header("Content-Type") ?? "").split(";")[0].trim().toLowerCase();
+    if (isAudio(type)) return c.json(await ai.listen(new Blob([await c.req.arrayBuffer()], { type }), c.var.family.id));
+    const text = optionalText(record(await readJson(c.req.raw)).text, "text", 4000);
+    if (!text) throw new ValidationError("required", "text");
+    return c.json(await ai.listen(text, c.var.family.id));
   });
   app.get("/api/lookup", async (c) => {
     const q = c.req.query("q")?.trim() ?? "";

@@ -1,7 +1,7 @@
 import type { Database } from "./db.js";
 
 /** Raise this when the privacy text changes in substance: every family is then asked again. */
-export const CONSENT_VERSION = 1;
+export const CONSENT_VERSION = 2;
 export const SESSION_DAYS = 180;
 
 export interface Family {

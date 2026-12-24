@@ -1,14 +1,11 @@
 import { useEffect, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
-import {
-  EXPOSURES, LANGUAGES, primaryEdition, READING_LEVELS, STYLES, summarizeFavourites, TOPICS,
-  type Child, type ChildInput, type LanguageProfile, type Work,
-} from "@whatbook/shared";
+import { LANGUAGES, primaryEdition, summarizeFavourites, type Child } from "@whatbook/shared";
 import { api, ApiError } from "../api";
-import { Choices, Pills } from "../components/Choices";
+import { Pills } from "../components/Choices";
 import { Cover } from "../components/Cover";
-import { FormCard } from "../components/Forms";
 import { History } from "../components/History";
+import { ProfileBuilder } from "../components/ProfileBuilder";
 import { useI18n } from "../i18n";
 import { YourData } from "./Access";
 
@@ -71,7 +68,7 @@ export function NewChild() {
   const { t } = useI18n();
   if (!works) return <p className={error ? "error" : "muted"}>{error ? t.errors[error.code] : t.loading}</p>;
   return (
-    <ChildForm
+    <ProfileBuilder
       works={works}
       onCancel={() => navigate("/familia")}
       onSave={async (input) => {
@@ -100,7 +97,7 @@ export function ChildPage() {
 
   if (editing) {
     return (
-      <ChildForm
+      <ProfileBuilder
         child={child}
         works={works}
         onCancel={() => setEditing(false)}
@@ -183,83 +180,5 @@ export function ChildPage() {
         }}>{t.family.remove}</button>
       </div>
     </>
-  );
-}
-
-function ChildForm({ child, works, onSave, onCancel }: {
-  child?: Child;
-  works: Work[];
-  onSave: (input: ChildInput) => Promise<void>;
-  onCancel: () => void;
-}) {
-  const { t } = useI18n();
-  const [draft, setDraft] = useState<ChildInput>(
-    child ?? {
-      nickname: "",
-      birthYear: new Date().getFullYear() - 5,
-      languages: { es: { exposure: "dominant", reading: "notYet" }, en: { exposure: "occasional", reading: "notYet" } },
-      interests: [],
-      styles: [],
-      favouriteWorkIds: [],
-      favouriteAuthors: [],
-      notes: null,
-    },
-  );
-  const [authors, setAuthors] = useState(draft.favouriteAuthors.join(", "));
-  const set = (patch: Partial<ChildInput>) => setDraft((d) => ({ ...d, ...patch }));
-  const setLanguage = (l: "es" | "en", patch: Partial<LanguageProfile>) =>
-    set({ languages: { ...draft.languages, [l]: { ...draft.languages[l], ...patch } } });
-  const titles = new Map(works.map((w) => [w.id, primaryEdition(w).title]));
-
-  return (
-    <FormCard
-      heading={child ? t.family.edit : t.family.add}
-      onCancel={onCancel}
-      onSubmit={() => onSave({ ...draft, favouriteAuthors: authors.split(",").map((a) => a.trim()).filter(Boolean) })}
-    >
-      <div className="row">
-        <label>
-          {t.family.nickname}
-          <input name="nickname" value={draft.nickname} onChange={(e) => set({ nickname: e.target.value })} required maxLength={40} />
-        </label>
-        <label>
-          {t.family.birthYear}
-          <input name="birthYear" type="number" min={new Date().getFullYear() - 18} max={new Date().getFullYear()} value={draft.birthYear}
-            onChange={(e) => set({ birthYear: Number(e.target.value) })} required />
-        </label>
-      </div>
-      {LANGUAGES.map((l) => (
-        <fieldset key={l}>
-          <legend>{t.bookLanguage[l]}</legend>
-          <div className="row">
-            <label>
-              {t.family.exposure}
-              <select value={draft.languages[l].exposure} onChange={(e) => setLanguage(l, { exposure: e.target.value as LanguageProfile["exposure"] })}>
-                {EXPOSURES.map((v) => <option key={v} value={v}>{t.family.exposures[v]}</option>)}
-              </select>
-            </label>
-            <label>
-              {t.family.reading}
-              <select value={draft.languages[l].reading} onChange={(e) => setLanguage(l, { reading: e.target.value as LanguageProfile["reading"] })}>
-                {READING_LEVELS.map((v) => <option key={v} value={v}>{t.family.readings[v]}</option>)}
-              </select>
-            </label>
-          </div>
-        </fieldset>
-      ))}
-      <Choices legend={t.family.interests} options={TOPICS} label={(v) => t.topics[v]} value={draft.interests} onChange={(interests) => set({ interests })} />
-      <Choices legend={t.family.styles} options={STYLES} label={(v) => t.traits[v]} value={draft.styles}
-        onChange={(styles) => set({ styles: styles as ChildInput["styles"] })} />
-      <Choices legend={t.family.favourites} options={works.map((w) => w.id)} label={(id) => titles.get(id)!} value={draft.favouriteWorkIds}
-        onChange={(favouriteWorkIds) => set({ favouriteWorkIds })} />
-      <label>
-        {t.family.favouriteAuthors}
-        <input name="favouriteAuthors" value={authors} onChange={(e) => setAuthors(e.target.value)} />
-      </label>
-      <label>
-        {t.family.notes}
-        <textarea name="notes" rows={3} maxLength={2000} value={draft.notes ?? ""} onChange={(e) => set({ notes: e.target.value })} />
-      </label>
-    </FormCard>
   );
 }

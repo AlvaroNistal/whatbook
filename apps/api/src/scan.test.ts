@@ -5,13 +5,15 @@ import { createAsk } from "./openai.js";
 import { createScan } from "./scan.js";
 import { setup as start } from "./testing.js";
 
+const unused = async () => { throw new Error("unused"); };
+
 const PHOTO = "data:image/jpeg;base64,/9j/4AAQ";
 
 async function setup(respond: () => Response) {
   const calls: any[] = [];
   const fake = async (_url: string, init: { body: string }) => (calls.push(JSON.parse(init.body)), respond());
   const { family } = await start((db) => ({
-    ai: { scan: createScan(createAsk({ db, apiKey: "k", fetch: fake as never })), describe: async () => { throw new Error("unused"); } },
+    ai: { scan: createScan(createAsk({ db, apiKey: "k", fetch: fake as never })), describe: unused, listen: unused },
   }));
   const { send } = await family();
   const scan = async (...photos: unknown[]) => {

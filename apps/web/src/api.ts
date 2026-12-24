@@ -1,4 +1,4 @@
-import type { BookMatch, ScannedBook, Child, ChildInput, Feedback, FeedbackPatch, Section, EditionInput, NewWorkInput, Work, WorkInput } from "@whatbook/shared";
+import type { HeardProfile, BookMatch, ScannedBook, Child, ChildInput, Feedback, FeedbackPatch, Section, EditionInput, NewWorkInput, Work, WorkInput } from "@whatbook/shared";
 import type { Messages } from "./i18n";
 
 export class ApiError extends Error {
@@ -25,7 +25,7 @@ async function request<T>(path: string, method = "GET", body?: unknown, headers:
     res = await fetch(path, {
       method,
       headers: { "Content-Type": "application/json", ...headers },
-      body: body === undefined ? undefined : JSON.stringify(body),
+      body: body === undefined || body instanceof Blob ? body : JSON.stringify(body),
     });
   } catch {
     throw new ApiError("network");
@@ -59,7 +59,12 @@ export const api = {
   logout: () => request<void>("/api/session", "DELETE"),
   consent: () => request<void>("/api/consent", "POST", { accept: true }),
   deleteFamily: () => request<void>("/api/family", "DELETE"),
-  features: () => request<{ describe: boolean; scan: boolean }>("/api/features"),
+  features: () => request<{ describe: boolean; scan: boolean; listen: boolean }>("/api/features"),
+  /** A voice message or a text about a child. */
+  listen: (message: Blob | string) =>
+    typeof message === "string"
+      ? request<HeardProfile>("/api/listen", "POST", { text: message })
+      : request<HeardProfile>("/api/listen", "POST", message, { "Content-Type": message.type }),
   scan: (photos: string[]) => request<ScannedBook[]>("/api/scan", "POST", { photos }),
   describeWork: (id: string) => request<Work>(`${work(id)}/dna`, "POST"),
   lookup: (q: string) => request<BookMatch[]>(`/api/lookup?q=${encodeURIComponent(q)}`),

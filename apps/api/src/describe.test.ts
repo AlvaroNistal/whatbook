@@ -5,6 +5,8 @@ import { createDescribe } from "./describe.js";
 import { createAsk } from "./openai.js";
 import { setup as start } from "./testing.js";
 
+const unused = async () => { throw new Error("unused"); };
+
 const answer = (extra: object = {}) => ({
   known: true, genre: "story", format: "readAloud", topics: ["animals"], themes: ["identity"],
   traits: Object.fromEntries(TRAITS.map((t) => [t, 1])), ...extra,
@@ -21,7 +23,7 @@ async function setup(respond: () => Response | Promise<Response>, dailyLimit = 5
     return respond();
   };
   const { db, family } = await start((db) => ({
-    ai: { describe: createDescribe(db, createAsk({ db, apiKey: "k", dailyLimit, familyLimit, fetch: fake as never })), scan: async () => [] },
+    ai: { describe: createDescribe(db, createAsk({ db, apiKey: "k", dailyLimit, familyLimit, fetch: fake as never })), scan: async () => [], listen: unused },
   }));
   const as = async (name: string) => {
     const { send, works } = await family(name);
@@ -96,5 +98,5 @@ test("rejects answers outside the vocabulary or cut short", async () => {
 
 test("is off without a key", async () => {
   const { send } = await (await start()).family();
-  assert.deepEqual((await send("/api/features")).body, { describe: false, scan: false });
+  assert.deepEqual((await send("/api/features")).body, { describe: false, scan: false, listen: false });
 });

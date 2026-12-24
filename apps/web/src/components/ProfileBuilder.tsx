@@ -1,0 +1,461 @@
+import { useEffect, useRef, useState, type ReactNode } from "react";
+import {
+  Backpack, Bone, BookHeart, BookOpen, Cake, Check, Cookie, Ear, FlaskConical, Ghost, GraduationCap, House, Keyboard, Languages,
+  Leaf, MessageCircle, Mic, Moon, Palette, PawPrint, Rocket, Smile, Sparkles, Sprout, Square, WandSparkles, Waves, X, type LucideIcon,
+} from "lucide-react";
+import {
+  bestMatch, EXPOSURES, fold, LANGUAGES, primaryEdition, READING_LEVELS, STYLES, TOPICS,
+  type Child, type ChildInput, type HeardLanguage, type HeardProfile, type Language, type Topic, type Work,
+} from "@whatbook/shared";
+import { api, ApiError } from "../api";
+import { useI18n } from "../i18n";
+import { useRecorder } from "../recorder";
+import { Cover } from "./Cover";
+import { TRAIT_ICONS } from "./TraitBars";
+
+const TOPIC_ICONS: Record<Topic, LucideIcon> = {
+  animals: PawPrint, dinosaurs: Bone, science: FlaskConical, space: Rocket, nature: Leaf, sea: Waves, family: House, school: Backpack,
+  food: Cookie, bedtime: Moon, monsters: Ghost, magic: WandSparkles, colours: Palette, books: BookOpen,
+};
+const TOPIC_HUES: Record<Topic, number> = {
+  animals: 28, dinosaurs: 85, science: 175, space: 245, nature: 125, sea: 205, family: 10, school: 45,
+  food: 340, bedtime: 225, monsters: 275, magic: 300, colours: 55, books: 155,
+};
+const READING_ICONS = { notYet: Ear, starting: Sprout, confident: GraduationCap };
+
+const STEPS = ["name", "age", "listens", "reads", "interests", "styles", "books", "more"] as const;
+type Step = (typeof STEPS)[number];
+const STEP_ICONS: Record<Step, LucideIcon> = {
+  name: Smile, age: Cake, listens: Languages, reads: BookOpen, interests: Sparkles, styles: WandSparkles, books: BookHeart, more: MessageCircle,
+};
+/** Without these there is nothing to recommend from. */
+const REQUIRED: readonly Step[] = ["name", "age", "listens"];
+
+type NewBook = HeardProfile["books"][number];
+interface Draft extends Omit<ChildInput, "birthYear" | "languages" | "notes"> {
+  birthYear: number | null;
+  languages: Record<Language, HeardLanguage>;
+  /** Favourites they mentioned that are not in the library yet; added when saving. */
+  newBooks: NewBook[];
+  notes: string;
+}
+
+const EMPTY: Draft = {
+  nickname: "", birthYear: null, languages: { es: { exposure: null, reading: null }, en: { exposure: null, reading: null } },
+  interests: [], styles: [], favouriteWorkIds: [], favouriteAuthors: [], newBooks: [], notes: "",
+};
+const toDraft = ({ id, ...child }: Child): Draft => ({ ...child, newBooks: [], notes: child.notes ?? "" });
+
+const spoken = (d: Draft) => LANGUAGES.filter((l) => d.languages[l].exposure !== "none");
+const done: Record<Step, (d: Draft) => boolean> = {
+  name: (d) => d.nickname.trim() !== "",
+  age: (d) => d.birthYear !== null,
+  listens: (d) => LANGUAGES.every((l) => d.languages[l].exposure) && spoken(d).length > 0,
+  reads: (d) => spoken(d).every((l) => d.languages[l].reading),
+  interests: (d) => d.interests.length > 0,
+  styles: (d) => d.styles.length > 0,
+  books: (d) => d.favouriteWorkIds.length + d.newBooks.length > 0,
+  more: (d) => d.favouriteAuthors.length > 0 || d.notes.trim() !== "",
+};
+const missing = (d: Draft) => STEPS.filter((s) => s !== "more" && !done[s](d));
+
+const union = <T,>(a: T[], b: T[]) => [...new Set([...a, ...b])];
+const toggle = <T,>(list: T[], value: T) => (list.includes(value) ? list.filter((v) => v !== value) : [...list, value]);
+
+/** Adds what a message says to what we already know. New single answers win; lists grow. */
+function merge(d: Draft, heard: HeardProfile, works: Work[]): Draft {
+  const editions = works.flatMap((w) => w.editions.map((e) => ({ ...e, author: w.author })));
+  const favourites = new Set(d.favouriteWorkIds);
+  const newBooks = [...d.newBooks];
+  for (const book of heard.books) {
+    // Any language will do: it is the same story.
+    const match = bestMatch({ ...book, language: null }, editions);
+    if (match) favourites.add(match.workId);
+    else if (!newBooks.some((b) => fold(b.title) === fold(book.title))) newBooks.push(book);
+  }
+  const language = (l: Language): HeardLanguage => ({
+    exposure: heard.languages[l].exposure ?? d.languages[l].exposure,
+    reading: heard.languages[l].reading ?? d.languages[l].reading,
+  });
+  return {
+    nickname: heard.nickname ?? d.nickname,
+    birthYear: heard.age === null ? d.birthYear : new Date().getFullYear() - heard.age,
+    languages: { es: language("es"), en: language("en") },
+    interests: union(d.interests, heard.interests),
+    styles: union(d.styles, heard.styles),
+    favouriteWorkIds: [...favourites],
+    favouriteAuthors: union(d.favouriteAuthors, heard.authors),
+    newBooks,
+    notes: heard.notes && !d.notes.includes(heard.notes) ? [d.notes, heard.notes].filter(Boolean).join("\n") : d.notes,
+  };
+}
+
+/** Creates or edits a profile: by talking, one question at a time, or both. */
+export function ProfileBuilder({ child, works, onSave, onCancel }: {
+  child?: Child;
+  works: Work[];
+  onSave: (input: ChildInput) => Promise<void>;
+  onCancel: () => void;
+}) {
+  const { t } = useI18n();
+  const [draft, setDraft] = useState<Draft>(child ? toDraft(child) : EMPTY);
+  const [canTalk, setCanTalk] = useState(false);
+  const [view, setView] = useState<"start" | "talk" | "summary" | Step>(child ? "summary" : "start");
+  /** Walking through every question, rather than fixing one from the summary. */
+  const [touring, setTouring] = useState(false);
+  const [messages, setMessages] = useState<string[]>([]);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState<ApiError | null>(null);
+  const top = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    api.features().then((f) => setCanTalk(f.listen), () => {});
+  }, []);
+  // A new question starts at the top, and screen readers hear it.
+  useEffect(() => {
+    window.scrollTo(0, 0);
+    top.current?.focus({ preventScroll: true });
+  }, [view]);
+
+  const set = (patch: Partial<Draft>) => setDraft((d) => ({ ...d, ...patch }));
+  const name = draft.nickname.trim();
+  const gaps = missing(draft);
+
+  async function save() {
+    setSaving(true);
+    setError(null);
+    try {
+      let favouriteWorkIds = draft.favouriteWorkIds;
+      for (const [i, book] of draft.newBooks.entries()) {
+        const work = await api.createWork({
+          author: book.author, illustrator: null, originalLanguage: null, ageMin: null, ageMax: null, notes: null, dna: null,
+          edition: { title: book.title, language: book.language ?? "es", publisher: null, translator: null, isbn: null, coverUrl: null, owned: false },
+        });
+        favouriteWorkIds = [...favouriteWorkIds, work.id];
+        // If a later step fails, trying again must not add this book twice.
+        set({ favouriteWorkIds, newBooks: draft.newBooks.slice(i + 1) });
+      }
+      const language = (l: Language) => ({ exposure: draft.languages[l].exposure ?? "none", reading: draft.languages[l].reading ?? "notYet" });
+      await onSave({
+        nickname: name, birthYear: draft.birthYear!, languages: { es: language("es"), en: language("en") },
+        interests: draft.interests, styles: draft.styles, favouriteWorkIds, favouriteAuthors: draft.favouriteAuthors, notes: draft.notes.trim() || null,
+      });
+    } catch (err) {
+      setError(err instanceof ApiError ? err : new ApiError("server"));
+      setSaving(false);
+    }
+  }
+
+  const values: Record<Step, string[]> = {
+    name: name ? [name] : [],
+    age: draft.birthYear === null ? [] : [t.family.age(new Date().getFullYear() - draft.birthYear)],
+    listens: LANGUAGES.flatMap((l) => { const v = draft.languages[l].exposure; return v ? [`${t.bookLanguage[l]}: ${t.family.exposures[v].toLowerCase()}`] : []; }),
+    reads: spoken(draft).flatMap((l) => { const v = draft.languages[l].reading; return v ? [`${t.bookLanguage[l]}: ${t.family.readings[v].toLowerCase()}`] : []; }),
+    interests: draft.interests.map((v) => t.topics[v]),
+    styles: draft.styles.map((v) => t.traits[v]),
+    books: [...works.filter((w) => draft.favouriteWorkIds.includes(w.id)).map((w) => primaryEdition(w).title), ...draft.newBooks.map((b) => b.title)],
+    more: [...draft.favouriteAuthors, ...(draft.notes.trim() ? [draft.notes.trim()] : [])],
+  };
+
+  if (view === "start") {
+    return (
+      <div className="builder" ref={top} tabIndex={-1}>
+        <h1>{t.build.start}</h1>
+        <p>{t.build.startHint}</p>
+        <div className="paths">
+          {canTalk && (
+            <button className="path talk" onClick={() => setView("talk")}>
+              <span className="path-icon"><Mic size={34} aria-hidden="true" /></span>
+              <strong>{t.build.talk}</strong><span>{t.build.talkHint}</span>
+            </button>
+          )}
+          <button className="path" onClick={() => { setTouring(true); setView("name"); }}>
+            <span className="path-icon"><Sparkles size={34} aria-hidden="true" /></span>
+            <strong>{t.build.steps}</strong><span>{t.build.stepsHint}</span>
+          </button>
+        </div>
+        <button className="quiet" onClick={onCancel}>{t.form.cancel}</button>
+      </div>
+    );
+  }
+
+  if (view === "talk") {
+    return (
+      <div className="builder" ref={top} tabIndex={-1}>
+        <Talk draft={draft} onBack={() => setView(messages.length || child || missing(draft).length < STEPS.length - 1 ? "summary" : "start")}
+          onHeard={(heard) => {
+            setDraft((d) => merge(d, heard, works));
+            setMessages((m) => [...m, heard.text]);
+            setTouring(false);
+            setView("summary");
+          }} />
+      </div>
+    );
+  }
+
+  if (view === "summary") {
+    const required = gaps.filter((s) => REQUIRED.includes(s));
+    return (
+      <div className="builder" ref={top} tabIndex={-1}>
+        <h1>{name || t.build.summary}</h1>
+        {!child && (
+          <div className="chat" aria-live="polite">
+            {messages.map((m, i) => <p className="bubble mine" key={i}>{m}</p>)}
+            <p className="bubble">{gaps.length ? t.build.replyMissing(name, gaps.slice(0, 3).map((s) => t.build.need[s])) : t.build.replyDone(name)}</p>
+          </div>
+        )}
+        <ul className="facts">
+          {STEPS.map((s) => {
+            const Icon = STEP_ICONS[s];
+            const complete = done[s](draft);
+            return (
+              <li key={s}>
+                <button className={complete ? "" : "gap"} onClick={() => { setTouring(false); setView(s); }}>
+                  <span className="fact-icon"><Icon size={20} aria-hidden="true" /></span>
+                  <span className="fact">
+                    <strong>{t.build.short[s]}</strong>
+                    {values[s].length ? <span>{values[s].join(" · ")}</span> : <span className="muted">{s === "more" ? t.build.optional : t.build.tapToAnswer}</span>}
+                  </span>
+                  {complete ? <Check size={18} className="ok" aria-hidden="true" /> : s !== "more" && <span className="tag">{t.build.missing}</span>}
+                </button>
+              </li>
+            );
+          })}
+        </ul>
+        {error && <p className="error" role="alert">{t.errors[error.code]}</p>}
+        <div className="builder-bar">
+          {canTalk && <button onClick={() => setView("talk")} disabled={saving}><Mic size={18} aria-hidden="true" /> {messages.length ? t.build.anotherMessage : t.build.talkShort}</button>}
+          {required.length ? (
+            <button className="primary" onClick={() => setView(required[0])}>{t.build.complete(t.build.short[required[0]])}</button>
+          ) : (
+            <button className="primary" onClick={save} disabled={saving}>{saving ? t.form.saving : t.build.save}</button>
+          )}
+        </div>
+        <button className="quiet" onClick={onCancel} disabled={saving}>{t.form.cancel}</button>
+      </div>
+    );
+  }
+
+  const index = STEPS.indexOf(view);
+  const complete = done[view](draft);
+  const next = () => {
+    if (!touring || index === STEPS.length - 1) return setView("summary");
+    setView(STEPS[index + 1]);
+  };
+  return (
+    <form className="builder" onSubmit={(e) => { e.preventDefault(); next(); }}>
+      {touring && (
+        <div className="steps" role="img" aria-label={t.build.progress(index + 1, STEPS.length)}>
+          {STEPS.map((s, i) => <i key={s} className={i <= index ? "on" : ""} />)}
+        </div>
+      )}
+      <div ref={top} tabIndex={-1}>
+        <h1>{t.build.ask[view](name)}</h1>
+        {t.build.hint[view] && <p className="muted">{t.build.hint[view]}</p>}
+      </div>
+      <StepFields step={view} draft={draft} set={set} works={works} />
+      <div className="builder-bar">
+        <button type="button" onClick={() => setView(!touring ? "summary" : index ? STEPS[index - 1] : "start")}>{t.build.back}</button>
+        <button className="primary" disabled={!complete && REQUIRED.includes(view)}>
+          {!touring ? t.build.ready : complete || REQUIRED.includes(view) ? t.build.next : t.build.skip}
+        </button>
+      </div>
+    </form>
+  );
+}
+
+/** The prompts stay in view while they talk, and tick off what we already know. */
+function Talk({ draft, onHeard, onBack }: { draft: Draft; onHeard: (heard: HeardProfile) => void; onBack: () => void }) {
+  const { t } = useI18n();
+  const [typing, setTyping] = useState(false);
+  const [text, setText] = useState("");
+  const [thinking, setThinking] = useState(false);
+  const [notice, setNotice] = useState<string | null>(null);
+  /** Kept so that a failed upload can be sent again without repeating it aloud. */
+  const [unsent, setUnsent] = useState<Blob | string | null>(null);
+  const alive = useRef(true);
+  useEffect(() => {
+    alive.current = true;
+    return () => { alive.current = false; };
+  }, []);
+
+  async function send(message: Blob | string) {
+    setThinking(true);
+    setNotice(null);
+    setUnsent(null);
+    try {
+      const heard = await api.listen(message);
+      if (alive.current) onHeard(heard);
+    } catch (err) {
+      const { code } = err instanceof ApiError ? err : new ApiError("server");
+      setNotice(t.errors[code]);
+      if (code !== "noSpeech" && code !== "audio" && code !== "aiLimit") setUnsent(message);
+      setThinking(false);
+    }
+  }
+  const recorder = useRecorder(send);
+  const recording = recorder.seconds !== null;
+
+  const begin = () => {
+    setNotice(null);
+    recorder.start().catch(() => {
+      setNotice(t.build.noMic);
+      setTyping(true);
+    });
+  };
+
+  return (
+    <>
+      <button className="back quiet" onClick={onBack} disabled={thinking}>← {t.build.back}</button>
+      <h1>{recording ? t.build.listening : t.build.tellUs(draft.nickname.trim())}</h1>
+      <ul className="prompts">
+        {STEPS.map((s) => {
+          const Icon = STEP_ICONS[s];
+          const known = done[s](draft);
+          return (
+            <li key={s} className={known ? "known" : ""}>
+              <span className="fact-icon">{known ? <Check size={18} aria-hidden="true" /> : <Icon size={18} aria-hidden="true" />}</span>
+              <span><strong>{t.build.short[s]}</strong> <span className="muted">{t.build.example[s]}</span></span>
+            </li>
+          );
+        })}
+      </ul>
+      <p className="muted small">{t.build.privacy}</p>
+      {notice && <p className="error" role="alert">{notice}</p>}
+      {unsent && !thinking && <button className="primary" onClick={() => send(unsent)}>{t.build.sendAgain}</button>}
+      {thinking ? (
+        <p className="thinking" role="status"><i /><i /><i /> {t.build.understanding}</p>
+      ) : typing ? (
+        <form className="typing" onSubmit={(e) => { e.preventDefault(); if (text.trim()) send(text.trim()); }}>
+          <textarea aria-label={t.build.tellUs(draft.nickname.trim())} rows={5} maxLength={4000} value={text} onChange={(e) => setText(e.target.value)} placeholder={t.build.placeholder} />
+          <div className="actions">
+            <button className="primary" disabled={!text.trim()}>{t.build.send}</button>
+            <button type="button" onClick={() => setTyping(false)}><Mic size={18} aria-hidden="true" /> {t.build.talkShort}</button>
+          </div>
+        </form>
+      ) : (
+        <div className="mic-area">
+          <button className={`mic${recording ? " on" : ""}`} style={{ boxShadow: recording ? `0 0 0 ${6 + recorder.level * 26}px rgb(168 67 42 / 0.22)` : undefined }}
+            onClick={recording ? recorder.stop : begin} aria-label={recording ? t.build.stop : t.build.record}>
+            {recording ? <Square size={32} fill="currentColor" aria-hidden="true" /> : <Mic size={40} aria-hidden="true" />}
+          </button>
+          <p role="status">{recording ? `${Math.floor(recorder.seconds! / 60)}:${String(recorder.seconds! % 60).padStart(2, "0")} · ${t.build.tapToSend}` : t.build.tapToTalk}</p>
+          {!recording && <button className="quiet" onClick={() => setTyping(true)}><Keyboard size={18} aria-hidden="true" /> {t.build.typeInstead}</button>}
+        </div>
+      )}
+    </>
+  );
+}
+
+function Tile({ on, icon: Icon, hue, onClick, children }: { on: boolean; icon?: LucideIcon; hue?: number; onClick: () => void; children: ReactNode }) {
+  return (
+    <button type="button" className="tile" aria-pressed={on} onClick={onClick} style={hue === undefined ? undefined : { "--tint": `hsl(${hue} 55% 88%)`, "--deep": `hsl(${hue} 45% 32%)` } as object}>
+      {Icon && <span className="tile-icon"><Icon size={28} aria-hidden="true" /></span>}
+      <span>{children}</span>
+    </button>
+  );
+}
+
+function StepFields({ step, draft, set, works }: { step: Step; draft: Draft; set: (patch: Partial<Draft>) => void; works: Work[] }) {
+  const { t } = useI18n();
+  const [query, setQuery] = useState("");
+  const [authors, setAuthors] = useState(draft.favouriteAuthors.join(", "));
+  const setLanguage = (l: Language, patch: Partial<HeardLanguage>) => set({ languages: { ...draft.languages, [l]: { ...draft.languages[l], ...patch } } });
+  const year = new Date().getFullYear();
+
+  switch (step) {
+    case "name":
+      return <input className="big" name="nickname" aria-label={t.family.nickname} value={draft.nickname} onChange={(e) => set({ nickname: e.target.value })} maxLength={40} autoComplete="off" autoFocus />;
+    case "age": {
+      const age = draft.birthYear === null ? null : year - draft.birthYear;
+      const ages = Array.from({ length: 12 }, (_, i) => i + 1);
+      if (age !== null && !ages.includes(age)) ages.push(age);
+      return (
+        <div className="ages">
+          {ages.map((n) => <button type="button" key={n} aria-pressed={age === n} aria-label={t.build.years(n)} onClick={() => set({ birthYear: year - n })}>{n}</button>)}
+        </div>
+      );
+    }
+    case "listens":
+      return LANGUAGES.map((l) => (
+        <fieldset key={l}>
+          <legend className="big-legend">{t.bookLanguage[l]}</legend>
+          <div className="options">
+            {EXPOSURES.map((v, i) => (
+              <button type="button" key={v} aria-pressed={draft.languages[l].exposure === v} onClick={() => setLanguage(l, { exposure: v, ...(v === "none" && { reading: "notYet" }) })}>
+                <span className="amount" aria-hidden="true">{[0, 1, 2].map((n) => <i key={n} className={n < 3 - i ? "on" : ""} />)}</span>
+                {t.build.exposures[v]}
+              </button>
+            ))}
+          </div>
+        </fieldset>
+      ));
+    case "reads":
+      return spoken(draft).map((l) => (
+        <fieldset key={l}>
+          <legend className="big-legend">{t.bookLanguage[l]}</legend>
+          <div className="tiles three">
+            {READING_LEVELS.map((v, i) => (
+              <Tile key={v} icon={READING_ICONS[v]} hue={[35, 95, 200][i]} on={draft.languages[l].reading === v} onClick={() => setLanguage(l, { reading: v })}>{t.family.readings[v]}</Tile>
+            ))}
+          </div>
+        </fieldset>
+      ));
+    case "interests":
+      return (
+        <div className="tiles">
+          {TOPICS.map((v) => <Tile key={v} icon={TOPIC_ICONS[v]} hue={TOPIC_HUES[v]} on={draft.interests.includes(v)} onClick={() => set({ interests: toggle(draft.interests, v) })}>{t.topics[v]}</Tile>)}
+        </div>
+      );
+    case "styles":
+      return (
+        <div className="tiles two">
+          {STYLES.map((v, i) => <Tile key={v} icon={TRAIT_ICONS[v]} hue={(i * 77 + 20) % 360} on={draft.styles.includes(v)} onClick={() => set({ styles: toggle(draft.styles, v) })}>{t.build.styles[v]}</Tile>)}
+        </div>
+      );
+    case "books": {
+      const q = fold(query.trim());
+      const picked = (w: Work) => draft.favouriteWorkIds.includes(w.id);
+      const shown = works.filter((w) => !q || [w.author, ...w.editions.map((e) => e.title)].some((v) => v && fold(v).includes(q)));
+      const add = () => {
+        if (!draft.newBooks.some((b) => fold(b.title) === q)) set({ newBooks: [...draft.newBooks, { title: query.trim(), author: null, language: null }] });
+        setQuery("");
+      };
+      return (
+        <>
+          {draft.newBooks.length > 0 && (
+            <div className="chips">{draft.newBooks.map((b) => (
+              <button type="button" key={b.title} aria-label={t.build.removeBook(b.title)} onClick={() => set({ newBooks: draft.newBooks.filter((x) => x !== b) })}>{b.title} <X size={16} aria-hidden="true" /></button>
+            ))}</div>
+          )}
+          <input type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder={t.build.findBook} aria-label={t.build.findBook}
+            onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); if (q && !shown.length) add(); } }} />
+          {q && !shown.length && <p><button type="button" onClick={add}>{t.build.addBook(query.trim())}</button></p>}
+          <div className="picks">
+            {shown.map((w) => (
+              <button type="button" key={w.id} aria-pressed={picked(w)} onClick={() => set({ favouriteWorkIds: toggle(draft.favouriteWorkIds, w.id) })}>
+                <Cover edition={primaryEdition(w)} author={w.author} />
+                <span>{primaryEdition(w).title}</span>
+                {picked(w) && <span className="picked"><Check size={18} aria-hidden="true" /></span>}
+              </button>
+            ))}
+          </div>
+        </>
+      );
+    }
+    case "more":
+      return (
+        <>
+          <label>{t.family.favouriteAuthors}
+            <input name="favouriteAuthors" value={authors} onChange={(e) => {
+              setAuthors(e.target.value);
+              set({ favouriteAuthors: e.target.value.split(",").map((a) => a.trim()).filter(Boolean) });
+            }} />
+          </label>
+          <label>{t.build.notes}
+            <textarea name="notes" rows={4} maxLength={2000} value={draft.notes} onChange={(e) => set({ notes: e.target.value })} />
+          </label>
+        </>
+      );
+  }
+}
