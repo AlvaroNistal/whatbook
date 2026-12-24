@@ -23,9 +23,9 @@ const TOPIC_HUES: Record<Topic, number> = {
 };
 const READING_ICONS = { notYet: Ear, starting: Sprout, confident: GraduationCap };
 
-/** The first and last tiles stand for "under 2" and "over 8". */
-const AGES = [1, 2, 3, 4, 5, 6, 7, 8, 9];
-const AGE_SIGNS: Record<number, string> = { 1: "< 2", 9: "> 8" };
+/** The first and last tiles stand for "or less" and "or more". */
+const AGES = [2, 3, 4, 5, 6, 7, 8];
+const AGE_SIGNS: Record<number, string> = { 2: "2−", 8: "8+" };
 
 const STEPS = ["name", "age", "listens", "reads", "interests", "styles", "books", "more"] as const;
 type Step = (typeof STEPS)[number];
