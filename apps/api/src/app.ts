@@ -1,7 +1,9 @@
 import { Hono, type Context } from "hono";
-import { buildFeed, buildTogether, fold, parseChildInput, parseFeedbackPatch, parseEditionInput, parseNewWorkInput, parseWorkInput, ValidationError, type BookMatch, type ErrorCode } from "@whatbook/shared";
+import { bodyLimit } from "hono/body-limit";
+import { buildFeed, buildTogether, fold, parseChildInput, parseFeedbackPatch, parseEditionInput, parseNewWorkInput, parseWorkInput, record, ValidationError, type BookMatch, type ErrorCode } from "@whatbook/shared";
 import type { Describe } from "./describe.js";
 import type { Lookup } from "./lookup.js";
+import type { Scan } from "./scan.js";
 import type { ChildStore } from "./children.js";
 import type { WorkStore } from "./works.js";
 
@@ -9,7 +11,7 @@ const STATUS: Partial<Record<ErrorCode, 404 | 422 | 429 | 502 | 503>> = {
   notFound: 404, lookup: 502, aiOff: 503, aiLimit: 429, aiUnknown: 422,
 };
 
-export function createApp(store: WorkStore, children: ChildStore, lookup: Lookup, describe?: Describe) {
+export function createApp(store: WorkStore, children: ChildStore, lookup: Lookup, { describe, scan }: { describe?: Describe; scan?: Scan } = {}) {
   const app = new Hono();
 
   app.onError((err, c) => {
@@ -34,7 +36,12 @@ export function createApp(store: WorkStore, children: ChildStore, lookup: Lookup
 
   app.get("/api/health", (c) => c.json({ ok: true }));
   /** What this server can do, so clients never show a button that cannot work. */
-  app.get("/api/features", (c) => c.json({ describe: describe !== undefined }));
+  app.get("/api/features", (c) => c.json({ describe: describe !== undefined, scan: scan !== undefined }));
+  app.post("/api/scan", bodyLimit({ maxSize: 7_000_000, onError: () => { throw new ValidationError("photo", "photo"); } }), async (c) => {
+    if (!scan) throw new ValidationError("aiOff");
+    const { photo } = record(await readJson(c.req.raw));
+    return c.json(await scan(photo));
+  });
   app.get("/api/lookup", async (c) => {
     const q = c.req.query("q")?.trim() ?? "";
     if (!q) throw new ValidationError("required", "q");

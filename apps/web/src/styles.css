@@ -152,3 +152,18 @@ fieldset .chips { margin: 0; }
 .matches .cover-title { font-size: 0.5rem; }
 .matches .cover-author { display: none; }
 .chosen .cover { width: 110px; margin-bottom: 16px; }
+
+.photo-button { gap: 8px; cursor: pointer; }
+.photo-button[aria-disabled="true"] { opacity: 0.6; cursor: default; }
+.photo-button input { position: absolute; width: 1px; height: 1px; opacity: 0; }
+.photo-button:focus-within { outline: 2px solid var(--accent); outline-offset: 2px; }
+.scanned { list-style: none; padding: 0; max-width: 640px; }
+.scanned li { display: flex; align-items: center; gap: 8px; padding: 10px 0; border-bottom: 1px solid var(--line); }
+.scanned label { flex: 1; min-width: 0; display: flex; align-items: center; gap: 12px; margin: 0; }
+.scanned label > span { display: flex; flex-direction: column; align-items: flex-start; min-width: 0; }
+.scanned input { flex: none; width: 20px; height: 20px; }
+.scanned select { flex: none; width: auto; }
+.scanned .cover { flex: 0 0 44px; padding: 4px 3px 4px 7px; }
+.scanned .cover.photo { padding: 0; }
+.scanned .cover-title { font-size: 0.42rem; }
+.scanned .cover-author { display: none; }

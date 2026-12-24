@@ -1,4 +1,4 @@
-import type { BookMatch, Child, ChildInput, Feedback, FeedbackPatch, Section, EditionInput, NewWorkInput, Work, WorkInput } from "@whatbook/shared";
+import type { BookMatch, ScannedBook, Child, ChildInput, Feedback, FeedbackPatch, Section, EditionInput, NewWorkInput, Work, WorkInput } from "@whatbook/shared";
 import type { Messages } from "./i18n";
 
 export class ApiError extends Error {
@@ -32,7 +32,8 @@ const work = (id: string) => `/api/works/${encodeURIComponent(id)}`;
 const child = (id: string) => `/api/children/${encodeURIComponent(id)}`;
 
 export const api = {
-  features: () => request<{ describe: boolean }>("/api/features"),
+  features: () => request<{ describe: boolean; scan: boolean }>("/api/features"),
+  scan: (photo: string) => request<ScannedBook[]>("/api/scan", "POST", { photo }),
   describeWork: (id: string) => request<Work>(`${work(id)}/dna`, "POST"),
   lookup: (q: string) => request<BookMatch[]>(`/api/lookup?q=${encodeURIComponent(q)}`),
   listFeedback: () => request<Feedback[]>("/api/feedback"),

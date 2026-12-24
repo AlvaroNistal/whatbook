@@ -51,6 +51,36 @@ export interface BookMatch {
   workId: string | null;
 }
 
+/** A book as read from a photo, before it is matched to a catalogue. */
+export interface ScannedBook {
+  title: string;
+  author: string | null;
+  language: Language | null;
+}
+
+const words = (s: string) => fold(s).replace(/[^\p{L}\p{N}]+/gu, " ").trim();
+
+/**
+ * The catalogue book that a title read from a photo refers to, or null. Only the same title counts,
+ * give or take a subtitle, so that a sequel is never taken for the book itself.
+ */
+export function bestMatch<T extends { title: string; author: string | null; language: Language | null; coverUrl: string | null }>(
+  book: ScannedBook, candidates: T[],
+): T | null {
+  const title = words(book.title);
+  // Spines often list several people, or surnames only, so one name in common is enough.
+  const names = (s: string) => words(s).split(" ").filter((w) => w.length > 2);
+  const score = (c: T) => {
+    const whole = words(c.title) === title;
+    if (!title || (!whole && words(c.title.split(/[:.(]/)[0]) !== title)) return 0;
+    // Different authors mean different books that share a title.
+    if (book.author && c.author && !names(c.author).some((n) => names(book.author!).includes(n))) return 0;
+    if (book.language && c.language && c.language !== book.language) return 0;
+    return 1 + (whole ? 4 : 0) + (c.language && c.language === book.language ? 2 : 0) + (c.coverUrl ? 1 : 0);
+  };
+  return candidates.map((c) => [score(c), c] as const).filter(([s]) => s > 0).sort((a, b) => b[0] - a[0])[0]?.[1] ?? null;
+}
+
 export type EditionInput = Omit<Edition, "id" | "workId">;
 export type WorkInput = Omit<Work, "id" | "editions">;
 export type NewWorkInput = WorkInput & { edition: EditionInput };

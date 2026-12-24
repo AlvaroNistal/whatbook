@@ -13,11 +13,16 @@ interface Options {
 
 const MAX_RESULTS = 8;
 const CACHE_SIZE = 500;
+/** How long to go straight to the backup after Open Library fails, so that nobody waits for it book after book. */
+const PAUSE_MS = 60_000;
 const OPEN_LIBRARY_LANGUAGES: Record<string, Language> = { spa: "es", eng: "en" };
+
+class Paused extends Error {}
 
 export function createLookup({ googleKey, fetch: get = fetch, openLibraryGapMs = 1000 }: Options = {}): Lookup {
   const cache = new Map<string, FoundBook[]>();
   let nextSlot = 0;
+  let pausedUntil = 0;
 
   async function json(url: string, headers: Record<string, string>, beforeEach = async () => {}): Promise<any> {
     for (let attempt = 1; ; attempt++) {
@@ -28,7 +33,7 @@ export function createLookup({ googleKey, fetch: get = fetch, openLibraryGapMs =
         return await res.json();
       } catch (err) {
         // Connections to Open Library drop now and then; one retry is usually enough.
-        if (attempt === 2) throw err;
+        if (attempt === 2 || err instanceof Paused) throw err;
       }
     }
   }
@@ -37,9 +42,21 @@ export function createLookup({ googleKey, fetch: get = fetch, openLibraryGapMs =
     const at = Math.max(Date.now(), nextSlot);
     nextSlot = at + openLibraryGapMs;
     await new Promise((resolve) => setTimeout(resolve, at - Date.now()));
+    // Another lookup may have found it down while this one waited.
+    if (Date.now() < pausedUntil) throw new Paused();
   }
 
   async function openLibrary(query: string, isbn: string | null): Promise<FoundBook[]> {
+    if (Date.now() < pausedUntil) throw new Paused();
+    try {
+      return await searchOpenLibrary(query, isbn);
+    } catch (err) {
+      if (!(err instanceof Paused)) pausedUntil = Date.now() + PAUSE_MS;
+      throw err;
+    }
+  }
+
+  async function searchOpenLibrary(query: string, isbn: string | null): Promise<FoundBook[]> {
     const params = new URLSearchParams({
       q: isbn ? `isbn:${isbn}` : query.replace(/[^\p{L}\p{N}\s]/gu, " "),
       limit: String(MAX_RESULTS),
@@ -110,7 +127,7 @@ export function createLookup({ googleKey, fetch: get = fetch, openLibraryGapMs =
         }
       } catch (err) {
         failures.push(err);
-        console.warn("Book lookup failed:", err instanceof Error ? err.message : err);
+        if (!(err instanceof Paused)) console.warn("Book lookup failed:", err instanceof Error ? err.message : err);
       }
     }
     // "Not found" is only true if the main catalogue actually answered.

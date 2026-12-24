@@ -1,17 +1,9 @@
 import type { DatabaseSync } from "node:sqlite";
 import { fold, FORMATS, GENRES, parseDna, THEMES, TOPICS, TRAITS, ValidationError, type BookDna, type Trait, type Work } from "@whatbook/shared";
+import { object, type Ask } from "./openai.js";
 
 /** Drafts a book's DNA with a language model. Every answer is kept, so a book is never paid for twice. */
 export type Describe = (work: Work) => Promise<BookDna>;
-
-interface Options {
-  db: DatabaseSync;
-  apiKey: string;
-  model?: string;
-  /** Most model calls per UTC day, across all families. Failed calls count too. */
-  dailyLimit?: number;
-  fetch?: typeof fetch;
-}
 
 const TRAIT_GUIDE: Record<Trait, string> = {
   humour: "how funny it is",
@@ -33,9 +25,6 @@ Rate each trait 0 (none), 1 (a little), 2 (quite a lot) or 3 (a lot), compared w
 ${TRAITS.map((t) => `- ${t}: ${TRAIT_GUIDE[t]}`).join("\n")}
 genre "concept" means books about colours, numbers, feelings and the like. format "earlyReader" means made for children to read alone.`;
 
-const object = (properties: Record<string, object>) => ({
-  type: "object", properties, required: Object.keys(properties), additionalProperties: false,
-});
 const SCHEMA = object({
   known: { type: "boolean" },
   genre: { type: "string", enum: GENRES },
@@ -45,49 +34,29 @@ const SCHEMA = object({
   traits: object(Object.fromEntries(TRAITS.map((t) => [t, { type: "integer", enum: [0, 1, 2, 3] }]))),
 });
 
-export function createDescribe({ db, apiKey, model = "gpt-6-luna", dailyLimit = 50, fetch: post = fetch }: Options): Describe {
-  db.exec(`
-    CREATE TABLE IF NOT EXISTS ai_books (key TEXT PRIMARY KEY, dna TEXT);
-    CREATE TABLE IF NOT EXISTS ai_calls (at TEXT NOT NULL, model TEXT NOT NULL, input_tokens INTEGER, output_tokens INTEGER);
-  `);
+export function createDescribe(db: DatabaseSync, model: Ask): Describe {
+  db.exec("CREATE TABLE IF NOT EXISTS ai_books (key TEXT PRIMARY KEY, dna TEXT)");
   const running = new Map<string, Promise<BookDna | null>>();
 
   /** Null means the model does not know the book. */
   async function ask(work: Work): Promise<BookDna | null> {
-    const { used } = db.prepare("SELECT count(*) AS used FROM ai_calls WHERE at >= ?").get(new Date().toISOString().slice(0, 10)) as { used: number };
-    if (used >= dailyLimit) throw new ValidationError("aiLimit");
-    const { lastInsertRowid } = db.prepare("INSERT INTO ai_calls (at, model) VALUES (?, ?)").run(new Date().toISOString(), model);
+    const answer = await model({
+      name: "book_dna",
+      instructions: INSTRUCTIONS,
+      // Only public facts about the book are sent: nothing about the family, its notes or its children.
+      input: JSON.stringify({
+        titles: work.editions.map((e) => ({ title: e.title, language: e.language })),
+        author: work.author,
+        illustrator: work.illustrator,
+      }),
+      schema: SCHEMA,
+      maxOutputTokens: 3000,
+    });
+    if (!answer.known) return null;
     try {
-      const res = await post("https://api.openai.com/v1/responses", {
-        method: "POST",
-        headers: { "Content-Type": "application/json", Authorization: `Bearer ${apiKey}` },
-        body: JSON.stringify({
-          model,
-          instructions: INSTRUCTIONS,
-          // Only public facts about the book are sent: nothing about the family, its notes or its children.
-          input: JSON.stringify({
-            titles: work.editions.map((e) => ({ title: e.title, language: e.language })),
-            author: work.author,
-            illustrator: work.illustrator,
-          }),
-          reasoning: { effort: "low" },
-          max_output_tokens: 3000,
-          store: false,
-          text: { format: { type: "json_schema", name: "book_dna", strict: true, schema: SCHEMA } },
-        }),
-        signal: AbortSignal.timeout(45_000),
-      });
-      if (!res.ok) throw new Error(`OpenAI answered ${res.status}: ${(await res.text()).slice(0, 300)}`);
-      const data: any = await res.json();
-      db.prepare("UPDATE ai_calls SET input_tokens = ?, output_tokens = ? WHERE rowid = ?")
-        .run(data.usage?.input_tokens ?? null, data.usage?.output_tokens ?? null, lastInsertRowid);
-      const text = (data.output ?? []).flatMap((item: any) => item.content ?? []).find((c: any) => c.type === "output_text")?.text;
-      if (data.status !== "completed" || !text) throw new Error(`OpenAI gave no answer (${data.incomplete_details?.reason ?? data.status})`);
-      const answer = JSON.parse(text);
-      return answer.known ? parseDna({ ...answer, source: "ai" }) : null;
+      return parseDna({ ...answer, source: "ai" });
     } catch (err) {
-      // No automatic retry: each attempt costs money, so trying again is the parent's choice.
-      console.warn("Book DNA failed:", err instanceof Error ? err.message : err);
+      console.warn("book_dna gave an unusable answer:", err);
       throw new ValidationError("aiOff");
     }
   }

@@ -1,4 +1,5 @@
 import { useEffect, useState, type FormEvent } from "react";
+import { Camera } from "lucide-react";
 import { Link, useNavigate } from "react-router-dom";
 import { LANGUAGES, primaryEdition, type BookMatch, type Language, type Work } from "@whatbook/shared";
 import { api, ApiError } from "../api";
@@ -36,7 +37,10 @@ export function Library() {
     <>
       <div className="page-head">
         <h1>{t.library.title}</h1>
-        <Link className="button primary" to="/biblioteca/nuevo">{t.library.add}</Link>
+        <div className="actions">
+          <ScanLink />
+          <Link className="button primary" to="/biblioteca/nuevo">{t.library.add}</Link>
+        </div>
       </div>
       <input className="search" type="search" value={query} onChange={(e) => setQuery(e.target.value)}
         placeholder={t.library.search} aria-label={t.library.search} />
@@ -81,6 +85,16 @@ export function Library() {
   );
 }
 
+/** Shown only when the server can read photos. */
+function ScanLink() {
+  const { t } = useI18n();
+  const [enabled, setEnabled] = useState(false);
+  useEffect(() => {
+    api.features().then((f) => setEnabled(f.scan), () => {});
+  }, []);
+  return enabled ? <Link className="button" to="/biblioteca/foto"><Camera size={18} aria-hidden="true" /> {t.scan.title}</Link> : null;
+}
+
 export function NewBook() {
   const { t } = useI18n();
   const navigate = useNavigate();
@@ -100,7 +114,10 @@ export function NewBook() {
 
   return (
     <>
-      <h1>{t.form.newBook}</h1>
+      <div className="page-head">
+        <h1>{t.form.newBook}</h1>
+        <ScanLink />
+      </div>
       <LookupBox onChoose={choose} onSearch={() => setChosen(null)} hidden={chosen !== null} />
       <FormCard
         key={chosen?.isbn ?? chosen?.title ?? "manual"}

@@ -59,6 +59,12 @@ similar books, and restoring the book undoes it. The weights are first guesses, 
 
 Only titles, author and illustrator are sent. A book the model does not know is left undescribed.
 
+## Scanning photos
+
+`POST /api/scan` (`apps/api/src/scan.ts`) reads the titles in a photo of covers or spines: one OpenAI call per
+photo, under the same daily limit. The browser shrinks the photo and drops its metadata first, and WhatBook does not store it.
+Titles are matched to our own library, then to the catalogues. Nothing is added until a parent confirms the list.
+
 ## API
 
 - `GET /api/lookup?q=` ISBN or title search in Open Library, then Google Books

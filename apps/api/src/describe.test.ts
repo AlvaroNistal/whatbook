@@ -5,6 +5,7 @@ import { createApp } from "./app.js";
 import { createChildStore } from "./children.js";
 import { openDatabase } from "./db.js";
 import { createDescribe } from "./describe.js";
+import { createAsk } from "./openai.js";
 import { createWorkStore } from "./works.js";
 
 const answer = (extra: object = {}) => ({
@@ -24,7 +25,7 @@ function setup(respond: () => Response | Promise<Response>, dailyLimit = 50) {
     return respond();
   };
   const store = createWorkStore(db);
-  const app = createApp(store, createChildStore(db), async () => [], createDescribe({ db, apiKey: "k", dailyLimit, fetch: fake as never }));
+  const app = createApp(store, createChildStore(db), async () => [], { describe: createDescribe(db, createAsk({ db, apiKey: "k", dailyLimit, fetch: fake as never })) });
   const add = (title: string, author = "David McKee", extra: object = {}) =>
     store.create({ author, illustrator: null, originalLanguage: null, ageMin: null, ageMax: null, notes: "secreto", dna: null, ...extra,
       edition: { title, language: "es", publisher: null, translator: null, isbn: null, coverUrl: null, owned: true } });
@@ -93,5 +94,5 @@ test("rejects answers outside the vocabulary or cut short", async () => {
 test("is off without a key", async () => {
   const db = openDatabase(":memory:");
   const app = createApp(createWorkStore(db), createChildStore(db), async () => []);
-  assert.deepEqual(await (await app.request("/api/features")).json(), { describe: false });
+  assert.deepEqual(await (await app.request("/api/features")).json(), { describe: false, scan: false });
 });

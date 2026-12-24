@@ -47,6 +47,13 @@ test("falls back to Google Books with the key", async () => {
   assert.equal(calls[1].url.searchParams.get("country"), "ES");
 });
 
+test("after Open Library fails, the next lookups go straight to Google", async () => {
+  const { lookup, calls } = setup({ ol: [new Error("reset")], google: [{ items: [volume] }] });
+  await lookup("elmer");
+  await Promise.all(["uno", "dos", "tres"].map(lookup));
+  assert.equal(calls.filter((c) => c.url.host === OL).length, 2, "one try and one retry, then none");
+});
+
 test("retries a dropped connection and tells failure from no result", async () => {
   const dropped = new Error("reset");
   assert.equal((await setup({ ol: [dropped, docs(edition)] }).lookup("grúfalo")).length, 1);
