@@ -136,3 +136,4 @@ fieldset .chips { margin: 0; }
 @media (max-width: 385px) {
   .rec .actions { flex-wrap: wrap; }
 }
+.wanted { gap: 8px; margin-top: -8px; }

@@ -188,7 +188,8 @@ function easyStart(child: Child, work: Work, edition: Edition): Reason[] {
 export function buildFeed(child: Child, works: Work[], feedback: Feedback[], year = new Date().getFullYear()): Section[] {
   const mine = new Map(feedback.filter((f) => f.childId === child.id).map((f) => [f.workId, f]));
   const scored = works
-    .filter((w) => !mine.get(w.id)?.dismissed && !mine.get(w.id)?.rating)
+    // Anything already answered, including "we want it", leaves the feed.
+    .filter((w) => !mine.get(w.id)?.saved && !mine.get(w.id)?.dismissed && !mine.get(w.id)?.rating)
     .map((work) => ({ work, match: match(child, work, works, feedback, year) }))
     .filter((s): s is { work: Work; match: Match } => s.match !== null)
     .sort((a, b) => b.match.score - a.match.score || a.work.id.localeCompare(b.work.id));
@@ -243,7 +244,7 @@ export function buildFeed(child: Child, works: Work[], feedback: Feedback[], yea
 export function buildTogether(children: Child[], works: Work[], feedback: Feedback[], year = new Date().getFullYear()): Section[] {
   if (children.length < 2) return [];
   const items = works
-    .filter((w) => !feedback.some((f) => f.workId === w.id && (f.dismissed || f.rating === "notForUs")))
+    .filter((w) => !feedback.some((f) => f.workId === w.id && (f.saved || f.dismissed || f.rating === "notForUs")))
     .map((work) => ({ work, matches: children.map((c) => match(c, work, works, feedback, year)) }))
     .filter((s): s is { work: Work; matches: Match[] } => s.matches.every((m) => m !== null && m.score > 0 && m.reasons.length > 0))
     .map((s) => ({ ...s, edition: pickEdition(children[0], s.work), score: Math.min(...s.matches.map((m) => m.score)) }))

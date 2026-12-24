@@ -176,7 +176,6 @@ export function Discover() {
     const edition = work.editions.find((e) => e.id === item.editionId);
     if (!edition) return null;
     const other = work.editions.find((e) => e.owned && e.language !== edition.language);
-    const isSaved = saved.includes(work.id);
     return (
       <li key={work.id} className="card rec">
         <Link to={`/biblioteca/${work.id}`} className="rec-cover" tabIndex={-1} aria-hidden="true">
@@ -209,8 +208,12 @@ export function Discover() {
           <Question key={asking.step} {...question(edition)} cancel={t.form.cancel} onCancel={() => setAsking(null)} />
         ) : (
           <div className="actions">
-            <button aria-pressed={isSaved} onClick={() => mark(work.id, { saved: !isSaved })}>
-              <Bookmark size={16} fill={isSaved ? "currentColor" : "none"} aria-hidden="true" /> {t.discover.save}
+            <button onClick={() => answer(
+              () => setAll(work.id, { saved: true }),
+              t.discover.savedNotice,
+              () => setAll(work.id, { saved: false }),
+            )}>
+              <Bookmark size={16} aria-hidden="true" /> {t.discover.save}
             </button>
             <button onClick={() => setAsking({ workId: work.id, step: "whyNot" })}>
               <X size={16} aria-hidden="true" /> {t.discover.dismiss}
@@ -229,7 +232,7 @@ export function Discover() {
   const shelf = (heading: string, ids: string[], label: string, patch: FeedbackPatch) =>
     ids.length > 0 && (
       <>
-        <h2>{heading}</h2>
+        <h2 id={patch.saved === false ? "wanted" : undefined}>{heading}</h2>
         <ul className="list">
           {ids.map((id) => (
             <li key={id}>
@@ -255,6 +258,11 @@ export function Discover() {
           <button aria-pressed={childId === null} onClick={() => setParams({ para: "juntos" })}>{t.discover.together}</button>
         )}
       </div>
+      {saved.length > 0 && (
+        <button className="wanted" onClick={() => document.getElementById("wanted")?.scrollIntoView()}>
+          <Bookmark size={16} aria-hidden="true" /> {t.discover.savedList} ({saved.length})
+        </button>
+      )}
       <p className="muted">{t.sample}</p>
       {errorLine}
       {sections.length === 0 && <p className="empty">{t.discover.empty}</p>}

@@ -171,6 +171,12 @@ test("recommends from explicit signals, explains truthfully and obeys feedback",
   assert.ok(all(await feed()).some((i) => i.workId === dismissed), "restoring brings it back");
   assert.equal((await put(rated, { rating: "amazing" })).status, 400);
 
+  const wanted = all(await feed())[0].workId;
+  await put(wanted, { saved: true });
+  assert.ok(!all(await feed()).some((i) => i.workId === wanted), "a wanted book leaves the feed");
+  await put(wanted, { saved: false });
+  assert.ok(all(await feed()).some((i) => i.workId === wanted));
+
   const together = (await (await app.request("/api/feed/together")).json()) as Section[];
   assert.ok(together[0].items.every((i) => i.because.length === 2 && i.because.every((b) => b.reasons.length)));
 
