@@ -26,3 +26,14 @@ pnpm build
 3. Profiles: tastes per child and for the family
 4. Recommendations based on the library and profiles
 5. iOS app
+
+## Library (current)
+
+The API stores books in SQLite (`data/whatbook.db`, or `DB_PATH`).
+
+- `GET /api/books?q=` lists books, searching title and author
+- `POST /api/books`, `GET|PATCH|DELETE /api/books/:id`
+
+```sh
+pnpm --filter @whatbook/api test   # API tests
+```
