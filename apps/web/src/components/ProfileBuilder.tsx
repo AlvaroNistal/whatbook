@@ -114,7 +114,8 @@ export function ProfileBuilder({ child, works, onSave, onCancel }: {
   // A new question starts at the top, and screen readers hear it.
   useEffect(() => {
     window.scrollTo(0, 0);
-    top.current?.focus({ preventScroll: true });
+    // The name field takes the focus itself, ready to type.
+    if (view !== "name") top.current?.focus({ preventScroll: true });
   }, [view]);
 
   const set = (patch: Partial<Draft>) => setDraft((d) => ({ ...d, ...patch }));
@@ -327,7 +328,7 @@ function Talk({ draft, onHeard, onBack }: { draft: Draft; onHeard: (heard: Heard
         <p className="thinking" role="status"><i /><i /><i /> {t.build.understanding}</p>
       ) : typing ? (
         <form className="typing" onSubmit={(e) => { e.preventDefault(); if (text.trim()) send(text.trim()); }}>
-          <textarea aria-label={t.build.tellUs(draft.nickname.trim())} rows={5} maxLength={4000} value={text} onChange={(e) => setText(e.target.value)} placeholder={t.build.placeholder} />
+          <textarea aria-label={t.build.tellUs(draft.nickname.trim())} rows={5} maxLength={4000} autoFocus value={text} onChange={(e) => setText(e.target.value)} placeholder={t.build.placeholder} />
           <div className="actions">
             <button className="primary" disabled={!text.trim()}>{t.build.send}</button>
             <button type="button" onClick={() => setTyping(false)}><Mic size={18} aria-hidden="true" /> {t.build.talkShort}</button>
