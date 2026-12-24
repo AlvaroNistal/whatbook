@@ -210,6 +210,7 @@ section + .lookup { margin-top: 32px; }
 input.big { font-family: var(--serif); font-size: 1.8rem; padding: 16px; text-align: center; border-radius: 16px; }
 .ages { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }
 .ages button { aspect-ratio: 1; font-family: var(--serif); font-size: 1.7rem; border-radius: 18px; padding: 0; }
+.ages button.range { font-size: 1.05rem; line-height: 1.15; padding: 4px; }
 .big-legend { font-family: var(--serif); font-size: 1.2rem; font-weight: 560; margin-top: 12px; }
 .options { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 .options button { justify-content: flex-start; gap: 10px; border-radius: 14px; min-height: 60px; padding: 8px 12px; text-align: left; font-size: 0.9rem; line-height: 1.25; }

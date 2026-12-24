@@ -23,6 +23,9 @@ const TOPIC_HUES: Record<Topic, number> = {
 };
 const READING_ICONS = { notYet: Ear, starting: Sprout, confident: GraduationCap };
 
+/** The first and last tiles stand for "or younger" and "or older". */
+const AGES = [2, 3, 4, 5, 6, 7, 8, 9];
+
 const STEPS = ["name", "age", "listens", "reads", "interests", "styles", "books", "more"] as const;
 type Step = (typeof STEPS)[number];
 const STEP_ICONS: Record<Step, LucideIcon> = {
@@ -149,7 +152,7 @@ export function ProfileBuilder({ child, works, onSave, onCancel }: {
 
   const values: Record<Step, string[]> = {
     name: name ? [name] : [],
-    age: draft.birthYear === null ? [] : [t.family.age(new Date().getFullYear() - draft.birthYear)],
+    age: draft.birthYear === null ? [] : [t.build.ageRange[new Date().getFullYear() - draft.birthYear] ?? t.family.age(new Date().getFullYear() - draft.birthYear)],
     listens: LANGUAGES.flatMap((l) => { const v = draft.languages[l].exposure; return v ? [`${t.bookLanguage[l]}: ${t.family.exposures[v].toLowerCase()}`] : []; }),
     reads: spoken(draft).flatMap((l) => { const v = draft.languages[l].reading; return v ? [`${t.bookLanguage[l]}: ${t.family.readings[v].toLowerCase()}`] : []; }),
     interests: draft.interests.map((v) => t.topics[v]),
@@ -369,11 +372,14 @@ function StepFields({ step, draft, set, works }: { step: Step; draft: Draft; set
       return <input className="big" name="nickname" aria-label={t.family.nickname} value={draft.nickname} onChange={(e) => set({ nickname: e.target.value })} maxLength={40} autoComplete="off" autoFocus />;
     case "age": {
       const age = draft.birthYear === null ? null : year - draft.birthYear;
-      const ages = Array.from({ length: 12 }, (_, i) => i + 1);
-      if (age !== null && !ages.includes(age)) ages.push(age);
+      const tile = age === null ? null : Math.min(Math.max(age, AGES[0]), AGES[AGES.length - 1]);
       return (
         <div className="ages">
-          {ages.map((n) => <button type="button" key={n} aria-pressed={age === n} aria-label={t.build.years(n)} onClick={() => set({ birthYear: year - n })}>{n}</button>)}
+          {AGES.map((n) => (
+            // An exact age they told us, such as 11, survives a tap on the tile it already belongs to.
+            <button type="button" key={n} className={t.build.ageRange[n] ? "range" : ""} aria-pressed={tile === n} aria-label={t.build.ageRange[n] ?? t.build.years(n)}
+              onClick={() => tile !== n && set({ birthYear: year - n })}>{t.build.ageRange[n] ?? n}</button>
+          ))}
         </div>
       );
     }
