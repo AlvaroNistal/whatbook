@@ -79,7 +79,11 @@ const es = {
   dna: {
     title: "ADN del libro",
     estimate: "Estimación nuestra. Corregid lo que no encaje.",
+    ai: "Estimación hecha con IA. Corregid lo que no encaje.",
     parent: "Editado por vuestra familia.",
+    describe: "Describir con IA",
+    describing: "Describiendo…",
+    byHand: "Describirlo a mano",
     none: "Todavía no hemos descrito este libro.",
     add: "Describir el libro",
     edit: "Corregir",
@@ -187,6 +191,9 @@ const es = {
     lastEdition: "Un libro necesita al menos una edición",
     server: "Algo ha fallado. Volved a intentarlo.",
     lookup: "El catálogo no responde ahora. Probad otra vez o añadid el libro a mano.",
+    aiOff: "No hemos podido describirlo ahora. Probad más tarde o hacedlo a mano.",
+    aiLimit: "Hoy ya hemos descrito el máximo de libros con IA. Probad mañana o hacedlo a mano.",
+    aiUnknown: "La IA no conoce este libro y preferimos no inventar. Podéis describirlo a mano.",
     network: "No hay conexión con el servidor",
   },
 };
@@ -269,7 +276,11 @@ const en: typeof es = {
   dna: {
     title: "Book DNA",
     estimate: "Our estimate. Correct anything that doesn’t fit.",
+    ai: "Estimated with AI. Correct anything that doesn’t fit.",
     parent: "Edited by your family.",
+    describe: "Describe with AI",
+    describing: "Describing…",
+    byHand: "Describe it by hand",
     none: "We haven’t described this book yet.",
     add: "Describe the book",
     edit: "Correct",
@@ -377,6 +388,9 @@ const en: typeof es = {
     lastEdition: "A book needs at least one edition",
     server: "Something went wrong. Please try again.",
     lookup: "The catalogue isn’t answering. Try again or add the book by hand.",
+    aiOff: "We couldn’t describe it right now. Try later or do it by hand.",
+    aiLimit: "We’ve reached today’s limit of AI descriptions. Try tomorrow or do it by hand.",
+    aiUnknown: "The AI doesn’t know this book, and we’d rather not make it up. You can describe it by hand.",
     network: "Can’t reach the server",
   },
 };

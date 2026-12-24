@@ -32,6 +32,8 @@ const work = (id: string) => `/api/works/${encodeURIComponent(id)}`;
 const child = (id: string) => `/api/children/${encodeURIComponent(id)}`;
 
 export const api = {
+  features: () => request<{ describe: boolean }>("/api/features"),
+  describeWork: (id: string) => request<Work>(`${work(id)}/dna`, "POST"),
   lookup: (q: string) => request<BookMatch[]>(`/api/lookup?q=${encodeURIComponent(q)}`),
   listFeedback: () => request<Feedback[]>("/api/feedback"),
   setFeedback: (childId: string, workId: string, patch: FeedbackPatch) =>

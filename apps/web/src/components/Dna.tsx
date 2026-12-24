@@ -1,6 +1,6 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { FORMATS, GENRES, THEMES, TOPICS, TRAITS, type BookDna, type Work } from "@whatbook/shared";
-import { api } from "../api";
+import { api, ApiError } from "../api";
 import { useI18n } from "../i18n";
 import { Choices, Pills } from "./Choices";
 import { FormCard, toWorkInput, workDraft } from "./Forms";
@@ -18,7 +18,27 @@ const BLANK: BookDna = {
 export function Dna({ work, onSaved }: { work: Work; onSaved: (w: Work) => void }) {
   const { t } = useI18n();
   const [draft, setDraft] = useState<BookDna | null>(null);
+  const [canDescribe, setCanDescribe] = useState(false);
+  const [describing, setDescribing] = useState(false);
+  const [error, setError] = useState<ApiError | null>(null);
   const dna = work.dna;
+
+  useEffect(() => {
+    api.features().then((f) => setCanDescribe(f.describe), () => {});
+  }, []);
+
+  /** Only ever runs when a parent taps the button: each new book costs a model call. */
+  async function describe() {
+    setError(null);
+    setDescribing(true);
+    try {
+      onSaved(await api.describeWork(work.id));
+    } catch (err) {
+      setError(err instanceof ApiError ? err : new ApiError("server"));
+    } finally {
+      setDescribing(false);
+    }
+  }
 
   if (draft) {
     const set = (patch: Partial<BookDna>) => setDraft({ ...draft, ...patch });
@@ -68,13 +88,21 @@ export function Dna({ work, onSaved }: { work: Work; onSaved: (w: Work) => void 
         <p className="muted">{t.dna.none}</p>
       ) : (
         <>
-          <p className="muted">{dna.source === "estimate" ? t.dna.estimate : t.dna.parent}</p>
+          <p className="muted">{t.dna[dna.source]}</p>
           <p>{t.genres[dna.genre]} · {t.formats[dna.format]}</p>
           <Pills items={[...dna.topics.map((v) => t.topics[v]), ...dna.themes.map((v) => t.themes[v])]} />
           <TraitBars traits={dna.traits} />
         </>
       )}
-      <button onClick={() => setDraft(dna ?? BLANK)}>{dna ? t.dna.edit : t.dna.add}</button>
+      {error && !dna && <p className="error" role="alert">{t.errors[error.code]}</p>}
+      <div className="actions">
+        {!dna && canDescribe && error?.code !== "aiUnknown" && (
+          <button className="primary" onClick={describe} disabled={describing}>{describing ? t.dna.describing : t.dna.describe}</button>
+        )}
+        <button onClick={() => setDraft(dna ?? BLANK)} disabled={describing}>
+          {dna ? t.dna.edit : canDescribe ? t.dna.byHand : t.dna.add}
+        </button>
+      </div>
     </section>
   );
 }

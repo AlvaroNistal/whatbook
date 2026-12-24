@@ -41,14 +41,27 @@ and credits still need checking against a catalogue. Set `SAMPLE_DATA=false` to 
 
 ## Recommendations
 
-Rule-based, in `packages/shared/src/recommend.ts`; no AI model is involved. It scores Book DNA
+Rule-based, in `packages/shared/src/recommend.ts`; the scoring uses no AI model. It scores Book DNA
 against a child's interests, story tastes, favourites, favourite authors and ratings, and only
 states a reason when the data supports it. Owning a book does not count as liking it.
 Dismissing a book asks why (topic, too young, too hard, language, other); all but "other" lower
 similar books, and restoring the book undoes it. The weights are first guesses, to be tuned with parents.
 
+## Book DNA with OpenAI
+
+`POST /api/works/:id/dna` (`apps/api/src/describe.ts`) drafts the DNA of a book that has none. It needs
+`OPENAI_API_KEY`; without it the button is hidden. Calls are kept to a minimum:
+
+- only when a parent taps "Describir con IA", never in the background
+- each title and author is asked about once; the answer, or "unknown book", is reused by every family
+- no automatic retries, and at most `AI_DAILY_LIMIT` calls a day (50 by default)
+- tokens used are logged in the `ai_calls` table
+
+Only titles, author and illustrator are sent. A book the model does not know is left undescribed.
+
 ## API
 
+- `GET /api/lookup?q=` ISBN or title search in Open Library, then Google Books
 - `GET /api/works?q=` search by title, ISBN, author or illustrator, ignoring accents
 - `POST /api/works`, `GET|PATCH|DELETE /api/works/:id`
 - `GET /api/children/:id/feed`, `GET /api/feed/together`

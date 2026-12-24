@@ -27,8 +27,8 @@ export interface BookDna {
   topics: Topic[];
   themes: Theme[];
   traits: Record<Trait, number>;
-  /** "estimate" is our editorial guess; "parent" means someone in the family edited it. */
-  source: "estimate" | "parent";
+  /** "estimate" is our editorial guess, "ai" a language model's; "parent" means someone in the family edited it. */
+  source: "estimate" | "ai" | "parent";
 }
 
 export function oneOf<T extends string>(value: unknown, allowed: readonly T[], field: string): T {
@@ -63,6 +63,6 @@ export function parseDna(body: unknown): BookDna {
         return [t, v];
       }),
     ) as Record<Trait, number>,
-    source: oneOf(b.source ?? "parent", ["estimate", "parent"] as const, "source"),
+    source: oneOf(b.source ?? "parent", ["estimate", "ai", "parent"] as const, "source"),
   };
 }

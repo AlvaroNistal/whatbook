@@ -1,15 +1,20 @@
 import { Hono, type Context } from "hono";
-import { buildFeed, buildTogether, fold, parseChildInput, parseFeedbackPatch, parseEditionInput, parseNewWorkInput, parseWorkInput, ValidationError, type BookMatch } from "@whatbook/shared";
+import { buildFeed, buildTogether, fold, parseChildInput, parseFeedbackPatch, parseEditionInput, parseNewWorkInput, parseWorkInput, ValidationError, type BookMatch, type ErrorCode } from "@whatbook/shared";
+import type { Describe } from "./describe.js";
 import type { Lookup } from "./lookup.js";
 import type { ChildStore } from "./children.js";
 import type { WorkStore } from "./works.js";
 
-export function createApp(store: WorkStore, children: ChildStore, lookup: Lookup) {
+const STATUS: Partial<Record<ErrorCode, 404 | 422 | 429 | 502 | 503>> = {
+  notFound: 404, lookup: 502, aiOff: 503, aiLimit: 429, aiUnknown: 422,
+};
+
+export function createApp(store: WorkStore, children: ChildStore, lookup: Lookup, describe?: Describe) {
   const app = new Hono();
 
   app.onError((err, c) => {
     if (err instanceof ValidationError) {
-      return c.json({ code: err.code, field: err.field }, err.code === "notFound" ? 404 : err.code === "lookup" ? 502 : 400);
+      return c.json({ code: err.code, field: err.field }, STATUS[err.code] ?? 400);
     }
     console.error(err);
     return c.json({ code: "server" }, 500);
@@ -28,6 +33,8 @@ export function createApp(store: WorkStore, children: ChildStore, lookup: Lookup
   };
 
   app.get("/api/health", (c) => c.json({ ok: true }));
+  /** What this server can do, so clients never show a button that cannot work. */
+  app.get("/api/features", (c) => c.json({ describe: describe !== undefined }));
   app.get("/api/lookup", async (c) => {
     const q = c.req.query("q")?.trim() ?? "";
     if (!q) throw new ValidationError("required", "q");
@@ -44,6 +51,17 @@ export function createApp(store: WorkStore, children: ChildStore, lookup: Lookup
   app.patch("/api/works/:id", async (c) => {
     const work = findWork(c);
     return c.json(store.update(work.id, parseWorkInput(await readJson(c.req.raw), work)));
+  });
+
+  /** Drafts the Book DNA. A book that already has one is returned as it is. */
+  app.post("/api/works/:id/dna", async (c) => {
+    const work = findWork(c);
+    if (work.dna) return c.json(work);
+    if (!describe) throw new ValidationError("aiOff");
+    const dna = await describe(work);
+    // A parent may have edited or deleted the book in the meantime; their version wins.
+    const { id, editions, ...current } = findWork(c);
+    return c.json(current.dna ? { id, editions, ...current } : store.update(id, { ...current, dna }));
   });
 
   app.delete("/api/works/:id", (c) => {
