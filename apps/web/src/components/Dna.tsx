@@ -4,7 +4,7 @@ import { api } from "../api";
 import { useI18n } from "../i18n";
 import { Choices, Pills } from "./Choices";
 import { FormCard, toWorkInput, workDraft } from "./Forms";
-import { TraitRings } from "./TraitRings";
+import { TraitBars } from "./TraitBars";
 
 const BLANK: BookDna = {
   genre: "story",
@@ -71,7 +71,7 @@ export function Dna({ work, onSaved }: { work: Work; onSaved: (w: Work) => void 
           <p className="muted">{dna.source === "estimate" ? t.dna.estimate : t.dna.parent}</p>
           <p>{t.genres[dna.genre]} · {t.formats[dna.format]}</p>
           <Pills items={[...dna.topics.map((v) => t.topics[v]), ...dna.themes.map((v) => t.themes[v])]} />
-          <TraitRings traits={dna.traits} />
+          <TraitBars traits={dna.traits} />
         </>
       )}
       <button onClick={() => setDraft(dna ?? BLANK)}>{dna ? t.dna.edit : t.dna.add}</button>

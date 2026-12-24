@@ -53,7 +53,6 @@ const es = {
   dna: {
     title: "ADN del libro",
     estimate: "Estimación nuestra. Corregid lo que no encaje.",
-    legend: "Cuanto más completo el anillo, más tiene el libro.",
     parent: "Editado por vuestra familia.",
     none: "Todavía no hemos descrito este libro.",
     add: "Describir el libro",
@@ -206,7 +205,6 @@ const en: typeof es = {
   dna: {
     title: "Book DNA",
     estimate: "Our estimate. Correct anything that doesn’t fit.",
-    legend: "The fuller the ring, the more the book has.",
     parent: "Edited by your family.",
     none: "We haven’t described this book yet.",
     add: "Describe the book",
