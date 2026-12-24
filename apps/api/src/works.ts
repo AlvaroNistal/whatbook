@@ -23,11 +23,12 @@ const toWork = (r: Row, editions: Edition[]): Work => ({
   ageMin: r.age_min as number | null,
   ageMax: r.age_max as number | null,
   notes: r.notes as string | null,
+  dna: r.dna ? JSON.parse(r.dna as string) : null,
   editions,
 });
 
 export function createWorkStore(db: DatabaseSync) {
-  const workValues = (w: WorkInput) => [w.author, w.illustrator, w.originalLanguage, w.ageMin, w.ageMax, w.notes];
+  const workValues = (w: WorkInput) => [w.author, w.illustrator, w.originalLanguage, w.ageMin, w.ageMax, w.notes, w.dna && JSON.stringify(w.dna)];
   const editionValues = (e: EditionInput) => [e.title, e.language, e.publisher, e.translator, e.isbn, e.owned ? 1 : 0];
 
   function insertEdition(workId: string, input: EditionInput): string {
@@ -69,8 +70,8 @@ export function createWorkStore(db: DatabaseSync) {
       db.exec("BEGIN");
       try {
         db.prepare(
-          `INSERT INTO works (author, illustrator, original_language, age_min, age_max, notes, id)
-           VALUES (?, ?, ?, ?, ?, ?, ?)`,
+          `INSERT INTO works (author, illustrator, original_language, age_min, age_max, notes, dna, id)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
         ).run(...workValues(input), id);
         insertEdition(id, input.edition);
         db.exec("COMMIT");
@@ -83,7 +84,7 @@ export function createWorkStore(db: DatabaseSync) {
 
     update(id: string, input: WorkInput): Work {
       db.prepare(
-        `UPDATE works SET author = ?, illustrator = ?, original_language = ?, age_min = ?, age_max = ?, notes = ?
+        `UPDATE works SET author = ?, illustrator = ?, original_language = ?, age_min = ?, age_max = ?, notes = ?, dna = ?
          WHERE id = ?`,
       ).run(...workValues(input), id);
       return store.get(id)!;

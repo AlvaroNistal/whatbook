@@ -1,8 +1,9 @@
 import { Hono, type Context } from "hono";
-import { parseEditionInput, parseNewWorkInput, parseWorkInput, ValidationError } from "@whatbook/shared";
+import { parseChildInput, parseEditionInput, parseNewWorkInput, parseWorkInput, ValidationError } from "@whatbook/shared";
+import type { ChildStore } from "./children.js";
 import type { WorkStore } from "./works.js";
 
-export function createApp(store: WorkStore) {
+export function createApp(store: WorkStore, children: ChildStore) {
   const app = new Hono();
 
   app.onError((err, c) => {
@@ -36,7 +37,9 @@ export function createApp(store: WorkStore) {
   });
 
   app.delete("/api/works/:id", (c) => {
-    store.remove(findWork(c).id);
+    const { id } = findWork(c);
+    store.remove(id);
+    children.forgetWork(id);
     return c.body(null, 204);
   });
 
@@ -56,6 +59,30 @@ export function createApp(store: WorkStore) {
     // A work with no editions would be invisible; delete the whole work instead.
     if (work.editions.length === 1) throw new ValidationError("lastEdition");
     return c.json(store.removeEdition(work.id, edition.id));
+  });
+
+  const findChild = (c: Context) => {
+    const child = children.get(c.req.param("id")!);
+    if (!child) throw new ValidationError("notFound");
+    return child;
+  };
+  /** Favourites must point at books that exist. */
+  const known = (ids: string[]) => ids.filter((id) => store.get(id));
+
+  app.get("/api/children", (c) => c.json(children.list()));
+  app.get("/api/children/:id", (c) => c.json(findChild(c)));
+  app.post("/api/children", async (c) => {
+    const input = parseChildInput(await readJson(c.req.raw));
+    return c.json(children.create({ ...input, favouriteWorkIds: known(input.favouriteWorkIds) }), 201);
+  });
+  app.patch("/api/children/:id", async (c) => {
+    const child = findChild(c);
+    const input = parseChildInput(await readJson(c.req.raw), child);
+    return c.json(children.update(child.id, { ...input, favouriteWorkIds: known(input.favouriteWorkIds) }));
+  });
+  app.delete("/api/children/:id", (c) => {
+    children.remove(findChild(c).id);
+    return c.body(null, 204);
   });
 
   return app;

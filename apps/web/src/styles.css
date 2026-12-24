@@ -79,3 +79,19 @@ dd { margin: 0; }
   .book-head { grid-template-columns: 1fr; gap: 16px; }
   .book-head .cover { width: 180px; }
 }
+
+fieldset { border: 0; padding: 0; margin: 0 0 12px; min-width: 0; }
+legend { font-size: 0.9rem; font-weight: 600; margin-bottom: 8px; padding: 0; }
+fieldset .chips { margin: 0; }
+.people { list-style: none; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 12px; }
+.people a { display: flex; gap: 14px; text-decoration: none; height: 100%; }
+.people a > span:last-child { display: flex; flex-direction: column; }
+.avatar { width: 48px; height: 48px; flex-shrink: 0; border-radius: 50%; display: grid; place-items: center; background: var(--accent); color: var(--accent-ink); font-family: var(--serif); font-size: 1.4rem; }
+.language { flex: 1 1 240px; }
+.language dl { margin-bottom: 0; }
+.traits { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 8px 24px; margin: 16px 0; }
+.traits div { display: flex; justify-content: space-between; gap: 8px; border-bottom: 1px solid var(--line); padding-bottom: 6px; }
+.traits dd { display: flex; align-items: center; gap: 8px; }
+.meter { display: inline-flex; gap: 3px; }
+.meter i { width: 14px; height: 6px; border-radius: 3px; background: var(--line); }
+.meter i.on { background: var(--accent); }

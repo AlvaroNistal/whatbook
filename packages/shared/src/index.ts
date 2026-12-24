@@ -1,6 +1,12 @@
 /** Spanish comes first everywhere: it is the default and the first option. */
 export const LANGUAGES = ["es", "en"] as const;
 export type Language = (typeof LANGUAGES)[number];
+import { parseDna, type BookDna } from "./dna.js";
+import { optionalAge, optionalText, record, ValidationError } from "./validate.js";
+
+export * from "./child.js";
+export * from "./dna.js";
+export * from "./validate.js";
 
 /** A physical or published form of a work: one language, one publisher, one ISBN. */
 export interface Edition {
@@ -24,6 +30,8 @@ export interface Work {
   ageMin: number | null;
   ageMax: number | null;
   notes: string | null;
+  /** Null until someone describes the book. */
+  dna: BookDna | null;
   editions: Edition[];
 }
 
@@ -31,40 +39,7 @@ export type EditionInput = Omit<Edition, "id" | "workId">;
 export type WorkInput = Omit<Work, "id" | "editions">;
 export type NewWorkInput = WorkInput & { edition: EditionInput };
 
-export type ErrorCode = "required" | "invalid" | "tooLong" | "age" | "ageOrder" | "isbn" | "notFound" | "lastEdition";
-
-/** Carries a code and field so each client can show the message in its own language. */
-export class ValidationError extends Error {
-  constructor(
-    public code: ErrorCode,
-    public field?: string,
-  ) {
-    super(field ? `${code}: ${field}` : code);
-  }
-}
-
 const isLanguage = (v: unknown): v is Language => LANGUAGES.includes(v as Language);
-
-function record(body: unknown): Record<string, unknown> {
-  if (typeof body !== "object" || body === null || Array.isArray(body)) throw new ValidationError("invalid", "body");
-  return body as Record<string, unknown>;
-}
-
-function optionalText(value: unknown, field: string, max = 200): string | null {
-  if (value === undefined || value === null) return null;
-  if (typeof value !== "string") throw new ValidationError("invalid", field);
-  const trimmed = value.trim();
-  if (trimmed.length > max) throw new ValidationError("tooLong", field);
-  return trimmed === "" ? null : trimmed;
-}
-
-function optionalAge(value: unknown, field: string): number | null {
-  if (value === undefined || value === null || value === "") return null;
-  if (typeof value !== "number" || !Number.isInteger(value) || value < 0 || value > 18) {
-    throw new ValidationError("age", field);
-  }
-  return value;
-}
 
 /** Accepts ISBN-10 or ISBN-13 with hyphens or spaces and checks the check digit. */
 export function normalizeIsbn(value: unknown): string | null {
@@ -112,6 +87,7 @@ export function parseWorkInput(body: unknown, base?: WorkInput): WorkInput {
     ageMin,
     ageMax,
     notes: optionalText(b.notes, "notes", 2000),
+    dna: b.dna === undefined || b.dna === null ? null : parseDna(b.dna),
   };
 }
 

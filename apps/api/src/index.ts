@@ -1,11 +1,16 @@
 import { serve } from "@hono/node-server";
 import { createApp } from "./app.js";
+import { createChildStore } from "./children.js";
+import { seedOnce } from "./seed.js";
 import { createWorkStore } from "./works.js";
 import { openDatabase } from "./db.js";
 
 const dbPath = process.env.DB_PATH ?? "data/whatbook.db";
-const store = createWorkStore(openDatabase(dbPath));
+const db = openDatabase(dbPath);
+const store = createWorkStore(db);
+const children = createChildStore(db);
+if (process.env.SAMPLE_DATA !== "false") seedOnce(db, store, children);
 const port = Number(process.env.PORT ?? 8787);
 
-serve({ fetch: createApp(store).fetch, port });
+serve({ fetch: createApp(store, children).fetch, port });
 console.log(`WhatBook API on http://localhost:${port} (database: ${dbPath})`);

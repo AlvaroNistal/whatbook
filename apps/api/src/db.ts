@@ -27,6 +27,12 @@ export function openDatabase(path: string): DatabaseSync {
       owned      INTEGER NOT NULL DEFAULT 1
     );
     CREATE INDEX IF NOT EXISTS editions_work_idx ON editions (work_id);
+    CREATE TABLE IF NOT EXISTS children (
+      id   TEXT PRIMARY KEY,
+      data TEXT NOT NULL
+    );
   `);
+  const columns = db.prepare("PRAGMA table_info(works)").all() as { name: string }[];
+  if (!columns.some((c) => c.name === "dna")) db.exec("ALTER TABLE works ADD COLUMN dna TEXT");
   return db;
 }

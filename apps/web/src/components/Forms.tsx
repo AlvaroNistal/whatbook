@@ -18,6 +18,8 @@ export interface WorkDraft {
   ageMin: string;
   ageMax: string;
   notes: string;
+  /** Edited separately on the book page; carried through unchanged. */
+  dna: WorkInput["dna"];
 }
 
 export const editionDraft = (e?: EditionInput): EditionDraft => ({
@@ -35,6 +37,7 @@ export const workDraft = (w?: WorkInput): WorkDraft => ({
   ageMin: w?.ageMin?.toString() ?? "",
   ageMax: w?.ageMax?.toString() ?? "",
   notes: w?.notes ?? "",
+  dna: w?.dna ?? null,
 });
 
 export const toEditionInput = (d: EditionDraft): EditionInput => ({
@@ -50,6 +53,7 @@ export const toWorkInput = (d: WorkDraft): WorkInput => ({
   ageMin: d.ageMin === "" ? null : Number(d.ageMin),
   ageMax: d.ageMax === "" ? null : Number(d.ageMax),
   notes: d.notes || null,
+  dna: d.dna,
 });
 
 export function EditionFields({ value, onChange }: { value: EditionDraft; onChange: (v: EditionDraft) => void }) {

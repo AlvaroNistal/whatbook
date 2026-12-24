@@ -1,4 +1,4 @@
-import type { EditionInput, NewWorkInput, Work, WorkInput } from "@whatbook/shared";
+import type { Child, ChildInput, EditionInput, NewWorkInput, Work, WorkInput } from "@whatbook/shared";
 import type { Messages } from "./i18n";
 
 export class ApiError extends Error {
@@ -29,7 +29,14 @@ async function request<T>(path: string, method = "GET", body?: unknown): Promise
 
 const work = (id: string) => `/api/works/${encodeURIComponent(id)}`;
 
+const child = (id: string) => `/api/children/${encodeURIComponent(id)}`;
+
 export const api = {
+  listChildren: () => request<Child[]>("/api/children"),
+  getChild: (id: string) => request<Child>(child(id)),
+  createChild: (input: ChildInput) => request<Child>("/api/children", "POST", input),
+  updateChild: (id: string, input: ChildInput) => request<Child>(child(id), "PATCH", input),
+  deleteChild: (id: string) => request<void>(child(id), "DELETE"),
   listWorks: (q: string) => request<Work[]>(`/api/works?q=${encodeURIComponent(q.trim())}`),
   getWork: (id: string) => request<Work>(work(id)),
   createWork: (input: NewWorkInput) => request<Work>("/api/works", "POST", input),

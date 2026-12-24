@@ -10,7 +10,7 @@ export function Library() {
   const { t } = useI18n();
   const [works, setWorks] = useState<Work[] | null>(null);
   const [query, setQuery] = useState("");
-  const [language, setLanguage] = useState<Language | "all">("all");
+  const [language, setLanguage] = useState<Language | "all" | "missing">("all");
   const [error, setError] = useState<ApiError | null>(null);
 
   useEffect(() => {
@@ -27,7 +27,10 @@ export function Library() {
     };
   }, [query]);
 
-  const visible = works?.filter((w) => language === "all" || w.editions.some((e) => e.owned && e.language === language));
+  const visible = works?.filter((w) => {
+    if (language === "missing") return !w.editions.some((e) => e.owned);
+    return w.editions.some((e) => e.owned && (language === "all" || e.language === language));
+  });
 
   return (
     <>
@@ -38,12 +41,13 @@ export function Library() {
       <input className="search" type="search" value={query} onChange={(e) => setQuery(e.target.value)}
         placeholder={t.library.search} aria-label={t.library.search} />
       <div className="chips" role="group" aria-label={t.library.filter}>
-        {(["all", ...LANGUAGES] as const).map((l) => (
+        {(["all", ...LANGUAGES, "missing"] as const).map((l) => (
           <button key={l} aria-pressed={language === l} onClick={() => setLanguage(l)}>
-            {l === "all" ? t.library.all : t.bookLanguage[l]}
+            {l === "all" || l === "missing" ? t.library[l] : t.bookLanguage[l]}
           </button>
         ))}
       </div>
+      <p className="muted">{t.sample}</p>
       {error && <p className="error" role="alert">{t.errors[error.code]}</p>}
       {!visible ? (
         !error && <p className="muted">{t.loading}</p>
@@ -54,7 +58,7 @@ export function Library() {
           {visible.map((work) => {
             const owned = work.editions.filter((e) => e.owned);
             const edition =
-              (language !== "all" && owned.find((e) => e.language === language)) || primaryEdition(work);
+              owned.find((e) => e.language === language) ?? primaryEdition(work);
             return (
               <li key={work.id}>
                 <Link to={`/biblioteca/${work.id}`}>

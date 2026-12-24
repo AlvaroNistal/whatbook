@@ -4,6 +4,7 @@ import { primaryEdition, type Edition, type Work } from "@whatbook/shared";
 import { api, ApiError } from "../api";
 import { Cover } from "../components/Cover";
 import { editionDraft, EditionFields, FormCard, toEditionInput, toWorkInput, workDraft, WorkFields } from "../components/Forms";
+import { Dna } from "../components/Dna";
 import { useI18n } from "../i18n";
 
 type Editing = { kind: "work" } | { kind: "edition"; edition?: Edition } | null;
@@ -53,6 +54,8 @@ export function BookPage() {
       {error && <p className="error" role="alert">{t.errors[error.code]}</p>}
 
       {editing?.kind === "work" && <EditWork work={work} onDone={done} onCancel={() => setEditing(null)} />}
+
+      <Dna work={work} onSaved={setWork} />
 
       <h2>{t.book.editions}</h2>
       <ul className="editions">
