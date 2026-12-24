@@ -34,7 +34,7 @@ const BOOKS: SampleBook[] = [
   ["Perdido y encontrado", "Lost and Found", "en", "Oliver Jeffers", "Oliver Jeffers", [3, 7], "es", "story", ["animals", "sea"], ["friendship", "kindness"], "130112231"],
   ["Cómo atrapar una estrella", "How to Catch a Star", "en", "Oliver Jeffers", "Oliver Jeffers", [3, 6], "-", "story", ["space", "sea"], ["perseverance", "imagination", "friendship"], "120212231"],
   ["El increíble niño comelibros", "The Incredible Book Eating Boy", "en", "Oliver Jeffers", "Oliver Jeffers", [4, 8], "en", "story", ["books", "school"], ["curiosity"], "310122231"],
-  ["Estamos aquí", "Here We Are", "en", "Oliver Jeffers", "Oliver Jeffers", [3, 8], "-", "nonfiction", ["science", "space", "nature"], ["curiosity", "kindness"], "100022231"],
+  ["Aquí estamos", "Here We Are", "en", "Oliver Jeffers", "Oliver Jeffers", [3, 8], "-", "nonfiction", ["science", "space", "nature"], ["curiosity", "kindness"], "100022231"],
   ["Donde viven los monstruos", "Where the Wild Things Are", "en", "Maurice Sendak", "Maurice Sendak", [3, 7], "es", "story", ["monsters", "bedtime"], ["emotions", "imagination"], "130112232"],
   ["Elmer", "Elmer", "en", "David McKee", "David McKee", [2, 6], "es", "story", ["animals", "colours"], ["identity", "friendship"], "210112130"],
   ["Adivina cuánto te quiero", "Guess How Much I Love You", "en", "Sam McBratney", "Anita Jeram", [2, 5], "es", "story", ["animals", "bedtime", "family"], ["love"], "100311120"],

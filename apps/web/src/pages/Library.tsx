@@ -1,6 +1,6 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { LANGUAGES, primaryEdition, type Language, type Work } from "@whatbook/shared";
+import { LANGUAGES, primaryEdition, type BookMatch, type Language, type Work } from "@whatbook/shared";
 import { api, ApiError } from "../api";
 import { Cover } from "../components/Cover";
 import { editionDraft, EditionFields, FormCard, toEditionInput, toWorkInput, workDraft, WorkFields } from "../components/Forms";
@@ -86,17 +86,99 @@ export function NewBook() {
   const navigate = useNavigate();
   const [edition, setEdition] = useState(editionDraft());
   const [work, setWork] = useState(workDraft());
+  const [chosen, setChosen] = useState<BookMatch | null>(null);
+
+  function choose(match: BookMatch) {
+    if (match.workId) return navigate(`/biblioteca/${match.workId}`);
+    setChosen(match);
+    setEdition(editionDraft({
+      title: match.title, language: match.language ?? "es", publisher: match.publisher,
+      translator: null, isbn: match.isbn, coverUrl: match.coverUrl, owned: true,
+    }));
+    setWork({ ...workDraft(), author: match.author ?? "" });
+  }
+
   return (
-    <FormCard
-      heading={t.form.newBook}
-      onCancel={() => navigate("/biblioteca")}
-      onSubmit={async () => {
-        const saved = await api.createWork({ ...toWorkInput(work), edition: toEditionInput(edition) });
-        navigate(`/biblioteca/${saved.id}`, { replace: true });
-      }}
-    >
-      <EditionFields value={edition} onChange={setEdition} />
-      <WorkFields value={work} onChange={setWork} />
-    </FormCard>
+    <>
+      <h1>{t.form.newBook}</h1>
+      <LookupBox onChoose={choose} onSearch={() => setChosen(null)} hidden={chosen !== null} />
+      <FormCard
+        key={chosen?.isbn ?? chosen?.title ?? "manual"}
+        heading={chosen ? t.lookup.chosen : t.lookup.manual}
+        onCancel={() => navigate("/biblioteca")}
+        onSubmit={async () => {
+          const saved = await api.createWork({ ...toWorkInput(work), edition: toEditionInput(edition) });
+          navigate(`/biblioteca/${saved.id}`, { replace: true });
+        }}
+      >
+        {chosen && <div className="chosen"><Cover edition={edition} author={work.author} /></div>}
+        <EditionFields value={edition} onChange={setEdition} />
+        <WorkFields value={work} onChange={setWork} />
+      </FormCard>
+    </>
+  );
+}
+
+const SOURCES = {
+  openLibrary: ["Open Library", "https://openlibrary.org"],
+  googleBooks: ["Google Books", "https://books.google.com"],
+} as const;
+
+function LookupBox(props: { onChoose: (match: BookMatch) => void; onSearch: () => void; hidden: boolean }) {
+  const { t } = useI18n();
+  const [query, setQuery] = useState("");
+  const [matches, setMatches] = useState<BookMatch[] | null>(null);
+  const [error, setError] = useState<ApiError | null>(null);
+  const [searching, setSearching] = useState(false);
+
+  async function search(e: FormEvent) {
+    e.preventDefault();
+    props.onSearch();
+    setError(null);
+    setMatches(null);
+    setSearching(true);
+    try {
+      setMatches(await api.lookup(query));
+    } catch (err) {
+      setError(err instanceof ApiError ? err : new ApiError("server"));
+    } finally {
+      setSearching(false);
+    }
+  }
+
+  return (
+    <section className="lookup">
+      <form onSubmit={search}>
+        <label htmlFor="lookup">{t.lookup.label}</label>
+        <div className="lookup-row">
+          <input id="lookup" type="search" value={query} onChange={(e) => setQuery(e.target.value)} required maxLength={200} />
+          <button type="submit" className="primary" disabled={searching}>{searching ? t.lookup.searching : t.lookup.search}</button>
+        </div>
+        <p className="muted">{t.lookup.hint}</p>
+      </form>
+      {error && <p className="error" role="alert">{t.errors[error.code]}</p>}
+      {matches?.length === 0 && <p role="status">{t.lookup.none}</p>}
+      {matches && matches.length > 0 && !props.hidden && (
+        <>
+          <ul className="matches">
+            {matches.map((m, i) => (
+              <li key={i}>
+                <button onClick={() => props.onChoose(m)}>
+                  <Cover edition={m} author={m.author} />
+                  <span>
+                    <strong>{m.title}</strong>
+                    <span className="muted">{[m.author, m.publisher, m.language && t.bookLanguage[m.language]].filter(Boolean).join(" · ")}</span>
+                    {m.workId && <span className="status owned">{t.lookup.inLibrary}</span>}
+                  </span>
+                </button>
+              </li>
+            ))}
+          </ul>
+          <p className="muted">
+            {t.lookup.source} <a href={SOURCES[matches[0].source][1]} target="_blank" rel="noreferrer">{SOURCES[matches[0].source][0]}</a>
+          </p>
+        </>
+      )}
+    </section>
   );
 }

@@ -18,6 +18,7 @@ export interface Edition {
   publisher: string | null;
   translator: string | null;
   isbn: string | null;
+  coverUrl: string | null;
   /** Whether the family has this edition on its shelves. */
   owned: boolean;
 }
@@ -34,6 +35,20 @@ export interface Work {
   /** Null until someone describes the book. */
   dna: BookDna | null;
   editions: Edition[];
+}
+
+/** A book found in an outside catalogue, for a parent to confirm before it is added. */
+export interface BookMatch {
+  source: "openLibrary" | "googleBooks";
+  title: string;
+  author: string | null;
+  /** Null when the catalogue does not say; the parent chooses. */
+  language: Language | null;
+  publisher: string | null;
+  isbn: string | null;
+  coverUrl: string | null;
+  /** The book in our own library with the same ISBN or title, if there is one. */
+  workId: string | null;
 }
 
 export type EditionInput = Omit<Edition, "id" | "workId">;
@@ -54,6 +69,13 @@ export function normalizeIsbn(value: unknown): string | null {
   return s;
 }
 
+/** Covers are shown straight from the catalogue, so only its addresses are accepted. */
+function parseCoverUrl(value: unknown): string | null {
+  const url = optionalText(value, "coverUrl", 500);
+  if (url && !/^https:\/\/(covers\.openlibrary\.org|books\.google\.com)\//.test(url)) throw new ValidationError("invalid", "coverUrl");
+  return url;
+}
+
 /** Validates an edition; partial payloads are merged over `base`. */
 export function parseEditionInput(body: unknown, base?: EditionInput): EditionInput {
   const b: Record<string, unknown> = { ...base, ...record(body) };
@@ -67,6 +89,7 @@ export function parseEditionInput(body: unknown, base?: EditionInput): EditionIn
     publisher: optionalText(b.publisher, "publisher"),
     translator: optionalText(b.translator, "translator"),
     isbn: normalizeIsbn(b.isbn),
+    coverUrl: parseCoverUrl(b.coverUrl),
     owned: (b.owned as boolean | undefined) ?? true,
   };
 }

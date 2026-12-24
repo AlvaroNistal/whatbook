@@ -1,4 +1,4 @@
-import type { Child, ChildInput, Feedback, FeedbackPatch, Section, EditionInput, NewWorkInput, Work, WorkInput } from "@whatbook/shared";
+import type { BookMatch, Child, ChildInput, Feedback, FeedbackPatch, Section, EditionInput, NewWorkInput, Work, WorkInput } from "@whatbook/shared";
 import type { Messages } from "./i18n";
 
 export class ApiError extends Error {
@@ -32,6 +32,7 @@ const work = (id: string) => `/api/works/${encodeURIComponent(id)}`;
 const child = (id: string) => `/api/children/${encodeURIComponent(id)}`;
 
 export const api = {
+  lookup: (q: string) => request<BookMatch[]>(`/api/lookup?q=${encodeURIComponent(q)}`),
   listFeedback: () => request<Feedback[]>("/api/feedback"),
   setFeedback: (childId: string, workId: string, patch: FeedbackPatch) =>
     request<Feedback>(`${child(childId)}/feedback/${workId}`, "PUT", patch),

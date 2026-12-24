@@ -145,6 +145,17 @@ const es = {
     illustrator: "Ilustración",
     originalLanguage: "Idioma original",
   },
+  lookup: {
+    label: "Buscar por título o ISBN",
+    hint: "El ISBN está junto al código de barras. Con el título, añadid también el autor.",
+    search: "Buscar",
+    searching: "Buscando…",
+    none: "No lo hemos encontrado. Podéis añadirlo a mano aquí abajo.",
+    inLibrary: "Ya tiene ficha",
+    chosen: "Revisad los datos y guardad.",
+    source: "Datos de",
+    manual: "O añadidlo a mano",
+  },
   form: {
     newBook: "Añadir un libro",
     title: "Título",
@@ -175,6 +186,7 @@ const es = {
     notFound: "No lo hemos encontrado",
     lastEdition: "Un libro necesita al menos una edición",
     server: "Algo ha fallado. Volved a intentarlo.",
+    lookup: "El catálogo no responde ahora. Probad otra vez o añadid el libro a mano.",
     network: "No hay conexión con el servidor",
   },
 };
@@ -323,6 +335,17 @@ const en: typeof es = {
     illustrator: "Illustration",
     originalLanguage: "Original language",
   },
+  lookup: {
+    label: "Search by title or ISBN",
+    hint: "The ISBN is next to the barcode. With a title, add the author too.",
+    search: "Search",
+    searching: "Searching…",
+    none: "We couldn’t find it. You can add it by hand below.",
+    inLibrary: "Already has a page",
+    chosen: "Check the details and save.",
+    source: "Data from",
+    manual: "Or add it by hand",
+  },
   form: {
     newBook: "Add a book",
     title: "Title",
@@ -353,6 +376,7 @@ const en: typeof es = {
     notFound: "We couldn’t find it",
     lastEdition: "A book needs at least one edition",
     server: "Something went wrong. Please try again.",
+    lookup: "The catalogue isn’t answering. Try again or add the book by hand.",
     network: "Can’t reach the server",
   },
 };

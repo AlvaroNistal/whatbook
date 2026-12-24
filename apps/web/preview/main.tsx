@@ -5,6 +5,7 @@ import { applyFeedback, fold, primaryEdition, type Child, type Edition, type Fee
 import { createApp } from "../../api/src/app";
 import { seedOnce } from "../../api/src/seed";
 import { App } from "../src/App";
+import saved from "./lookup.json";
 
 try {
   window.localStorage.getItem("x");
@@ -80,7 +81,12 @@ const childStore = {
   forgetWork: (w: string) => kids.forEach((c) => (c.favouriteWorkIds = c.favouriteWorkIds.filter((x) => x !== w))),
 };
 seedOnce({ prepare: () => ({ get: () => ({ user_version: 0 }) }), exec: () => {} } as never, workStore as never, childStore as never);
-const api = createApp(workStore as never, childStore as never);
+// The preview cannot reach outside sites, so search covers a few real results saved from Open Library.
+const lookup = async (query: string) => {
+  const words = fold(query).replace(/[^\p{L}\p{N}\s]/gu, "").split(/\s+/);
+  return saved.filter((b) => words.every((w) => fold([b.title, b.author, b.isbn].join(" ")).includes(w))) as never;
+};
+const api = createApp(workStore as never, childStore as never, lookup);
 window.fetch = async (input, init) => api.request(String(input), init);
 
 const banner = {
@@ -90,7 +96,7 @@ const banner = {
 
 createRoot(document.getElementById("root")!).render(
   <StrictMode>
-    <p style={banner}>Vista previa · los cambios se pierden al recargar</p>
+    <p style={banner}>Vista previa · los cambios se pierden al recargar · buscador con {saved.length} libros de ejemplo</p>
     <App />
   </StrictMode>,
 );

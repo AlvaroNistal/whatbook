@@ -9,7 +9,7 @@ import { openDatabase } from "./db.js";
 
 const setup = () => {
   const db = openDatabase(":memory:");
-  return createApp(createWorkStore(db), createChildStore(db));
+  return createApp(createWorkStore(db), createChildStore(db), async () => []);
 };
 type App = ReturnType<typeof setup>;
 
@@ -135,7 +135,7 @@ test("recommends from explicit signals, explains truthfully and obeys feedback",
   const works = createWorkStore(db);
   const kids = createChildStore(db);
   seedOnce(db, works, kids);
-  const app = createApp(works, kids);
+  const app = createApp(works, kids, async () => []);
   const [leo] = kids.list();
   const feed = async () => (await (await app.request(`/api/children/${leo.id}/feed`)).json()) as Section[];
   const all = (sections: Section[]) => sections.flatMap((s) => s.items);
@@ -209,7 +209,7 @@ test("learns from the reason a suggestion was dismissed", () => {
   assert.ok(before.filter((id) => id !== other).every((id) => kept.includes(id)));
 
   const topic = dismiss("Cómo atrapar una estrella", "topic");
-  assert.ok(!shown().some((i) => i.workId === find("Estamos aquí").id), "fewer books about space");
+  assert.ok(!shown().some((i) => i.workId === find("Aquí estamos").id), "fewer books about space");
   assert.equal(kids.setFeedback(leo.id, topic, { dismissed: false }).dismissReason, null, "restoring forgets the reason");
 
   const hard = shown().length;

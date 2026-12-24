@@ -9,6 +9,8 @@ export interface EditionDraft {
   publisher: string;
   translator: string;
   isbn: string;
+  /** Comes from the catalogue; not typed by hand. */
+  coverUrl: string | null;
   owned: boolean;
 }
 export interface WorkDraft {
@@ -28,6 +30,7 @@ export const editionDraft = (e?: EditionInput): EditionDraft => ({
   publisher: e?.publisher ?? "",
   translator: e?.translator ?? "",
   isbn: e?.isbn ?? "",
+  coverUrl: e?.coverUrl ?? null,
   owned: e?.owned ?? true,
 });
 export const workDraft = (w?: WorkInput): WorkDraft => ({

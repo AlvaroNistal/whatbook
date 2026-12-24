@@ -1,14 +1,15 @@
 import { Hono, type Context } from "hono";
-import { buildFeed, buildTogether, parseChildInput, parseFeedbackPatch, parseEditionInput, parseNewWorkInput, parseWorkInput, ValidationError } from "@whatbook/shared";
+import { buildFeed, buildTogether, fold, parseChildInput, parseFeedbackPatch, parseEditionInput, parseNewWorkInput, parseWorkInput, ValidationError, type BookMatch } from "@whatbook/shared";
+import type { Lookup } from "./lookup.js";
 import type { ChildStore } from "./children.js";
 import type { WorkStore } from "./works.js";
 
-export function createApp(store: WorkStore, children: ChildStore) {
+export function createApp(store: WorkStore, children: ChildStore, lookup: Lookup) {
   const app = new Hono();
 
   app.onError((err, c) => {
     if (err instanceof ValidationError) {
-      return c.json({ code: err.code, field: err.field }, err.code === "notFound" ? 404 : 400);
+      return c.json({ code: err.code, field: err.field }, err.code === "notFound" ? 404 : err.code === "lookup" ? 502 : 400);
     }
     console.error(err);
     return c.json({ code: "server" }, 500);
@@ -27,6 +28,15 @@ export function createApp(store: WorkStore, children: ChildStore) {
   };
 
   app.get("/api/health", (c) => c.json({ ok: true }));
+  app.get("/api/lookup", async (c) => {
+    const q = c.req.query("q")?.trim() ?? "";
+    if (!q) throw new ValidationError("required", "q");
+    if (q.length > 200) throw new ValidationError("tooLong", "q");
+    const works = store.list();
+    const same = (match: Omit<BookMatch, "workId">) =>
+      works.find((w) => w.editions.some((e) => (e.isbn && e.isbn === match.isbn) || fold(e.title) === fold(match.title)));
+    return c.json((await lookup(q)).map((m): BookMatch => ({ ...m, workId: same(m)?.id ?? null })));
+  });
   app.get("/api/works", (c) => c.json(store.list(c.req.query("q"))));
   app.post("/api/works", async (c) => c.json(store.create(parseNewWorkInput(await readJson(c.req.raw))), 201));
   app.get("/api/works/:id", (c) => c.json(findWork(c)));

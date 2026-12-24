@@ -12,6 +12,7 @@ const toEdition = (r: Row): Edition => ({
   publisher: r.publisher as string | null,
   translator: r.translator as string | null,
   isbn: r.isbn as string | null,
+  coverUrl: r.cover_url as string | null,
   owned: r.owned === 1,
 });
 
@@ -29,13 +30,13 @@ const toWork = (r: Row, editions: Edition[]): Work => ({
 
 export function createWorkStore(db: DatabaseSync) {
   const workValues = (w: WorkInput) => [w.author, w.illustrator, w.originalLanguage, w.ageMin, w.ageMax, w.notes, w.dna && JSON.stringify(w.dna)];
-  const editionValues = (e: EditionInput) => [e.title, e.language, e.publisher, e.translator, e.isbn, e.owned ? 1 : 0];
+  const editionValues = (e: EditionInput) => [e.title, e.language, e.publisher, e.translator, e.isbn, e.coverUrl, e.owned ? 1 : 0];
 
   function insertEdition(workId: string, input: EditionInput): string {
     const id = randomUUID();
     db.prepare(
-      `INSERT INTO editions (title, language, publisher, translator, isbn, owned, id, work_id)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+      `INSERT INTO editions (title, language, publisher, translator, isbn, cover_url, owned, id, work_id)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     ).run(...editionValues(input), id, workId);
     return id;
   }
@@ -101,7 +102,7 @@ export function createWorkStore(db: DatabaseSync) {
 
     updateEdition(workId: string, editionId: string, input: EditionInput): Work {
       db.prepare(
-        `UPDATE editions SET title = ?, language = ?, publisher = ?, translator = ?, isbn = ?, owned = ?
+        `UPDATE editions SET title = ?, language = ?, publisher = ?, translator = ?, isbn = ?, cover_url = ?, owned = ?
          WHERE id = ? AND work_id = ?`,
       ).run(...editionValues(input), editionId, workId);
       return store.get(workId)!;
