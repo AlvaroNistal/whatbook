@@ -122,3 +122,10 @@ fieldset .chips { margin: 0; }
 .track { display: grid; grid-template-columns: repeat(3, 1fr); gap: 3px; }
 .track i { height: 12px; border-radius: 3px; background: var(--line); }
 .track i.on { background: var(--accent); }
+
+.rec details { font-size: 0.88rem; color: var(--muted); }
+.rec summary { cursor: pointer; padding: 6px 0; }
+.rec p.why { margin: 6px 0 2px; }
+.rec .actions { flex-wrap: nowrap; }
+.rec .actions .icon { flex: 0 0 44px; min-height: 44px; padding: 0; }
+.rec .actions select { flex: 0 1 auto; min-width: 0; min-height: 44px; padding: 6px 8px; }

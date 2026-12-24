@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
+import { Bookmark, X } from "lucide-react";
 import { Link, useSearchParams } from "react-router-dom";
 import {
   primaryEdition, RATINGS,
@@ -76,6 +77,24 @@ export function Discover() {
     }
   }
 
+  /** The headline version of a reason: two traits at most. */
+  function shortReason(reason: Reason): string {
+    const two = (items: string[]) => list(items.slice(0, 2));
+    switch (reason.kind) {
+      case "interest": return t.shortReasons.interest(two(reason.topics.map((v) => t.topics[v])));
+      case "style": return t.shortReasons.style(two(reason.traits.map((v) => t.traits[v])));
+      case "author": return t.shortReasons.author(reason.author);
+      case "easyStart": return t.shortReasons.easyStart(t.bookLanguage[reason.language]);
+      case "fresh": return t.shortReasons.fresh(two(reason.topics.map((v) => t.topics[v])));
+      case "like":
+        return t.shortReasons.like(titleOf(reason.workId), two([
+          ...reason.themes.map((v) => t.themes[v]),
+          ...reason.topics.map((v) => t.topics[v]),
+          ...reason.traits.map((v) => t.traits[v]),
+        ]));
+    }
+  }
+
   async function act(action: () => Promise<unknown>) {
     try {
       await action();
@@ -109,30 +128,41 @@ export function Discover() {
           <h3><Link to={`/biblioteca/${work.id}`} lang={edition.language}>{edition.title}</Link></h3>
           <p className="muted">
             {[work.author, t.bookLanguage[edition.language]].filter(Boolean).join(" · ")}
-            <br />
-            {edition.owned ? t.discover.atHome : other ? t.discover.otherOwned(t.bookLanguage[other.language]) : t.discover.notOwned}
+            {(edition.owned || other) && (
+              <><br />{edition.owned ? t.discover.atHome : t.discover.otherOwned(t.bookLanguage[other!.language])}</>
+            )}
           </p>
           {item.because.map((b) => (
-            <div key={b.childId} className="why">
-              {item.because.length > 1 && <strong>{nameOf(b.childId)}</strong>}
-              {/* Two reasons keep the card readable; the book page has the full detail. */}
-              {b.reasons.slice(0, item.because.length > 1 ? 1 : 2).map((r) => <p key={r.kind}>{sentence(r, nameOf(b.childId))}</p>)}
-              {b.reasons.slice(2).filter((r) => r.kind === "easyStart").map((r) => <p key={r.kind}>{sentence(r, nameOf(b.childId))}</p>)}
-            </div>
+            <p key={b.childId} className="why">
+              {item.because.length > 1 && <strong>{nameOf(b.childId)}: </strong>}
+              {shortReason(b.reasons[0])}
+            </p>
           ))}
+          {item.because.some((b) => b.reasons.length > 1) && (
+            <details>
+              <summary>{t.discover.why}</summary>
+              {item.because.map((b) => b.reasons.map((r) => <p key={b.childId + r.kind}>{sentence(r, nameOf(b.childId))}</p>))}
+            </details>
+          )}
           <div className="actions">
-            <button aria-pressed={isSaved} onClick={() => mark(work.id, { saved: !isSaved })}>
-              {isSaved ? t.discover.saved : t.discover.save}
+            <button className="icon" aria-pressed={isSaved} aria-label={`${t.discover.save}: ${edition.title}`} title={t.discover.save}
+              onClick={() => mark(work.id, { saved: !isSaved })}>
+              <Bookmark size={18} fill={isSaved ? "currentColor" : "none"} aria-hidden="true" />
             </button>
-            <button onClick={() => mark(work.id, { dismissed: true })}>{t.discover.dismiss}</button>
-            {!edition.owned && (
-              <button onClick={() => act(() => api.updateEdition(work.id, edition.id, { ...edition, owned: true }))}>{t.discover.own}</button>
-            )}
-            {childId && (
-              <select aria-label={`${t.discover.rate} ${edition.title}`} value=""
-                onChange={(e) => mark(work.id, { rating: e.target.value as Rating })}>
-                <option value="" disabled>{t.discover.rate}</option>
-                {RATINGS.map((r) => <option key={r} value={r}>{t.ratings[r]}</option>)}
+            <button className="icon" aria-label={`${t.discover.dismiss}: ${edition.title}`} title={t.discover.dismiss}
+              onClick={() => mark(work.id, { dismissed: true })}>
+              <X size={18} aria-hidden="true" />
+            </button>
+            {(childId || !edition.owned) && (
+              <select aria-label={`${t.discover.known}: ${edition.title}`} value=""
+                onChange={(e) =>
+                  e.target.value === "own"
+                    ? act(() => api.updateEdition(work.id, edition.id, { ...edition, owned: true }))
+                    : mark(work.id, { rating: e.target.value as Rating })
+                }>
+                <option value="" disabled>{t.discover.known}</option>
+                {!edition.owned && <option value="own">{t.discover.own}</option>}
+                {childId && RATINGS.map((r) => <option key={r} value={r}>{t.ratings[r]}</option>)}
               </select>
             )}
           </div>
