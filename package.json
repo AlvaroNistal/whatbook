@@ -1,0 +1,12 @@
+{
+  "name": "whatbook",
+  "private": true,
+  "packageManager": "pnpm@10.28.0",
+  "scripts": {
+    "dev:web": "pnpm --filter @whatbook/web dev",
+    "dev:api": "pnpm --filter @whatbook/api dev",
+    "build": "pnpm -r build",
+    "typecheck": "pnpm -r typecheck"
+  },
+  "engines": { "node": ">=22" }
+}
