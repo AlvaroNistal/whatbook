@@ -19,21 +19,24 @@ pnpm typecheck
 pnpm build
 ```
 
-## Planned
+## Product decisions
 
-1. Library: add, edit and browse books
-2. Recognition: photograph covers or shelf spines, match them to real editions
-3. Profiles: tastes per child and for the family
-4. Recommendations based on the library and profiles
-5. iOS app
+- Spanish first, English second: the app opens in Spanish, and Spanish is listed first.
+- First test audience: Spanish-speaking parents at a bilingual school.
+- A *work* (the story) has one or more *editions* (language, publisher, ISBN, owned or not).
 
-## Library (current)
+## Stages
 
-The API stores books in SQLite (`data/whatbook.db`, or `DB_PATH`).
+1. Shell, navigation, design system, works and editions (done)
+2. Family profiles and sample data with Book DNA
+3. Book details, ISBN lookup, covers, shelves, reading status
+4. Discover feed and recommendations
+5. Explore and mobile polish
 
-- `GET /api/books?q=` lists books, searching title and author
-- `POST /api/books`, `GET|PATCH|DELETE /api/books/:id`
+## API
 
-```sh
-pnpm --filter @whatbook/api test   # API tests
-```
+- `GET /api/works?q=` search by title, ISBN, author or illustrator, ignoring accents
+- `POST /api/works`, `GET|PATCH|DELETE /api/works/:id`
+- `POST /api/works/:id/editions`, `PATCH|DELETE /api/works/:id/editions/:editionId`
+
+The database is `apps/api/data/whatbook.db`, or `DB_PATH`. Tests: `pnpm --filter @whatbook/api test`.

@@ -1,20 +1,42 @@
-import type { Book, BookInput } from "@whatbook/shared";
+import type { EditionInput, NewWorkInput, Work, WorkInput } from "@whatbook/shared";
+import type { Messages } from "./i18n";
 
-async function request<T>(path: string, init?: RequestInit): Promise<T> {
-  const res = await fetch(path, {
-    ...init,
-    headers: { "Content-Type": "application/json", ...init?.headers },
-  });
+export class ApiError extends Error {
+  constructor(
+    public code: keyof Messages["errors"],
+    public field?: string,
+  ) {
+    super(code);
+  }
+}
+
+async function request<T>(path: string, method = "GET", body?: unknown): Promise<T> {
+  let res: Response;
+  try {
+    res = await fetch(path, {
+      method,
+      headers: { "Content-Type": "application/json" },
+      body: body === undefined ? undefined : JSON.stringify(body),
+    });
+  } catch {
+    throw new ApiError("network");
+  }
   if (res.status === 204) return undefined as T;
   const data = await res.json().catch(() => ({}));
-  if (!res.ok) throw new Error(data.error ?? `Request failed (${res.status})`);
+  if (!res.ok) throw new ApiError(data.code ?? "server", data.field);
   return data as T;
 }
 
+const work = (id: string) => `/api/works/${encodeURIComponent(id)}`;
+
 export const api = {
-  listBooks: (q = "") => request<Book[]>(`/api/books${q.trim() ? `?q=${encodeURIComponent(q.trim())}` : ""}`),
-  createBook: (input: BookInput) => request<Book>("/api/books", { method: "POST", body: JSON.stringify(input) }),
-  updateBook: (id: string, input: BookInput) =>
-    request<Book>(`/api/books/${id}`, { method: "PATCH", body: JSON.stringify(input) }),
-  deleteBook: (id: string) => request<void>(`/api/books/${id}`, { method: "DELETE" }),
+  listWorks: (q: string) => request<Work[]>(`/api/works?q=${encodeURIComponent(q.trim())}`),
+  getWork: (id: string) => request<Work>(work(id)),
+  createWork: (input: NewWorkInput) => request<Work>("/api/works", "POST", input),
+  updateWork: (id: string, input: WorkInput) => request<Work>(work(id), "PATCH", input),
+  deleteWork: (id: string) => request<void>(work(id), "DELETE"),
+  addEdition: (id: string, input: EditionInput) => request<Work>(`${work(id)}/editions`, "POST", input),
+  updateEdition: (id: string, editionId: string, input: EditionInput) =>
+    request<Work>(`${work(id)}/editions/${editionId}`, "PATCH", input),
+  deleteEdition: (id: string, editionId: string) => request<Work>(`${work(id)}/editions/${editionId}`, "DELETE"),
 };

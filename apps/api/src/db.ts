@@ -7,18 +7,26 @@ export function openDatabase(path: string): DatabaseSync {
   const db = new DatabaseSync(path);
   db.exec("PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON;");
   db.exec(`
-    CREATE TABLE IF NOT EXISTS books (
-      id          TEXT PRIMARY KEY,
-      title       TEXT NOT NULL,
-      author      TEXT,
-      language    TEXT NOT NULL CHECK (language IN ('en', 'es')),
-      age_min     INTEGER,
-      age_max     INTEGER,
-      notes       TEXT,
-      created_at  TEXT NOT NULL,
-      updated_at  TEXT NOT NULL
+    CREATE TABLE IF NOT EXISTS works (
+      id                TEXT PRIMARY KEY,
+      author            TEXT,
+      illustrator       TEXT,
+      original_language TEXT CHECK (original_language IN ('es', 'en')),
+      age_min           INTEGER,
+      age_max           INTEGER,
+      notes             TEXT
     );
-    CREATE INDEX IF NOT EXISTS books_title_idx ON books (title COLLATE NOCASE);
+    CREATE TABLE IF NOT EXISTS editions (
+      id         TEXT PRIMARY KEY,
+      work_id    TEXT NOT NULL REFERENCES works (id) ON DELETE CASCADE,
+      title      TEXT NOT NULL,
+      language   TEXT NOT NULL CHECK (language IN ('es', 'en')),
+      publisher  TEXT,
+      translator TEXT,
+      isbn       TEXT,
+      owned      INTEGER NOT NULL DEFAULT 1
+    );
+    CREATE INDEX IF NOT EXISTS editions_work_idx ON editions (work_id);
   `);
   return db;
 }
