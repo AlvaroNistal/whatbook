@@ -1,7 +1,7 @@
 // Clickable preview: runs the real API routes in the browser over an in-memory store.
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
-import { fold, primaryEdition, type Child, type Edition, type Feedback, type Work } from "@whatbook/shared";
+import { applyFeedback, fold, primaryEdition, type Child, type Edition, type Feedback, type Work } from "@whatbook/shared";
 import { createApp } from "../../api/src/app";
 import { seedOnce } from "../../api/src/seed";
 import { App } from "../src/App";
@@ -73,7 +73,7 @@ const childStore = {
   feedback: () => copy(feedback),
   setFeedback: (childId: string, workId: string, patch: any) => {
     const current = feedback.find((f) => f.childId === childId && f.workId === workId);
-    const next = { saved: false, dismissed: false, rating: null, ...current, ...patch, childId, workId };
+    const next = applyFeedback(childId, workId, current, patch);
     feedback = [...feedback.filter((f) => f !== current), next];
     return next;
   },

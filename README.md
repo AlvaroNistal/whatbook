@@ -44,7 +44,8 @@ and credits still need checking against a catalogue. Set `SAMPLE_DATA=false` to 
 Rule-based, in `packages/shared/src/recommend.ts`; no AI model is involved. It scores Book DNA
 against a child's interests, story tastes, favourites, favourite authors and ratings, and only
 states a reason when the data supports it. Owning a book does not count as liking it.
-The weights are first guesses, to be tuned with parents.
+Dismissing a book asks why (topic, too young, too hard, language, other); all but "other" lower
+similar books, and restoring the book undoes it. The weights are first guesses, to be tuned with parents.
 
 ## API
 

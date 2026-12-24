@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { parseDna, summarizeFavourites, type Child, type Section, type Work } from "@whatbook/shared";
+import { buildFeed, parseDna, summarizeFavourites, type Child, type DismissReason, type Section, type Work } from "@whatbook/shared";
 import { seedOnce } from "./seed.js";
 import { createApp } from "./app.js";
 import { createChildStore } from "./children.js";
@@ -176,4 +176,41 @@ test("recommends from explicit signals, explains truthfully and obeys feedback",
 
   kids.update(leo.id, { ...leo, languages: { ...leo.languages, en: { exposure: "none", reading: "notYet" } } });
   assert.ok(all(await feed()).every((i) => works.get(i.workId)!.editions.find((e) => e.id === i.editionId)!.language === "es"));
+});
+
+test("learns from the reason a suggestion was dismissed", () => {
+  const db = openDatabase(":memory:");
+  const works = createWorkStore(db);
+  const kids = createChildStore(db);
+  seedOnce(db, works, kids);
+  const [leo] = kids.list();
+  const find = (title: string) => works.list().find((w) => w.editions.some((e) => e.title === title))!;
+  const shown = () => buildFeed(leo, works.list(), kids.feedback()).flatMap((s) => s.items);
+  const editionOf = (i: { workId: string; editionId: string }) => works.get(i.workId)!.editions.find((e) => e.id === i.editionId)!;
+  const inEnglish = () => shown().filter((i) => editionOf(i).language === "en").length;
+  const before = shown().map((i) => i.workId);
+
+  const dismiss = (title: string, dismissReason: DismissReason) => {
+    const { id } = find(title);
+    kids.setFeedback(leo.id, id, { dismissed: true, dismissReason });
+    return id;
+  };
+
+  // "other" removes only that book from consideration.
+  const other = dismiss("Mog the Forgetful Cat", "other");
+  const kept = shown().map((i) => i.workId);
+  assert.ok(!kept.includes(other));
+  assert.ok(before.filter((id) => id !== other).every((id) => kept.includes(id)));
+
+  const topic = dismiss("Cómo atrapar una estrella", "topic");
+  assert.ok(!shown().some((i) => i.workId === find("Estamos aquí").id), "fewer books about space");
+  assert.equal(kids.setFeedback(leo.id, topic, { dismissed: false }).dismissReason, null, "restoring forgets the reason");
+
+  const hard = shown().length;
+  dismiss("Emocionario", "tooHard");
+  assert.ok(shown().length <= hard);
+
+  const english = inEnglish();
+  for (const title of ["The Cat in the Hat", "Green Eggs and Ham", "There’s No Place Like Space!"]) dismiss(title, "languageEn");
+  assert.ok(inEnglish() < english, "fewer books in English");
 });

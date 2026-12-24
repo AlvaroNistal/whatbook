@@ -42,5 +42,7 @@ export function openDatabase(path: string): DatabaseSync {
   `);
   const columns = db.prepare("PRAGMA table_info(works)").all() as { name: string }[];
   if (!columns.some((c) => c.name === "dna")) db.exec("ALTER TABLE works ADD COLUMN dna TEXT");
+  const feedbackColumns = db.prepare("PRAGMA table_info(feedback)").all() as { name: string }[];
+  if (!feedbackColumns.some((c) => c.name === "dismiss_reason")) db.exec("ALTER TABLE feedback ADD COLUMN dismiss_reason TEXT");
   return db;
 }

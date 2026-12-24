@@ -1,5 +1,5 @@
 import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
-import { LANGUAGES, type Language, type MatchLabel, type Rating, type SectionKey, type Theme, type Topic, type Trait } from "@whatbook/shared";
+import { LANGUAGES, type DismissReason, type Language, type MatchLabel, type Rating, type SectionKey, type Theme, type Topic, type Trait } from "@whatbook/shared";
 
 const es = {
   nav: { discover: "Descubrir", explore: "Explorar", library: "Mi biblioteca", family: "Familia", main: "Principal" },
@@ -21,7 +21,18 @@ const es = {
     atHome: "Ya en casa",
     otherOwned: (language: string) => `Lo tenéis en ${language.toLowerCase()}`,
     save: "Guardar",
-    dismiss: "No, gracias",
+    dismiss: "Descartar",
+    whyNot: "¿Por qué no?",
+    undo: "Deshacer",
+    dismissReasons: { topic: "No le va el tema", tooEasy: "Muy infantil", tooHard: "Muy difícil", languageEs: "No en español", languageEn: "No en inglés", other: "Otro motivo" } as Record<DismissReason, string>,
+    learned: {
+      topic: "Anotado: menos libros con ese tema.",
+      tooEasy: "Anotado: menos libros tan sencillos.",
+      tooHard: "Anotado: menos libros tan difíciles.",
+      languageEs: "Anotado: menos libros en español.",
+      languageEn: "Anotado: menos libros en inglés.",
+      other: "Descartado. No cambia el resto de recomendaciones.",
+    } as Record<DismissReason, string>,
     own: "Ya lo tenemos",
     rate: "¿Ya lo habéis leído?",
     known: "Conocido",
@@ -181,7 +192,18 @@ const en: typeof es = {
     atHome: "At home",
     otherOwned: (language) => `You have it in ${language}`,
     save: "Save",
-    dismiss: "No, thanks",
+    dismiss: "Dismiss",
+    whyNot: "Why not?",
+    undo: "Undo",
+    dismissReasons: { topic: "Not their topic", tooEasy: "Too young", tooHard: "Too hard", languageEs: "Not in Spanish", languageEn: "Not in English", other: "Another reason" },
+    learned: {
+      topic: "Noted: fewer books on that topic.",
+      tooEasy: "Noted: fewer books this simple.",
+      tooHard: "Noted: fewer books this hard.",
+      languageEs: "Noted: fewer books in Spanish.",
+      languageEn: "Noted: fewer books in English.",
+      other: "Dismissed. Other recommendations stay the same.",
+    },
     own: "We have it",
     rate: "Already read it?",
     known: "Know it",

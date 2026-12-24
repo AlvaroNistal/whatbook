@@ -3,7 +3,7 @@ import { Bookmark, X } from "lucide-react";
 import { Link, useSearchParams } from "react-router-dom";
 import {
   primaryEdition, RATINGS,
-  type Child, type Feedback, type FeedbackPatch, type Rating, type Reason, type Recommendation, type Section, type Work,
+  type Child, type DismissReason, type Feedback, type FeedbackPatch, type Rating, type Reason, type Recommendation, type Section, type Work,
 } from "@whatbook/shared";
 import { api, ApiError } from "../api";
 import { Cover } from "../components/Cover";
@@ -24,6 +24,9 @@ export function Discover() {
   const wanted = params.get("para");
   const [data, setData] = useState<Data | null>(null);
   const [error, setError] = useState<ApiError | null>(null);
+  /** The book whose card is asking why it is being dismissed. */
+  const [asking, setAsking] = useState<string | null>(null);
+  const [notice, setNotice] = useState<{ workId: string; reason: DismissReason; targets: string[] } | null>(null);
 
   const load = useCallback(async () => {
     try {
@@ -40,6 +43,12 @@ export function Discover() {
   useEffect(() => {
     load();
   }, [load]);
+
+  useEffect(() => {
+    if (!notice) return;
+    const timer = setTimeout(() => setNotice(null), 8000);
+    return () => clearTimeout(timer);
+  }, [notice]);
 
   const errorLine = error && <p className="error" role="alert">{t.errors[error.code]}</p>;
   if (!data) return errorLine || <p className="muted">{t.loading}</p>;
@@ -99,16 +108,29 @@ export function Discover() {
     try {
       await action();
       await load();
+      return true;
     } catch (err) {
       setError(err instanceof ApiError ? err : new ApiError("server"));
+      return false;
     }
   }
   const mark = (workId: string, patch: FeedbackPatch) =>
     act(() => Promise.all(targets.map((id) => api.setFeedback(id, workId, patch))));
 
+  const dismiss = async (workId: string, dismissReason: DismissReason) => {
+    setAsking(null);
+    if (await mark(workId, { dismissed: true, dismissReason })) setNotice({ workId, reason: dismissReason, targets });
+  };
+  const undo = () => {
+    const { workId, targets: ids } = notice!;
+    setNotice(null);
+    act(() => Promise.all(ids.map((id) => api.setFeedback(id, workId, { dismissed: false }))));
+  };
+
   const marked = (key: "saved" | "dismissed") => [
     ...new Set(feedback.filter((f) => targets.includes(f.childId) && f[key] && workById.has(f.workId)).map((f) => f.workId)),
   ];
+  const reasonFor = (workId: string) => feedback.find((f) => f.workId === workId && f.dismissed && targets.includes(f.childId))?.dismissReason;
   const saved = marked("saved");
   const dismissed = marked("dismissed");
 
@@ -144,14 +166,26 @@ export function Discover() {
               {item.because.map((b) => b.reasons.map((r) => <p key={b.childId + r.kind}>{sentence(r, nameOf(b.childId))}</p>))}
             </details>
           )}
-          <div className="actions">
-            <button className="icon" aria-pressed={isSaved} aria-label={`${t.discover.save}: ${edition.title}`} title={t.discover.save}
-              onClick={() => mark(work.id, { saved: !isSaved })}>
-              <Bookmark size={18} fill={isSaved ? "currentColor" : "none"} aria-hidden="true" />
-            </button>
-            <button className="icon" aria-label={`${t.discover.dismiss}: ${edition.title}`} title={t.discover.dismiss}
-              onClick={() => mark(work.id, { dismissed: true })}>
+        </div>
+        {asking === work.id ? (
+          <div className="why-not" role="group" aria-label={t.discover.whyNot}>
+            <strong>{t.discover.whyNot}</strong>
+            <button className="close" aria-label={t.form.cancel} onClick={() => setAsking(null)}>
               <X size={18} aria-hidden="true" />
+            </button>
+            <div className="chips">
+              {(["topic", "tooEasy", "tooHard", edition.language === "es" ? "languageEs" : "languageEn", "other"] as const).map((reason) => (
+                <button key={reason} onClick={() => dismiss(work.id, reason)}>{t.discover.dismissReasons[reason]}</button>
+              ))}
+            </div>
+          </div>
+        ) : (
+          <div className="actions">
+            <button aria-pressed={isSaved} onClick={() => mark(work.id, { saved: !isSaved })}>
+              <Bookmark size={16} fill={isSaved ? "currentColor" : "none"} aria-hidden="true" /> {t.discover.save}
+            </button>
+            <button onClick={() => setAsking(work.id)}>
+              <X size={16} aria-hidden="true" /> {t.discover.dismiss}
             </button>
             {(childId || !edition.owned) && (
               <select aria-label={`${t.discover.known}: ${edition.title}`} value=""
@@ -166,7 +200,7 @@ export function Discover() {
               </select>
             )}
           </div>
-        </div>
+        )}
       </li>
     );
   }
@@ -178,7 +212,10 @@ export function Discover() {
         <ul className="list">
           {ids.map((id) => (
             <li key={id}>
-              <Link to={`/biblioteca/${id}`}>{titleOf(id)}</Link>
+              <span>
+                <Link to={`/biblioteca/${id}`}>{titleOf(id)}</Link>
+                {patch.dismissed === false && reasonFor(id) && <span className="muted"> · {t.discover.dismissReasons[reasonFor(id)!]}</span>}
+              </span>
               <button onClick={() => mark(id, patch)}>{label}</button>
             </li>
           ))}
@@ -208,6 +245,12 @@ export function Discover() {
       ))}
       {shelf(t.discover.savedList, saved, t.discover.unsave, { saved: false })}
       {shelf(t.discover.dismissedList, dismissed, t.discover.restore, { dismissed: false })}
+      {notice && (
+        <div className="notice" role="status">
+          {t.discover.learned[notice.reason]}
+          <button onClick={undo}>{t.discover.undo}</button>
+        </div>
+      )}
     </>
   );
 }
