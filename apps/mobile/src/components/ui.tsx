@@ -78,6 +78,6 @@ const styles = StyleSheet.create({
   button: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8, minHeight: 50, paddingHorizontal: 18, paddingVertical: 8, borderRadius: 25 },
   column: { flexDirection: "column", gap: 3, minHeight: 62, paddingHorizontal: 6, borderRadius: 31 },
   chip: { minHeight: 44, justifyContent: "center", paddingHorizontal: 18, borderRadius: 22, backgroundColor: "rgba(255,255,255,0.8)" },
-  pill: { flexDirection: "row", alignItems: "center", gap: 5, paddingHorizontal: 10, paddingVertical: 4, borderRadius: 99, backgroundColor: color.paper },
+  pill: { flexDirection: "row", alignItems: "center", gap: 5, paddingHorizontal: 10, paddingVertical: 4, borderRadius: 99, backgroundColor: "rgba(60,50,40,0.07)" },
   card: { backgroundColor: "rgba(255,255,255,0.75)", borderRadius: 22, padding: 16, gap: 4 },
 });

@@ -8,10 +8,59 @@
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "light",
     "backgroundColor": "#f5f4f2",
-    "ios": { "supportsTablet": true },
-    "android": { "adaptiveIcon": { "foregroundImage": "./assets/icon.png", "backgroundColor": "#bd4327" } },
-    "web": { "output": "single" },
-    "plugins": ["expo-router", "expo-secure-store", ["expo-camera", { "cameraPermission": "WhatBook usa la cámara para leer códigos de barras y portadas de libros.", "microphonePermission": false, "recordAudioAndroid": false }], ["expo-image-picker", { "photosPermission": "WhatBook lee los títulos de los libros en las fotos que elijáis.", "cameraPermission": false, "microphonePermission": false }], ["expo-splash-screen", { "backgroundColor": "#f5f4f2", "image": "./assets/icon.png", "imageWidth": 96 }]],
-    "experiments": { "typedRoutes": false, "tsconfigPaths": false }
+    "ios": {
+      "supportsTablet": true
+    },
+    "android": {
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/icon.png",
+        "backgroundColor": "#bd4327"
+      }
+    },
+    "web": {
+      "output": "single"
+    },
+    "plugins": [
+      "expo-router",
+      [
+        "expo-secure-store",
+        {
+          "faceIDPermission": false
+        }
+      ],
+      [
+        "expo-camera",
+        {
+          "cameraPermission": "WhatBook usa la cámara para leer códigos de barras y portadas de libros.",
+          "microphonePermission": "WhatBook usa el micrófono para que nos contéis cómo es vuestro peque."
+        }
+      ],
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "WhatBook lee los títulos de los libros en las fotos que elijáis.",
+          "cameraPermission": "WhatBook usa la cámara para leer códigos de barras y portadas de libros.",
+          "microphonePermission": "WhatBook usa el micrófono para que nos contéis cómo es vuestro peque."
+        }
+      ],
+      [
+        "expo-splash-screen",
+        {
+          "backgroundColor": "#f5f4f2",
+          "image": "./assets/icon.png",
+          "imageWidth": 96
+        }
+      ],
+      [
+        "expo-audio",
+        {
+          "microphonePermission": "WhatBook usa el micrófono para que nos contéis cómo es vuestro peque."
+        }
+      ]
+    ],
+    "experiments": {
+      "typedRoutes": false,
+      "tsconfigPaths": false
+    }
   }
 }

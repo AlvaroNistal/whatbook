@@ -2,6 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useState, type React
 import { LANGUAGES, type Language } from "@whatbook/shared";
 import { toApiError, type ApiError, type Session } from "@whatbook/shared/src/client";
 import { MESSAGES, type Messages } from "@whatbook/shared/src/messages";
+import { drafts } from "./drafts";
 import { adding, api, onSessionEnd, setToken } from "./api";
 import { storage } from "./storage";
 
@@ -26,8 +27,11 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const [session, setSession] = useState<Session | null>(null);
   const [error, setError] = useState<ApiError | null>(null);
 
-  // Another family must not find the books this one was adding.
-  useEffect(() => adding.clear, [session?.family?.id]);
+  // Another family must not find what this one was adding.
+  useEffect(() => () => {
+    adding.clear();
+    drafts.clear();
+  }, [session?.family?.id]);
 
   const refresh = useCallback(async () => {
     setError(null);

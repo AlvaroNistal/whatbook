@@ -4,9 +4,13 @@ import {
   Leaf, MessageCircle, Mic, Minus, Moon, Palette, PawPrint, Plus, Rocket, Smile, Sparkles, Sprout, Square, WandSparkles, Waves, X, type LucideIcon,
 } from "lucide-react";
 import {
-  ageOf, AVOIDS, bestMatch, birthYearFor, EXPOSURES, fold, LANGUAGES, primaryEdition, READING_LEVELS, STYLES, TOPICS,
-  type Avoid, type Child, type ChildInput, type HeardLanguage, type HeardProfile, type Language, type Topic, type Work,
+  ageOf, AVOIDS, birthYearFor, EXPOSURES, fold, LANGUAGES, primaryEdition, READING_LEVELS, STYLES, TOPICS,
+  type Child, type ChildInput, type HeardLanguage, type HeardProfile, type Language, type Topic, type Work,
 } from "@whatbook/shared";
+import {
+  acceptLanguages, assumed, booksToPick, done, EMPTY, enoughAt, exposure, factsOf, finish, FIRST_AGE, merge, missing, OLDEST, REQUIRED, spoken, STEPS,
+  toDraft, toggle, TOPIC_HUES, withNewBook, YOUNGEST, type Draft, type Step,
+} from "@whatbook/shared/src/profile";
 import { api, ApiError } from "../api";
 import { readDraft, writeDraft } from "../draft";
 import { useI18n } from "../i18n";
@@ -19,94 +23,12 @@ const TOPIC_ICONS: Record<Topic, LucideIcon> = {
   animals: PawPrint, dinosaurs: Bone, science: FlaskConical, space: Rocket, nature: Leaf, sea: Waves, family: House, school: Backpack,
   food: Cookie, bedtime: Moon, monsters: Ghost, magic: WandSparkles, colours: Palette, books: BookOpen,
 };
-const TOPIC_HUES: Record<Topic, number> = {
-  animals: 28, dinosaurs: 85, science: 175, space: 245, nature: 125, sea: 205, family: 10, school: 45,
-  food: 340, bedtime: 225, monsters: 275, magic: 300, colours: 55, books: 155,
-};
+const newId = () => crypto.randomUUID();
 const READING_ICONS = { notYet: Ear, starting: Sprout, confident: GraduationCap };
 
-/** The buttons go from "2 or less" to "8 or more"; an exact age outside that can be typed or said. */
-const YOUNGEST = 2;
-const OLDEST = 8;
-/** Where the buttons start when no age has been typed. */
-const FIRST_AGE = 5;
-
-/** Favourite books come early: with those we can already recommend. */
-const STEPS = ["name", "age", "books", "listens", "reads", "interests", "styles", "more"] as const;
-type Step = (typeof STEPS)[number];
 const STEP_ICONS: Record<Step, LucideIcon> = {
   name: Smile, age: Cake, listens: Languages, reads: BookOpen, interests: Sparkles, styles: WandSparkles, books: BookHeart, more: MessageCircle,
 };
-/** Without these there is nothing to recommend from. */
-const REQUIRED: readonly Step[] = ["name", "age", "listens"];
-
-/** The id it will have in the library, so that trying again never adds it twice. */
-type NewBook = HeardProfile["books"][number] & { id: string };
-interface Draft extends Omit<ChildInput, "birthYear" | "languages" | "notes" | "avoid"> {
-  avoid: Avoid[];
-  birthYear: number | null;
-  languages: Record<Language, HeardLanguage>;
-  /** Favourites they mentioned that are not in the library yet; added when saving. */
-  newBooks: NewBook[];
-  notes: string;
-}
-
-const EMPTY: Draft = {
-  nickname: "", birthYear: null, languages: { es: { exposure: null, reading: null }, en: { exposure: null, reading: null } },
-  interests: [], styles: [], avoid: [], favouriteWorkIds: [], favouriteAuthors: [], newBooks: [], notes: "",
-};
-const toDraft = ({ id, ...child }: Child): Draft => ({ ...child, avoid: child.avoid ?? [], newBooks: [], notes: child.notes ?? "" });
-
-/** Until they say otherwise: Spanish at home, English at a bilingual school. Shown as an assumption. */
-const ASSUMED = { es: "dominant", en: "regular" } as const;
-const exposure = (d: Draft, l: Language) => d.languages[l].exposure ?? ASSUMED[l];
-const assumed = (d: Draft) => LANGUAGES.some((l) => !d.languages[l].exposure);
-const spoken = (d: Draft) => LANGUAGES.filter((l) => exposure(d, l) !== "none");
-const done: Record<Step, (d: Draft) => boolean> = {
-  name: (d) => d.nickname.trim() !== "",
-  age: (d) => d.birthYear !== null,
-  listens: (d) => spoken(d).length > 0,
-  reads: (d) => spoken(d).every((l) => d.languages[l].reading),
-  interests: (d) => d.interests.length > 0,
-  styles: (d) => d.styles.length > 0,
-  books: (d) => d.favouriteWorkIds.length + d.newBooks.length > 0,
-  more: (d) => d.avoid.length > 0 || d.favouriteAuthors.length > 0 || d.notes.trim() !== "",
-};
-const missing = (d: Draft) => STEPS.filter((s) => s !== "more" && !done[s](d));
-
-const union = <T,>(a: T[], b: T[]) => [...new Set([...a, ...b])];
-const toggle = <T,>(list: T[], value: T) => (list.includes(value) ? list.filter((v) => v !== value) : [...list, value]);
-
-/** Adds what a message says to what we already know. New single answers win; lists grow. */
-function merge(d: Draft, heard: HeardProfile, works: Work[]): Draft {
-  const editions = works.flatMap((w) => w.editions.map((e) => ({ ...e, author: w.author })));
-  const favourites = new Set(d.favouriteWorkIds);
-  const newBooks = [...d.newBooks];
-  for (const book of heard.books) {
-    // Any language will do: it is the same story.
-    const match = bestMatch({ ...book, language: null }, editions);
-    if (match) favourites.add(match.workId);
-    else if (!newBooks.some((b) => fold(b.title) === fold(book.title))) newBooks.push({ ...book, id: crypto.randomUUID() });
-  }
-  const language = (l: Language): HeardLanguage => ({
-    exposure: heard.languages[l].exposure ?? d.languages[l].exposure,
-    reading: heard.languages[l].reading ?? d.languages[l].reading,
-  });
-  return {
-    nickname: heard.nickname ?? d.nickname,
-    birthYear: heard.age === null ? d.birthYear : birthYearFor(heard.age),
-    languages: { es: language("es"), en: language("en") },
-    // The latest message wins where one says "loves" and the other "avoid".
-    interests: union(d.interests, heard.interests).filter((v) => !heard.avoid.includes(v)),
-    styles: union(d.styles, heard.styles),
-    avoid: union(d.avoid, heard.avoid).filter((v) => v === "scary" || !heard.interests.includes(v)),
-    favouriteWorkIds: [...favourites],
-    favouriteAuthors: union(d.favouriteAuthors, heard.authors),
-    newBooks,
-    notes: heard.notes && !d.notes.includes(heard.notes) ? [d.notes, heard.notes].filter(Boolean).join("\n") : d.notes,
-  };
-}
-
 /** Creates or edits a profile: by talking, one question at a time, or both. */
 export function ProfileBuilder({ child, works: library, onSave, onCancel }: {
   child?: Child;
@@ -159,25 +81,10 @@ export function ProfileBuilder({ child, works: library, onSave, onCancel }: {
     setSaving(true);
     setError(null);
     try {
-      let favouriteWorkIds = draft.favouriteWorkIds;
-      for (const [i, book] of draft.newBooks.entries()) {
-        const work = await api.createWork({
-          id: book.id, author: book.author, illustrator: null, originalLanguage: null, ageMin: null, ageMax: null, notes: null, dna: null,
-          edition: { title: book.title, language: book.language ?? "es", publisher: null, translator: null, isbn: null, coverUrl: null, owned: false },
-        });
-        favouriteWorkIds = [...favouriteWorkIds, work.id];
+      const finished = await finish(draft, api, (work, change) => {
         setCreated((c) => [...c, work]);
-        // If a later step fails, trying again must not add this book twice.
-        set({ favouriteWorkIds, newBooks: draft.newBooks.slice(i + 1) });
-      }
-      const language = (l: Language) => {
-        const heard = exposure(draft, l);
-        return { exposure: heard, reading: heard === "none" ? "notYet" as const : draft.languages[l].reading ?? "notYet" };
-      };
-      const finished = {
-        nickname: name, birthYear: draft.birthYear!, languages: { es: language("es"), en: language("en") },
-        interests: draft.interests, styles: draft.styles, avoid: draft.avoid, favouriteWorkIds, favouriteAuthors: draft.favouriteAuthors, notes: draft.notes.trim() || null,
-      };
+        set(change);
+      });
       await onSave(finished);
       writeDraft(draftId, null);
     } catch (err) {
@@ -186,16 +93,7 @@ export function ProfileBuilder({ child, works: library, onSave, onCancel }: {
     }
   }
 
-  const values: Record<Step, string[]> = {
-    name: name ? [name] : [],
-    age: draft.birthYear === null ? [] : [t.build.ageRange[ageOf({ birthYear: draft.birthYear })] ?? t.family.age(ageOf({ birthYear: draft.birthYear }))],
-    listens: LANGUAGES.map((l) => `${t.bookLanguage[l]}: ${t.build.exposures[exposure(draft, l)].toLowerCase()}`),
-    reads: spoken(draft).flatMap((l) => { const v = draft.languages[l].reading; return v ? [`${t.bookLanguage[l]}: ${t.family.readings[v].toLowerCase()}`] : []; }),
-    interests: draft.interests.map((v) => t.topics[v]),
-    styles: draft.styles.map((v) => t.traits[v]),
-    books: [...works.filter((w) => draft.favouriteWorkIds.includes(w.id)).map((w) => primaryEdition(w).title), ...draft.newBooks.map((b) => b.title)],
-    more: [...(draft.avoid.length ? [t.build.avoiding(draft.avoid.map((v) => (v === "scary" ? t.build.scary : t.topics[v]).toLowerCase()).join(", "))] : []), ...draft.favouriteAuthors, ...(draft.notes.trim() ? [draft.notes.trim()] : [])],
-  };
+  const values = factsOf(draft, works, t);
 
   if (view === "start") {
     return (
@@ -225,7 +123,7 @@ export function ProfileBuilder({ child, works: library, onSave, onCancel }: {
       <div className="builder" ref={top} tabIndex={-1}>
         <Talk draft={draft} onBack={() => setView(messages.length || child || draft !== EMPTY ? "summary" : "start")}
           onHeard={(heard) => {
-            setDraft((d) => merge(d, heard, works));
+            setDraft((d) => merge(d, heard, works, newId));
             setMessages((m) => [...m, heard.text]);
             setTouring(false);
             setView("summary");
@@ -279,14 +177,10 @@ export function ProfileBuilder({ child, works: library, onSave, onCancel }: {
   }
 
   const index = STEPS.indexOf(view);
-  /** From the favourites on, a new profile can be left for later and go straight to the first books. */
-  const enough = !child && touring && index >= STEPS.indexOf("books") && done.books(draft) && REQUIRED.every((s) => done[s](draft));
+  const enough = !child && touring && enoughAt(draft, view);
   const complete = done[view](draft);
   const next = () => {
-    // Moving on accepts the sliders as they stand.
-    if (view === "listens") {
-      setDraft((d) => ({ ...d, languages: { es: { ...d.languages.es, exposure: exposure(d, "es") }, en: { ...d.languages.en, exposure: exposure(d, "en") } } }));
-    }
+    if (view === "listens") setDraft(acceptLanguages);
     if (!touring || index === STEPS.length - 1) return setView("summary");
     setView(STEPS[index + 1]);
   };
@@ -501,15 +395,9 @@ function StepFields({ step, draft, set, works }: { step: Step; draft: Draft; set
     case "books": {
       const q = fold(query.trim());
       const picked = (w: Work) => draft.favouriteWorkIds.includes(w.id);
-      const age = draft.birthYear === null ? null : ageOf({ birthYear: draft.birthYear });
-      const suits = (w: Work) => age === null || ((w.ageMin ?? 0) <= age + 1 && age - 1 <= (w.ageMax ?? 99));
-      // Without a search, only the likeliest: the ones picked, then those for the child's age.
-      const shown = q
-        ? works.filter((w) => [w.author, ...w.editions.map((e) => e.title)].some((v) => v && fold(v).includes(q)))
-        : [...works.filter((w) => atStart.current.includes(w.id)), ...works.filter((w) => !atStart.current.includes(w.id) && suits(w)).slice(0, 30)];
-      const exact = shown.some((w) => w.editions.some((e) => fold(e.title) === q));
+      const { shown, exact } = booksToPick(draft, works, query, atStart.current);
       const add = () => {
-        if (!draft.newBooks.some((b) => fold(b.title) === q)) set({ newBooks: [...draft.newBooks, { id: crypto.randomUUID(), title: query.trim(), author: null, language: null }] });
+        set(withNewBook(draft, query, newId));
         setQuery("");
       };
       return (

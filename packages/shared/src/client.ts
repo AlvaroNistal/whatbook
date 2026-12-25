@@ -17,6 +17,8 @@ export interface Session {
   family: { id: string; name: string; consented: boolean; returning: boolean } | null;
   contact: { name: string; email: string } | null;
 }
+/** A voice message read from the phone's own file. */
+export interface Recording { data: ArrayBuffer; type: string }
 /** What someone with a gift link gets. */
 export interface GiftView {
   nickname: string;
@@ -38,7 +40,7 @@ export function createRequest({ base = "", identify = () => ({}), onSessionEnd }
       res = await fetch(base + path, {
         method,
         headers: { "Content-Type": "application/json", ...identify(), ...headers },
-        body: body === undefined || body instanceof Blob ? body : JSON.stringify(body),
+        body: body === undefined || body instanceof Blob || body instanceof ArrayBuffer ? body : JSON.stringify(body),
       });
     } catch {
       throw new ApiError("network");
@@ -66,10 +68,10 @@ export const createApi = (request: Request) => ({
   deleteFamily: () => request<void>("/api/family", "DELETE"),
   features: () => request<{ describe: boolean; scan: boolean; listen: boolean }>("/api/features"),
   /** A voice message or a text about a child. */
-  listen: (message: Blob | string) =>
+  listen: (message: Blob | Recording | string) =>
     typeof message === "string"
       ? request<HeardProfile>("/api/listen", "POST", { text: message })
-      : request<HeardProfile>("/api/listen", "POST", message, { "Content-Type": message.type }),
+      : request<HeardProfile>("/api/listen", "POST", "data" in message ? message.data : message, { "Content-Type": message.type }),
   scan: (photos: string[]) => request<ScannedBook[]>("/api/scan", "POST", { photos }),
   describeWork: (id: string) => request<Work>(`${work(id)}/dna`, "POST"),
   lookup: (q: string) => request<BookMatch[]>(`/api/lookup?q=${encodeURIComponent(q)}`),

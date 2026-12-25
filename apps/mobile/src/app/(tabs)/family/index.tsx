@@ -1,9 +1,9 @@
 import { useCallback, useState } from "react";
-import { Linking, View } from "react-native";
+import { Pressable, View } from "react-native";
 import { useRouter } from "expo-router";
 import { ageOf, LANGUAGES, type Child } from "@whatbook/shared";
 import { toApiError, type ApiError } from "@whatbook/shared/src/client";
-import { api, SERVER } from "../../../api";
+import { api } from "../../../api";
 import { Page } from "../../../components/Page";
 import { Button, Card, Chip, ErrorNote, Loading, Pill, Text } from "../../../components/ui";
 import { YourData } from "../../../components/YourData";
@@ -24,7 +24,7 @@ export default function Family() {
       <ErrorNote error={error} onRetry={load} />
       {!children && !error && <Loading />}
       {children?.map((child) => (
-        <Card key={child.id} style={{ flexDirection: "row", gap: 14 }}>
+        <Pressable key={child.id} accessibilityRole="link" onPress={() => router.push(`/child/${child.id}`)}><Card style={{ flexDirection: "row", gap: 14 }}>
           <View aria-hidden accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={{ width: 48, height: 48, borderRadius: 24, backgroundColor: color.accent, alignItems: "center", justifyContent: "center" }}>
             <Text kind="heading" accessibilityRole="text" style={{ color: "#fff" }}>{child.nickname[0].toUpperCase()}</Text>
           </View>
@@ -33,12 +33,12 @@ export default function Family() {
             <Text kind="muted">{t.family.age(ageOf(child))}</Text>
             <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>{child.interests.map((i) => <Pill key={i}>{t.topics[i]}</Pill>)}</View>
           </View>
-        </Card>
+        </Card></Pressable>
       ))}
       {children && (
         <>
-          <Text kind="muted">{children.length ? t.phone.onWeb : `${t.family.empty} ${t.phone.onWeb}`}</Text>
-          <Button label={t.phone.openWeb} onPress={() => void Linking.openURL(`${SERVER}/familia`).catch(() => {})} />
+          {!children.length && <Text kind="muted">{t.family.empty}</Text>}
+          <Button primary={!children.length} icon={{ ios: "plus", android: "add", web: "add" }} label={t.family.add} onPress={() => router.push("/profile/new")} />
         </>
       )}
       <Text kind="heading" style={{ marginTop: 14 }}>{t.phone.language}</Text>

@@ -5,7 +5,7 @@ import { useApp } from "../session";
 import { color } from "../theme";
 import { Icon, Pill, Text, type IconName } from "./ui";
 
-const ICONS: Record<Trait, IconName> = {
+export const TRAIT_ICONS: Record<Trait, IconName> = {
   humour: { ios: "face.smiling", android: "sentiment_very_satisfied", web: "sentiment_very_satisfied" },
   adventure: { ios: "safari", android: "explore", web: "explore" },
   rhyme: { ios: "music.note", android: "music_note", web: "music_note" },
@@ -24,7 +24,7 @@ export function DnaLine({ dna, centred = false }: { dna: BookDna; centred?: bool
     <View style={{ gap: 8, alignItems: centred ? "center" : "flex-start" }}>
       <Text style={{ textAlign: centred ? "center" : "left" }}>{dnaSentence(dna, t, locale)}</Text>
       <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6, justifyContent: centred ? "center" : "flex-start" }}>
-        {highlights(dna).map((trait) => <Pill key={trait} icon={ICONS[trait]}>{t.traitWords[trait]}</Pill>)}
+        {highlights(dna).map((trait) => <Pill key={trait} icon={TRAIT_ICONS[trait]}>{t.traitWords[trait]}</Pill>)}
       </View>
     </View>
   );
@@ -35,7 +35,7 @@ export function TraitBars({ traits }: { traits: BookDna["traits"] }) {
   const { t } = useApp();
   return TRAITS.map((trait) => (
     <View key={trait} accessible accessibilityLabel={`${t.traitsShort[trait]}: ${t.levels[traits[trait]]}`} style={{ flexDirection: "row", alignItems: "center", gap: 10, minHeight: 34 }}>
-      <Icon name={ICONS[trait]} />
+      <Icon name={TRAIT_ICONS[trait]} />
       <Text style={{ flex: 1.1 }}>{t.traitsShort[trait]}</Text>
       <View style={{ flex: 1, flexDirection: "row", gap: 3 }}>
         {[1, 2, 3].map((step) => <View key={step} style={{ flex: 1, height: 8, borderRadius: 4, backgroundColor: step <= traits[trait] ? color.accent : color.line }} />)}

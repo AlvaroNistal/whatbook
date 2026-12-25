@@ -1,12 +1,13 @@
-import { useCallback, useRef, useState } from "react";
-import { Linking, Pressable, ScrollView, View } from "react-native";
-import { useRouter } from "expo-router";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { Pressable, ScrollView, View } from "react-native";
+import { useLocalSearchParams, useRouter } from "expo-router";
 import { ageOf, primaryEdition, type Child, type DeckItem, type Feedback, type Work } from "@whatbook/shared";
 import { toApiError, type ApiError } from "@whatbook/shared/src/client";
 import { shortReason } from "@whatbook/shared/src/phrases";
-import { api, SERVER } from "../../../api";
+import { api } from "../../../api";
 import { Cover } from "../../../components/Cover";
 import { Deck } from "../../../components/Deck";
+import { GiftList } from "../../../components/GiftList";
 import { Page } from "../../../components/Page";
 import { Button, Card, Chip, ErrorNote, Loading, Text } from "../../../components/ui";
 import { useFresh } from "../../../fresh";
@@ -17,7 +18,12 @@ interface Data { children: Child[]; works: Work[]; feedback: Feedback[]; deck: D
 export default function Discover() {
   const { t, locale } = useApp();
   const router = useRouter();
+  /** A profile just created goes straight to its first books. */
+  const { child: fresh } = useLocalSearchParams<{ child?: string }>();
   const [wanted, setWanted] = useState<string | null>(null);
+  useEffect(() => {
+    if (fresh) setWanted(fresh);
+  }, [fresh]);
   const [data, setData] = useState<Data | null>(null);
   const [error, setError] = useState<ApiError | null>(null);
   const [pulling, setPulling] = useState(false);
@@ -51,8 +57,7 @@ export default function Discover() {
     return (
       <Page onRefresh={load}>
         <Text>{t.discover.noChildren}</Text>
-        <Text kind="muted">{t.phone.onWeb}</Text>
-        <Button primary label={t.phone.openWeb} onPress={() => void Linking.openURL(`${SERVER}/familia/nuevo`).catch(() => {})} />
+        <Button primary label={t.family.add} onPress={() => router.push("/profile/new")} />
       </Page>
     );
   }
@@ -93,6 +98,7 @@ export default function Discover() {
           </Card>
         );
       })}
+      <GiftList key={`gift-${childId}`} childId={childId} name={child.nickname} empty={!saved.length} />
     </Page>
   );
 }
