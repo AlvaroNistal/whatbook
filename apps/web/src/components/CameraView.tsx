@@ -16,11 +16,13 @@ interface Props {
   /** Called once for each new barcode while the camera stays open. */
   onIsbn: (isbn: string) => void;
   onPhotos: (photos: string[]) => void;
-  onFiles: (e: ChangeEvent<HTMLInputElement>) => void;
+  /** Photos from the gallery, together with any just taken. */
+  onFiles: (e: ChangeEvent<HTMLInputElement>, taken: string[]) => void;
   /** The camera is missing or not allowed. */
   onBlocked: () => void;
   onClose: () => void;
 }
+interface Shot { id: number; data: string }
 /** Newer than the types the compiler knows. */
 type Extras = { zoom?: { min: number; max: number }; torch?: boolean };
 
@@ -42,7 +44,7 @@ export function CameraView({ canPhotograph, scanned, onIsbn, onPhotos, onFiles, 
   const video = useRef<HTMLVideoElement>(null);
   const track = useRef<MediaStreamTrack | null>(null);
   const [live, setLive] = useState(false);
-  const [photos, setPhotos] = useState<string[]>([]);
+  const [photos, setPhotos] = useState<Shot[]>([]);
   const [extras, setExtras] = useState<Extras>({});
   const [torch, setTorch] = useState(false);
   const [zoom, setZoom] = useState(1);
@@ -51,11 +53,17 @@ export function CameraView({ canPhotograph, scanned, onIsbn, onPhotos, onFiles, 
   const [hits, setHits] = useState(0);
   const [failed, setFailed] = useState(false);
   const seen = useRef(new Set<string>());
+  const shots = useRef(0);
+  /** Goes up to open the camera again, after the phone has taken it away. */
+  const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
     let stream: MediaStream | undefined;
     let closed = false;
-    dialog.current!.showModal();
+    if (!dialog.current!.open) dialog.current!.showModal();
+    setLive(false);
+    const again = () => document.visibilityState === "visible" && track.current?.readyState === "ended" && setAttempt((n) => n + 1);
+    document.addEventListener("visibilitychange", again);
     (async () => {
       // As sharp as the phone offers: thin bars and small spines need it.
       stream = await navigator.mediaDevices.getUserMedia({
@@ -63,6 +71,9 @@ export function CameraView({ canPhotograph, scanned, onIsbn, onPhotos, onFiles, 
       });
       if (closed) return stream.getTracks().forEach((s) => s.stop());
       track.current = stream.getVideoTracks()[0];
+      track.current.onended = again;
+      setTorch(false);
+      setZoom(1);
       setExtras((track.current.getCapabilities?.() ?? {}) as Extras);
       video.current!.srcObject = stream;
       await video.current!.play();
@@ -71,9 +82,13 @@ export function CameraView({ canPhotograph, scanned, onIsbn, onPhotos, onFiles, 
     })().catch(() => !closed && onBlocked());
     return () => {
       closed = true;
+      document.removeEventListener("visibilitychange", again);
       stream?.getTracks().forEach((s) => s.stop());
     };
-  }, []);
+  }, [attempt]);
+
+  /** Photos not read yet would be lost. */
+  const mayClose = () => !photos.length || window.confirm(t.add.confirmClose(photos.length));
 
   const adjust = (setting: object) => track.current?.applyConstraints({ advanced: [setting] } as MediaTrackConstraints).catch(() => {});
   const changeZoom = (to: number) => {
@@ -121,8 +136,14 @@ export function CameraView({ canPhotograph, scanned, onIsbn, onPhotos, onFiles, 
   const shoot = () => {
     const v = video.current!;
     if (!v.videoWidth) return;
-    const photo = toJpeg(v, visible(v), 2048, 0.88);
-    setPhotos((ps) => [...ps, photo]);
+    try {
+      const shot = { id: shots.current++, data: toJpeg(v, visible(v), 2048, 0.88) };
+      // Two quick taps must not go over the limit.
+      setPhotos((ps) => (ps.length < MAX_PHOTOS ? [...ps, shot] : ps));
+    } catch {
+      // Out of memory: nothing lands on the shelf, and the shutter can be pressed again.
+      return;
+    }
     setBlink((n) => n + 1);
   };
 
@@ -135,9 +156,9 @@ export function CameraView({ canPhotograph, scanned, onIsbn, onPhotos, onFiles, 
     : canPhotograph ? t.add.aim : t.add.aimBarcode;
 
   return (
-    <dialog className="camera" ref={dialog} onClose={onClose} aria-label={t.add.camera}>
+    <dialog className="camera" ref={dialog} onClose={onClose} onCancel={(e) => { if (!mayClose()) e.preventDefault(); }} aria-label={t.add.camera}>
       <div className="cam-top">
-        <button className="cam-round" onClick={onClose} aria-label={t.add.close}><X size={22} aria-hidden="true" /></button>
+        <button className="cam-round" onClick={() => mayClose() && onClose()} aria-label={t.add.close}><X size={22} aria-hidden="true" /></button>
         <p role="status">{status}</p>
       </div>
 
@@ -164,8 +185,8 @@ export function CameraView({ canPhotograph, scanned, onIsbn, onPhotos, onFiles, 
             </div>
           ))}
           {photos.map((p, i) => (
-            <button key={p.length + p.slice(-40)} ref={showNew} className="cam-item cam-photo" onClick={() => setPhotos((ps) => ps.filter((_, j) => j !== i))} aria-label={t.add.removePhoto(i + 1)}>
-              <img src={p} alt="" /><span><X size={13} aria-hidden="true" /></span>
+            <button key={p.id} ref={showNew} className="cam-item cam-photo" onClick={() => setPhotos((ps) => ps.filter((x) => x.id !== p.id))} aria-label={t.add.removePhoto(i + 1)}>
+              <img src={p.data} alt="" /><span><X size={13} aria-hidden="true" /></span>
             </button>
           ))}
         </div>
@@ -174,7 +195,7 @@ export function CameraView({ canPhotograph, scanned, onIsbn, onPhotos, onFiles, 
       <div className="cam-bar">
         <label className="button cam-gallery">
           <Images size={20} aria-hidden="true" /> {t.add.gallery}
-          <input type="file" accept="image/*" multiple onChange={onFiles} />
+          <input type="file" accept="image/*" multiple onChange={(e) => onFiles(e, photos.map((p) => p.data))} />
         </label>
         {canPhotograph ? (
           <button className="cam-shutter" onClick={shoot} disabled={!live || full} aria-label={t.add.shoot}>
@@ -188,7 +209,7 @@ export function CameraView({ canPhotograph, scanned, onIsbn, onPhotos, onFiles, 
           </button>
         ) : <span />}
         {photos.length
-          ? <button className="primary cam-done" onClick={() => onPhotos(photos)}>{t.add.read(photos.length)}</button>
+          ? <button className="primary cam-done" onClick={() => onPhotos(photos.map((p) => p.data))}>{t.add.read(photos.length)}</button>
           : <button className="cam-done" onClick={onClose}>{t.add.finish}</button>}
       </div>
     </dialog>
