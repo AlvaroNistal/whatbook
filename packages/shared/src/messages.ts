@@ -157,7 +157,7 @@ const es = {
   },
   consent: {
     title: "Antes de empezar",
-    changed: "Tenemos nombre nuevo",
+    changed: "Nombre nuevo y cambios en la privacidad",
     changedIntro: "WhatBook ahora se llama Cuentiboo. También hemos cambiado la información de privacidad: necesitamos que la leáis y nos digáis si os parece bien. Si no, abajo podéis descargar o borrar vuestros datos. Lo importante:",
     intro: "Cuentiboo recomienda libros a partir de lo que nos contáis de vuestros hijos. Es una prueba con pocas familias. Lo importante:",
     points: [
@@ -740,7 +740,7 @@ const en: typeof es = {
   },
   consent: {
     title: "Before you start",
-    changed: "We have a new name",
+    changed: "A new name and changes to our privacy information",
     changedIntro: "WhatBook is now called Cuentiboo. We’ve also changed our privacy information: please read it and tell us whether you agree. If not, you can download or delete your data below. What matters:",
     intro: "Cuentiboo recommends books based on what you tell us about your children. This is a trial with a few families. What matters:",
     points: [
