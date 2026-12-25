@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
+import { Pencil, Trash2 } from "lucide-react";
 import { ageOf, LANGUAGES, primaryEdition, summarizeFavourites } from "@whatbook/shared";
 import { api, ApiError } from "../api";
 import { Back } from "../components/Back";
@@ -8,6 +9,7 @@ import { Cover } from "../components/Cover";
 import { History } from "../components/History";
 import { ProfileBuilder } from "../components/ProfileBuilder";
 import { Settings } from "../components/Settings";
+import { IconButton } from "../components/IconButton";
 import { ErrorNote } from "../components/ErrorNote";
 import { Loading } from "../components/Loading";
 import { useFamily } from "../family";
@@ -112,7 +114,7 @@ export function ChildPage() {
       {back}
       <div className="page-head">
         <h1>{child.nickname}</h1>
-        <button onClick={() => setEditing(true)}>{t.family.edit}</button>
+        <IconButton icon={Pencil} label={t.family.edit} onClick={() => setEditing(true)} />
       </div>
       <p className="muted">{t.family.age(ageOf(child))}</p>
       <ErrorNote error={error ?? unreachable} />
@@ -176,7 +178,7 @@ export function ChildPage() {
           if (window.confirm(t.family.confirmRemove(child.nickname))) {
             api.deleteChild(child.id).then(() => navigate("/familia"), setError);
           }
-        }}>{t.family.remove}</button>
+        }}><Trash2 size={18} aria-hidden="true" /> {t.family.remove}</button>
       </div>
     </>
   );

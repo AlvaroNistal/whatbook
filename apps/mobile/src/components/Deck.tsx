@@ -22,12 +22,15 @@ const FLICK = 800;
 const FLY_MS = 220;
 
 /** Today's five books, one at a time: swipe, or use the buttons. */
-export function Deck({ childId, name, items, works, reason }: {
+export function Deck({ childId, name, items, works, reason, views, onMore }: {
   childId: string;
   name: string;
   items: DeckItem[];
   works: Map<string, Work>;
   reason: (item: Recommendation) => string;
+  /** The switch between cards and list. */
+  views: ReactNode;
+  onMore: () => void;
 }) {
   const { t } = useApp();
   const router = useRouter();
@@ -128,14 +131,17 @@ export function Deck({ childId, name, items, works, reason }: {
 
   const count = items.filter((i) => i.decided).length;
   const asked = asking && question(find(current).edition);
-  const reasons = last?.way === "no" && works.has(last.item.workId) ? why(find(last.item)) : [];
+  const reasons = last?.way === "no" && works.has(last.item.workId) ? whyNot(find(last.item)) : [];
   return (
     <View style={{ gap: 14 }}>
       <View style={styles.head}>
-        <Text kind="title" style={{ flex: 1 }}>{t.deck.title(name)}</Text>
-        <View accessible accessibilityLabel={t.deck.progress(count, items.length)} style={{ flexDirection: "row", gap: 5 }}>
-          {items.map((i, n) => <View key={i.workId} style={[styles.dot, n < count && { backgroundColor: color.accent }]} />)}
+        <View style={{ flex: 1, gap: 6 }}>
+          <Text kind="title">{t.deck.title(name)}</Text>
+          <View accessible accessibilityLabel={t.deck.progress(count, items.length)} style={{ flexDirection: "row", gap: 5 }}>
+            {items.map((i, n) => <View key={i.workId} style={[styles.dot, n < count && { backgroundColor: color.accent }]} />)}
+          </View>
         </View>
+        {views}
       </View>
       <View>
         {/* Each keeps its place when the one above it leaves, so nothing jumps. */}
@@ -147,6 +153,7 @@ export function Deck({ childId, name, items, works, reason }: {
             <Icon name={{ ios: "checkmark.circle", android: "check_circle", web: "check_circle" }} size={44} tint={color.accent} />
             <Text kind="heading">{t.deck.done}</Text>
             <Text kind="muted">{t.deck.tomorrow}</Text>
+            <Button label={t.deck.more} onPress={onMore} />
           </View>
         )}
       </View>
@@ -247,7 +254,7 @@ function SwipeCard({ top, open, onMoved, onSwiped, children, ref }: {
 }
 
 /** Reasons that can teach us something about this book. */
-const why = ({ work, edition }: { work: Work; edition: Edition }): DismissReason[] => [
+export const whyNot = ({ work, edition }: { work: Work; edition: Edition }): DismissReason[] => [
   ...(work.dna?.topics.length ? ["topic" as const] : []), "tooEasy", "tooHard", edition.language === "es" ? "languageEs" : "languageEn",
 ];
 

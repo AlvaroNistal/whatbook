@@ -2,20 +2,21 @@ import { useState } from "react";
 import { Switch, View } from "react-native";
 import { useLocalSearchParams } from "expo-router";
 import { primaryEdition, type Edition } from "@whatbook/shared";
+import { dnaSentence } from "@whatbook/shared/src/phrases";
 import { toApiError, type ApiError } from "@whatbook/shared/src/client";
 import { api } from "../../api";
 import { Cover } from "../../components/Cover";
-import { DnaLine, TraitBars } from "../../components/Dna";
+import { TraitBars } from "../../components/Dna";
 import { Page } from "../../components/Page";
 import { PublicLibrary } from "../../components/PublicLibrary";
-import { Card, ErrorNote, Loading, Text } from "../../components/ui";
+import { Card, ErrorNote, Loading, Pill, Text } from "../../components/ui";
 import { useFamily } from "../../fresh";
 import { useApp } from "../../session";
 import { color } from "../../theme";
 
 export default function Book() {
   const { id } = useLocalSearchParams<{ id: string }>();
-  const { t } = useApp();
+  const { t, locale } = useApp();
   const { family, checked, error: unreachable, refresh } = useFamily();
   const work = family?.works.find((w) => w.id === id);
   const [error, setError] = useState<ApiError | null>(null);
@@ -44,8 +45,11 @@ export default function Book() {
       <Text kind="heading">{t.dna.title}</Text>
       {work.dna ? (
         <>
-          <DnaLine dna={work.dna} />
+          <Text>{dnaSentence(work.dna, t, locale)}</Text>
           <Card><TraitBars traits={work.dna.traits} /></Card>
+          <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
+            {[t.genres[work.dna.genre], t.formats[work.dna.format], ...work.dna.topics.map((v) => t.topics[v]), ...work.dna.themes.map((v) => t.themes[v])].map((v) => <Pill key={v}>{v}</Pill>)}
+          </View>
           <Text kind="muted">{t.dna[work.dna.source]}</Text>
         </>
       ) : <Text kind="muted">{t.dna.none}</Text>}

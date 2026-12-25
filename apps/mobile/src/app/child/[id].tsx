@@ -6,7 +6,7 @@ import { toApiError, type ApiError } from "@whatbook/shared/src/client";
 import { api } from "../../api";
 import { Cover } from "../../components/Cover";
 import { Page } from "../../components/Page";
-import { Button, Card, Chip, ErrorNote, Loading, Pill, Text } from "../../components/ui";
+import { Button, Card, Chip, ErrorNote, IconButton, Loading, Pill, Text } from "../../components/ui";
 import { useFamily } from "../../fresh";
 import { useApp } from "../../session";
 
@@ -36,7 +36,7 @@ export default function ChildPage() {
           <Text kind="title">{child.nickname}</Text>
           <Text kind="muted">{t.family.age(ageOf(child))}</Text>
         </View>
-        <Button icon={{ ios: "pencil", android: "edit", web: "edit" }} label={t.family.edit} onPress={() => router.push(`/profile/${id}`)} />
+        <IconButton icon={{ ios: "pencil", android: "edit", web: "edit" }} label={t.family.edit} onPress={() => router.push(`/profile/${id}`)} />
       </View>
       <ErrorNote error={error ?? unreachable} />
 
@@ -97,7 +97,7 @@ export default function ChildPage() {
           })}
         </Part>
       )}
-      <Button danger label={t.family.remove} style={{ marginTop: 24 }} onPress={() => {
+      <Button danger icon={{ ios: "trash", android: "delete", web: "delete" }} label={t.family.remove} style={{ marginTop: 24 }} onPress={() => {
         const question = t.family.confirmRemove(child.nickname);
         if (Platform.OS === "web") return void (window.confirm(question) && remove());
         Alert.alert(t.family.remove, question, [{ text: t.form.cancel, style: "cancel" }, { text: t.family.remove, style: "destructive", onPress: remove }]);

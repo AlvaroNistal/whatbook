@@ -46,7 +46,7 @@ label.check input { width: 20px; height: 20px; }
 .form { max-width: 560px; margin: 16px 0; }
 .form h2 { margin-top: 0; }
 .actions { display: flex; gap: 8px; flex-wrap: wrap; }
-.page-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; }
+.page-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: nowrap; }
 .chips { display: flex; gap: 8px; margin: 12px 0 24px; flex-wrap: wrap; }
 .chips button { border-radius: 999px; min-height: 40px; }
 .muted { color: var(--muted); font-size: 0.9rem; }
@@ -108,6 +108,8 @@ fieldset .chips { margin: 0; }
 .why { font-size: 0.95rem; margin: 8px 0; }
 .list { list-style: none; padding: 0; max-width: 560px; }
 .list li { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 8px 0; border-bottom: 1px solid var(--line); }
+.list li > :first-child { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.list li > :last-child { flex: none; }
 .list select { width: auto; }
 @media (max-width: 420px) {
   .rec { grid-template-columns: 84px 1fr; gap: 12px; }
@@ -336,7 +338,9 @@ button, input[type="range"] { touch-action: manipulation; }
 .deck { max-width: 452px; margin: 8px auto 24px; padding: 0 16px; overflow-x: clip; }
 @media (max-width: 484px) { .deck { margin-inline: -16px; } }
 .deck-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
-.deck-head h1 { font-size: 1.5rem; margin: 0 0 10px; }
+.deck-head { margin-bottom: 12px; }
+.deck-head h1 { font-size: 1.5rem; margin: 0; }
+.deck-dots { margin-top: 8px; }
 .deck-dots { display: flex; gap: 5px; }
 .deck-dots i { width: 9px; height: 9px; border-radius: 50%; background: var(--line); }
 .deck-dots i.on { background: var(--accent); }
@@ -481,3 +485,16 @@ button, .button { max-width: 100%; overflow-wrap: anywhere; }
 
 /* Waits: short ones show nothing. */
 .loading { animation: appear 0.2s 0.3s backwards; }
+
+/* Two ways of seeing the same books. */
+.views { display: flex; flex: none; padding: 3px; border-radius: 999px; background: rgb(60 50 40 / 0.08); }
+.views button { width: 48px; min-height: 40px; padding: 0; border: 0; border-radius: 999px; background: none; box-shadow: none; color: var(--muted); }
+.views button[aria-pressed="true"] { background: var(--card); color: var(--ink); box-shadow: 0 1px 4px rgb(40 30 20 / 0.16); }
+@media (pointer: coarse) { .views button { min-height: 44px; } }
+button.icon { flex: none; width: 44px; min-height: 44px; padding: 0; border-radius: 50%; }
+.page-head > h1, .page-head > h2 { flex: 1; min-width: 0; }
+.rec .why:not(details *) { color: var(--accent); font-weight: 600; }
+.notice button { flex: none; white-space: nowrap; }
+.danger-zone button { gap: 8px; }
+.page-head > h2 { margin-block: 0; }
+section > .page-head { margin-top: 28px; }

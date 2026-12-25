@@ -1,10 +1,12 @@
 import { useEffect, useState } from "react";
+import { Pencil } from "lucide-react";
 import { FORMATS, GENRES, THEMES, TOPICS, TRAITS, type BookDna, type Work } from "@whatbook/shared";
+import { dnaSentence } from "@whatbook/shared/src/phrases";
 import { api, ApiError } from "../api";
 import { useI18n } from "../i18n";
 import { Choices, Pills } from "./Choices";
-import { DnaLine } from "./DnaLine";
 import { FormCard, toWorkInput, workDraft } from "./Forms";
+import { IconButton } from "./IconButton";
 import { TraitBars } from "./TraitBars";
 
 const BLANK: BookDna = {
@@ -17,7 +19,7 @@ const BLANK: BookDna = {
 };
 
 export function Dna({ work }: { work: Work }) {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const [draft, setDraft] = useState<BookDna | null>(null);
   const [canDescribe, setCanDescribe] = useState(false);
   const [describing, setDescribing] = useState(false);
@@ -58,30 +60,27 @@ export function Dna({ work }: { work: Work }) {
 
   return (
     <section>
-      <h2>{t.dna.title}</h2>
+      <div className="page-head">
+        <h2>{t.dna.title}</h2>
+        {dna && <IconButton icon={Pencil} label={`${t.dna.edit}: ${t.dna.title}`} onClick={() => setDraft(dna)} />}
+      </div>
       {!dna ? (
         <p className="muted">{t.dna.none}</p>
       ) : (
         <>
-          <DnaLine dna={dna} />
-          <details>
-            <summary>{t.dna.all}</summary>
-            <p>{t.genres[dna.genre]} · {t.formats[dna.format]}</p>
-            <Pills items={[...dna.topics.map((v) => t.topics[v]), ...dna.themes.map((v) => t.themes[v])]} />
-            <TraitBars traits={dna.traits} />
-          </details>
+          <p>{dnaSentence(dna, t, locale)}</p>
+          <TraitBars traits={dna.traits} />
+          <Pills items={[t.genres[dna.genre], t.formats[dna.format], ...dna.topics.map((v) => t.topics[v]), ...dna.themes.map((v) => t.themes[v])]} />
           <p className="muted small">{t.dna[dna.source]}</p>
         </>
       )}
       {error && !dna && <p className="error" role="alert">{t.errors[error.code]}</p>}
-      <div className="actions">
-        {!dna && canDescribe && error?.code !== "aiUnknown" && (
+      {!dna && <div className="actions">
+        {canDescribe && error?.code !== "aiUnknown" && (
           <button className="primary" onClick={describe} disabled={describing}>{describing ? t.dna.describing : t.dna.describe}</button>
         )}
-        <button onClick={() => setDraft(dna ?? BLANK)} disabled={describing}>
-          {dna ? t.dna.edit : canDescribe ? t.dna.byHand : t.dna.add}
-        </button>
-      </div>
+        <button onClick={() => setDraft(BLANK)} disabled={describing}>{canDescribe ? t.dna.byHand : t.dna.add}</button>
+      </div>}
     </section>
   );
 }

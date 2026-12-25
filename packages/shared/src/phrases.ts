@@ -46,6 +46,26 @@ export function shortReason(reason: Reason, t: Messages, locale: Language, title
   }
 }
 
+/** The whole reason, naming the child. */
+export function fullReason(reason: Reason, name: string, t: Messages, locale: Language, titleOf: (workId: string) => string): string {
+  const list = (items: string[]) => joinList(items.map((i) => i.toLocaleLowerCase(locale)), locale);
+  switch (reason.kind) {
+    case "interest": return t.reasons.interest(name, list(reason.topics.map((v) => t.topics[v])));
+    case "style": return t.reasons.style(name, list(reason.traits.map((v) => t.traits[v])));
+    case "author": return t.reasons.author(name, reason.author);
+    case "easyStart": return t.reasons.easyStart(t.bookLanguage[reason.language]);
+    case "known": return t.reasons.known(name);
+    case "age": return t.reasons.age(name);
+    case "fresh": return t.reasons.fresh(list(reason.topics.map((v) => t.topics[v])));
+    case "like":
+      return t.reasons.like(titleOf(reason.workId), list([
+        ...reason.topics.map((v) => t.topics[v]),
+        ...reason.themes.map((v) => t.themes[v]),
+        ...reason.traits.map((v) => t.traits[v]),
+      ]));
+  }
+}
+
 const CATALOGUE = "https://www.juntadeandalucia.es/cultura/absys/abnopac/abnetcl.cgi";
 
 /** A search in the public libraries of Andalusia, which needs no login. */

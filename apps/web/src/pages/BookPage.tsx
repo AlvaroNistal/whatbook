@@ -1,11 +1,13 @@
 import { useState } from "react";
 import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
+import { Pencil, Plus, Trash2 } from "lucide-react";
 import { primaryEdition, type Edition, type Work } from "@whatbook/shared";
 import { api, ApiError } from "../api";
 import { Back } from "../components/Back";
 import { Cover } from "../components/Cover";
 import { editionDraft, EditionFields, FormCard, toEditionInput, toWorkInput, workDraft, WorkFields } from "../components/Forms";
 import { Dna } from "../components/Dna";
+import { IconButton } from "../components/IconButton";
 import { LibraryLink } from "../components/LibraryLink";
 import { ErrorNote } from "../components/ErrorNote";
 import { Loading } from "../components/Loading";
@@ -38,7 +40,10 @@ export function BookPage() {
       <div className="book-head">
         <Cover edition={main} author={work.author} />
         <div>
-          <h1>{main.title}</h1>
+          <div className="page-head">
+            <h1>{main.title}</h1>
+            <IconButton icon={Pencil} label={t.book.edit} onClick={() => setEditing({ kind: "work" })} />
+          </div>
           {work.author && <p className="byline">{work.author}</p>}
           <dl>
             {work.illustrator && <><dt>{t.book.illustrator}</dt><dd>{work.illustrator}</dd></>}
@@ -46,7 +51,6 @@ export function BookPage() {
           </dl>
           {(work.ageMin !== null || work.ageMax !== null) && <p className="muted">{t.book.ages(work.ageMin, work.ageMax)}</p>}
           {work.notes && <p className="notes">{work.notes}</p>}
-          <button onClick={() => setEditing({ kind: "work" })}>{t.book.edit}</button>
         </div>
       </div>
 
@@ -69,12 +73,12 @@ export function BookPage() {
               <span className={e.owned ? "status owned" : "status"}>{e.owned ? t.book.owned : t.book.notOwned}</span>
             </div>
             <div className="actions">
-              {!e.owned && <LibraryLink work={work} edition={e} />}
-              <button onClick={() => setEditing({ kind: "edition", edition: e })}>{t.book.editEdition}</button>
+              {!e.owned && <LibraryLink work={work} edition={e} short />}
+              <IconButton icon={Pencil} label={`${t.book.editEdition}: ${e.title}`} onClick={() => setEditing({ kind: "edition", edition: e })} />
               {work.editions.length > 1 && (
-                <button className="danger" onClick={() => {
+                <IconButton danger icon={Trash2} label={`${t.book.removeEdition}: ${e.title}`} onClick={() => {
                   if (window.confirm(t.book.confirmRemoveEdition(e.title))) api.deleteEdition(work.id, e.id).then(done, setError);
-                }}>{t.book.removeEdition}</button>
+                }} />
               )}
             </div>
           </li>
@@ -84,13 +88,13 @@ export function BookPage() {
       {editing?.kind === "edition" ? (
         <EditEdition key={editing.edition?.id ?? "new"} work={work} edition={editing.edition} onDone={done} onCancel={() => setEditing(null)} />
       ) : (
-        <button onClick={() => setEditing({ kind: "edition" })}>{t.book.addEdition}</button>
+        <button onClick={() => setEditing({ kind: "edition" })}><Plus size={18} aria-hidden="true" /> {t.book.addEdition}</button>
       )}
 
       <div className="danger-zone">
         <button className="danger" onClick={() => {
           if (window.confirm(t.book.confirmRemove(main.title))) api.deleteWork(work.id).then(() => navigate("/biblioteca"), setError);
-        }}>{t.book.remove}</button>
+        }}><Trash2 size={18} aria-hidden="true" /> {t.book.remove}</button>
       </div>
     </>
   );

@@ -40,6 +40,13 @@ export function Button({ label, icon, onPress, primary = false, column = false, 
   );
 }
 
+/** For actions everyone knows by their picture, like editing or removing. The label is read aloud. */
+export const IconButton = ({ icon, label, onPress, disabled = false }: { icon: IconName; label: string; onPress: () => void; disabled?: boolean }) => (
+  <Pressable accessibilityRole="button" accessibilityLabel={label} accessibilityState={{ disabled }} disabled={disabled} onPress={onPress} style={({ pressed }) => ({ opacity: disabled ? 0.5 : pressed && !glass ? 0.7 : 1 })}>
+    <Glass interactive style={{ width: 46, height: 46, borderRadius: 23, alignItems: "center", justifyContent: "center" }}><Icon name={icon} size={19} /></Glass>
+  </Pressable>
+);
+
 /** One of several choices, like the children or the filters. */
 export const Chip = ({ label, selected, onPress }: { label: string; selected: boolean; onPress: () => void }) => (
   <Pressable accessibilityRole="button" accessibilityState={{ selected }} onPress={onPress} style={[styles.chip, selected && { backgroundColor: color.ink }]}>
@@ -69,7 +76,7 @@ export const field = { backgroundColor: "#fff", borderRadius: 18, minHeight: 50,
 
 const styles = StyleSheet.create({
   text: { color: color.ink, fontSize: 16, lineHeight: 23 },
-  title: { fontSize: 28, lineHeight: 34, fontWeight: "700", letterSpacing: -0.5 },
+  title: { fontSize: 26, lineHeight: 32, fontWeight: "700", letterSpacing: -0.5 },
   heading: { fontSize: 20, lineHeight: 26, fontWeight: "700", letterSpacing: -0.3 },
   strong: { fontWeight: "600" },
   body: {},

@@ -8,7 +8,7 @@ import { adding } from "../../../api";
 import { Cover } from "../../../components/Cover";
 import { Page } from "../../../components/Page";
 import { TitleSearch } from "../../../components/TitleSearch";
-import { Button, Card, Chip, ErrorNote, field, Icon, Text } from "../../../components/ui";
+import { Button, Card, Chip, ErrorNote, field, Icon, IconButton, Text } from "../../../components/ui";
 import { canChoose, choosePhotos, readPhotos, useCanRead } from "../../../photos";
 import { useApp } from "../../../session";
 import { color } from "../../../theme";
@@ -100,7 +100,7 @@ function Found({ row: r, saving }: { row: Row; saving: boolean }) {
             {languages}
           </>
         )}
-        <Button label={t.add.remove} hint={`${t.add.remove}: ISBN ${r.isbn}`} disabled={saving} onPress={() => adding.remove(r.id)} style={{ marginTop: 8 }} />
+        <View style={{ alignItems: "flex-end", marginTop: 8 }}><IconButton icon={{ ios: "trash", android: "delete", web: "delete" }} label={`${t.add.remove}: ISBN ${r.isbn}`} disabled={saving} onPress={() => adding.remove(r.id)} /></View>
       </Card>
     );
   }

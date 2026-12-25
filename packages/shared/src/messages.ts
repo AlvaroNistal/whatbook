@@ -74,7 +74,10 @@ const es = {
     done: "Eso es todo por hoy",
     tomorrow: "Mañana habrá más libros.",
     more: "Ver todas las recomendaciones",
-    less: "Ocultar las recomendaciones",
+    view: "Cómo ver los libros",
+    cards: "Tarjetas",
+    list: "Lista",
+    listTitle: (name: string) => `Libros para ${name}`,
   },
   ratings: { loved: "Le encantó", liked: "Le gustó", ok: "Sin más", notForUs: "No es para nosotros" } as Record<Rating, string>,
   shortReasons: {
@@ -237,7 +240,6 @@ const es = {
   formats: { readAloud: "Para leer en voz alta", interactive: "Para participar", earlyReader: "Primeras lecturas" },
   dna: {
     title: "ADN del libro",
-    all: "Ver el ADN completo",
     estimate: "Estimación nuestra. Corregid lo que no encaje.",
     ai: "Estimación hecha con IA. Corregid lo que no encaje.",
     parent: "Editado por vuestra familia.",
@@ -562,7 +564,10 @@ const en: typeof es = {
     done: "That’s all for today",
     tomorrow: "More books tomorrow.",
     more: "See all recommendations",
-    less: "Hide the recommendations",
+    view: "How to see the books",
+    cards: "Cards",
+    list: "List",
+    listTitle: (name) => `Books for ${name}`,
   },
   ratings: { loved: "Loved it", liked: "Liked it", ok: "Just okay", notForUs: "Not for us" },
   shortReasons: {
@@ -724,7 +729,6 @@ const en: typeof es = {
   formats: { readAloud: "Read aloud", interactive: "Join in", earlyReader: "Early reader" },
   dna: {
     title: "Book DNA",
-    all: "See the full DNA",
     estimate: "Our estimate. Correct anything that doesn’t fit.",
     ai: "Estimated with AI. Correct anything that doesn’t fit.",
     parent: "Edited by your family.",

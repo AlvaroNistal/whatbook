@@ -1,4 +1,4 @@
-import { useRef, useState, type PointerEvent } from "react";
+import { useRef, useState, type PointerEvent, type ReactNode } from "react";
 import { Bookmark, Check, Undo2, X } from "lucide-react";
 import { Link } from "react-router-dom";
 import { RATINGS, type DeckItem, type DismissReason, type Edition, type Rating, type Recommendation, type Work } from "@whatbook/shared";
@@ -23,13 +23,15 @@ const STARTED = 8;
 const FLY_MS = 220;
 
 /** Today's five books, one at a time: swipe, or use the buttons. */
-export function Deck({ childId, name, items, works, from, reason, onMore }: {
+export function Deck({ childId, name, items, works, from, reason, views, onMore }: {
   childId: string;
   name: string;
   items: DeckItem[];
   works: Map<string, Work>;
   from: string;
   reason: (item: Recommendation) => string;
+  /** The switch between cards and list. */
+  views: ReactNode;
   onMore: () => void;
 }) {
   const { t } = useI18n();
@@ -166,10 +168,13 @@ export function Deck({ childId, name, items, works, from, reason, onMore }: {
   return (
     <section className="deck" aria-label={t.deck.title(name)}>
       <div className="deck-head">
-        <h1>{t.deck.title(name)}</h1>
-        <span className="deck-dots" role="img" aria-label={t.deck.progress(count, total)}>
-          {items.map((i, n) => <i key={i.workId} className={n < count ? "on" : ""} />)}
-        </span>
+        <div>
+          <h1>{t.deck.title(name)}</h1>
+          <span className="deck-dots" role="img" aria-label={t.deck.progress(count, total)}>
+            {items.map((i, n) => <i key={i.workId} className={n < count ? "on" : ""} />)}
+          </span>
+        </div>
+        {views}
       </div>
       <div className="deck-stack">
         {/* The next card is drawn first, so it lies underneath. */}

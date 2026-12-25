@@ -1,5 +1,5 @@
 import { useEffect, useState, useSyncExternalStore, type ChangeEvent, type FormEvent } from "react";
-import { Camera, Images } from "lucide-react";
+import { Camera, Images, Trash2 } from "lucide-react";
 import { Link, useLocation, useNavigationType } from "react-router-dom";
 import { LANGUAGES, MAX_PHOTOS, type BookMatch, type Language } from "@whatbook/shared";
 import { needsTitle, ready, scannedOf, type Adding, type Row } from "@whatbook/shared/src/adding";
@@ -7,6 +7,7 @@ import { toApiError } from "@whatbook/shared/src/client";
 import { adding, api, ApiError } from "../api";
 import { Back } from "../components/Back";
 import { CameraView } from "../components/CameraView";
+import { IconButton } from "../components/IconButton";
 import { Cover } from "../components/Cover";
 import { ErrorNote } from "../components/ErrorNote";
 import { useI18n } from "../i18n";
@@ -115,7 +116,7 @@ export function AddBooks() {
                       </label>
                     )}
                     {r.match === null && languageOf(r, t.bookLanguage[r.language])}
-                    <button onClick={() => adding.remove(r.id)}>{t.add.remove}</button>
+                    <IconButton icon={Trash2} label={`${t.add.remove}: ISBN ${r.isbn}`} onClick={() => adding.remove(r.id)} />
                   </li>
                 );
               }
