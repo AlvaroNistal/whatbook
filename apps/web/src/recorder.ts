@@ -4,16 +4,37 @@ const MAX_SECONDS = 120;
 /** The first one the browser supports; older iPhones only record MP4. */
 const TYPES = ["audio/webm;codecs=opus", "audio/mp4", "audio/webm", "audio/ogg;codecs=opus"];
 
+const release = (stream: MediaStream) => stream.getTracks().forEach((track) => track.stop());
+
 /** Records one voice message. The microphone is on only between start and stop. */
 export function useRecorder(onDone: (audio: Blob) => void) {
   const [seconds, setSeconds] = useState<number | null>(null);
   /** How loud it is now, from 0 to 1, so the parent sees that they are being heard. */
   const [level, setLevel] = useState(0);
   const active = useRef<{ stop: (keep: boolean) => void } | null>(null);
+  const mounted = useRef(true);
+  const starting = useRef(false);
 
   /** Rejects when there is no microphone or it is not allowed. */
   async function start() {
-    const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+    if (starting.current || active.current) return;
+    starting.current = true;
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      try {
+        // They may have left while the browser was asking for permission.
+        if (mounted.current) record(stream);
+        else release(stream);
+      } catch (err) {
+        release(stream);
+        throw err;
+      }
+    } finally {
+      starting.current = false;
+    }
+  }
+
+  function record(stream: MediaStream) {
     const mimeType = TYPES.find((type) => MediaRecorder.isTypeSupported(type));
     const recorder = new MediaRecorder(stream, { mimeType, audioBitsPerSecond: 32_000 });
     const chunks: Blob[] = [];
@@ -35,7 +56,7 @@ export function useRecorder(onDone: (audio: Blob) => void) {
     recorder.ondataavailable = (e) => chunks.push(e.data);
     recorder.onstop = () => {
       clearInterval(timer);
-      stream.getTracks().forEach((track) => track.stop());
+      release(stream);
       context.close();
       if (!keep) return;
       setSeconds(null);
@@ -54,7 +75,13 @@ export function useRecorder(onDone: (audio: Blob) => void) {
   }
 
   // Leaving the screen throws the recording away.
-  useEffect(() => () => active.current?.stop(false), []);
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+      active.current?.stop(false);
+    };
+  }, []);
 
   return { start, stop: () => active.current?.stop(true), seconds, level };
 }
