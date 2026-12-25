@@ -9,6 +9,7 @@ import { api, ApiError } from "../api";
 import { Cover } from "../components/Cover";
 import { Deck, whyNot } from "../components/Deck";
 import { ErrorNote } from "../components/ErrorNote";
+import { GiftList } from "../components/GiftList";
 import { LibraryLink } from "../components/LibraryLink";
 import { Question } from "../components/Question";
 import { useI18n } from "../i18n";
@@ -282,9 +283,9 @@ export function Discover() {
   return (
     <>
       {!childId && <h1>{t.discover.title}</h1>}
-      <div className="chips" role="group" aria-label={t.discover.for}>
+      <div className="chips slide who" role="group" aria-label={t.discover.for}>
         {children.map((c) => (
-          <button key={c.id} aria-pressed={childId === c.id} onClick={() => setParams({ para: c.id })}>{c.nickname}</button>
+          <button key={c.id} aria-pressed={childId === c.id} onClick={() => setParams({ para: c.id })}><i aria-hidden="true">{c.nickname[0].toUpperCase()}</i>{c.nickname}</button>
         ))}
         {children.length > 1 && (
           <button aria-pressed={childId === null} onClick={() => setParams({ para: "juntos" })}>{t.discover.together}</button>
@@ -316,6 +317,7 @@ export function Discover() {
         </section>
       ))}
       {shelf(t.discover.savedList, saved, t.discover.unsave, { saved: false })}
+      {childId && <GiftList key={`gift-${childId}`} childId={childId} name={nameOf(childId)} empty={!saved.length} />}
       <p className="muted small">{t.sample}</p>
       {shelf(t.discover.dismissedList, dismissed, t.discover.restore, { dismissed: false })}
       {notice && (

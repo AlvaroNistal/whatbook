@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { api, ApiError } from "../api";
+import { Back } from "../components/Back";
 import { ErrorNote } from "../components/ErrorNote";
 import { forgetDrafts } from "../draft";
 import { useI18n } from "../i18n";
@@ -10,10 +11,20 @@ const toError = (err: unknown) => (err instanceof ApiError ? err : new ApiError(
 
 export function Welcome() {
   const { t } = useI18n();
+  const navigate = useNavigate();
+  const [pasted, setPasted] = useState("");
   return (
     <section className="soon">
       <h1>{t.access.welcome}</h1>
       <p>{t.access.needLink}</p>
+      {/* On the home screen there is no address bar to open the link from. */}
+      <form className="paste" onSubmit={(e) => {
+        e.preventDefault();
+        navigate(`/entrar#${pasted.trim().split("#").pop()}`);
+      }}>
+        <label>{t.access.paste}<input value={pasted} onChange={(e) => setPasted(e.target.value)} type="text" autoCapitalize="none" autoCorrect="off" spellCheck={false} autoComplete="off" required /></label>
+        <button className="primary">{t.admin.open}</button>
+      </form>
       <p><Link to="/privacidad">{t.privacy.title}</Link></p>
     </section>
   );
@@ -97,7 +108,7 @@ export function Privacy() {
   const contact = useSession().session?.contact;
   return (
     <section className="prose">
-      <Link className="back" to="/">← {t.privacy.back}</Link>
+      <Back to="/">{t.privacy.back}</Back>
       <h1>{t.privacy.title}</h1>
       <h2>{t.privacy.who}</h2>
       {contact ? <p>{contact.name}, <a href={`mailto:${contact.email}`}>{contact.email}</a></p> : <p>{t.privacy.noContact}</p>}

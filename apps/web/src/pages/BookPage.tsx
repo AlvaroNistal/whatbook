@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
 import { primaryEdition, type Edition, type Work } from "@whatbook/shared";
 import { api, ApiError } from "../api";
+import { Back } from "../components/Back";
 import { Cover } from "../components/Cover";
 import { editionDraft, EditionFields, FormCard, toEditionInput, toWorkInput, workDraft, WorkFields } from "../components/Forms";
 import { Dna } from "../components/Dna";
@@ -24,7 +25,7 @@ export function BookPage() {
   }, [id]);
 
   const from: string | undefined = useLocation().state?.from;
-  const back = <Link className="back" to={from ?? "/biblioteca"}>← {from ? t.discover.back : t.library.back}</Link>;
+  const back = <Back to={from ?? "/biblioteca"}>{from ? t.discover.back : t.library.back}</Back>;
   if (error && !work) {
     return <>{back}<p className="error" role="alert">{error.code === "notFound" ? t.library.notFound : t.errors[error.code]}</p></>;
   }

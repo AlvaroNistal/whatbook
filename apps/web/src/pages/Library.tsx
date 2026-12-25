@@ -37,11 +37,11 @@ export function Library() {
     <>
       <div className="page-head">
         <h1>{t.library.title}</h1>
-        <Link className="button primary" to="/biblioteca/nuevo"><Camera size={18} aria-hidden="true" /> {t.library.add}</Link>
+        <Link className="button primary wide-only" to="/biblioteca/nuevo"><Camera size={18} aria-hidden="true" /> {t.library.add}</Link>
       </div>
       <input className="search" type="search" value={query} onChange={(e) => setQuery(e.target.value)}
         placeholder={t.library.search} aria-label={t.library.search} />
-      <div className="chips" role="group" aria-label={t.library.filter}>
+      <div className="chips slide" role="group" aria-label={t.library.filter}>
         {(["all", ...LANGUAGES, "missing"] as const).map((l) => (
           <button key={l} aria-pressed={language === l} onClick={() => setLanguage(l)}>
             {l === "all" || l === "missing" ? t.library[l] : t.bookLanguage[l]}

@@ -5,6 +5,7 @@ import { createAccounts } from "./accounts.js";
 import { createApp, type Services } from "./app.js";
 import { createCatalogue } from "./catalogue.js";
 import { createChildStore } from "./children.js";
+import { createGifts } from "./gifts.js";
 import { migrate, type Database } from "./db.js";
 import { createWorkStore } from "./works.js";
 
@@ -37,6 +38,7 @@ export async function setup(extra: Extra = {}) {
     accounts,
     stores: (id) => ({ works: createWorkStore(db, id), children: createChildStore(db, id) }),
     catalogue: createCatalogue(db),
+    gifts: createGifts(db),
     lookup: async () => [],
     adminKey: ADMIN_KEY,
     contact: { name: "Prueba", email: "prueba@example.com" },

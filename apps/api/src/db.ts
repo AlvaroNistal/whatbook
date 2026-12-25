@@ -96,6 +96,13 @@ const MIGRATIONS: string[][] = [
       items    TEXT NOT NULL
     )`,
   ],
+  [
+    // A row exists only while the link is switched on.
+    `CREATE TABLE gift_lists (
+      child_id TEXT PRIMARY KEY REFERENCES children (id) ON DELETE CASCADE,
+      token    TEXT NOT NULL UNIQUE
+    )`,
+  ],
 ];
 
 /** Brings the database up to date. Each version is applied whole or not at all, even if two requests race. */

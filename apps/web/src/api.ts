@@ -1,4 +1,4 @@
-import type { HeardProfile, BookMatch, ScannedBook, Child, ChildInput, DeckItem, Feedback, FeedbackPatch, Section, EditionInput, NewWorkInput, Work, WorkInput } from "@whatbook/shared";
+import type { HeardProfile, BookMatch, ScannedBook, Child, ChildInput, DeckItem, Edition, Feedback, FeedbackPatch, Section, EditionInput, NewWorkInput, Work, WorkInput } from "@whatbook/shared";
 import type { Messages } from "./i18n";
 
 export class ApiError extends Error {
@@ -41,6 +41,12 @@ const work = (id: string) => `/api/works/${encodeURIComponent(id)}`;
 
 const child = (id: string) => `/api/children/${encodeURIComponent(id)}`;
 
+/** What someone with a gift link gets. */
+export interface GiftView {
+  nickname: string;
+  books: (Pick<Edition, "title" | "language" | "isbn" | "coverUrl"> & Pick<Work, "author">)[];
+}
+
 /** A book of the shared catalogue; families see it once it is approved. */
 export type CatalogueBook = WorkInput & { id: string; status: "pending" | "approved" | "rejected"; editions: EditionInput[] };
 
@@ -78,6 +84,10 @@ export const api = {
   setFeedback: (childId: string, workId: string, patch: FeedbackPatch) =>
     request<Feedback>(`${child(childId)}/feedback/${workId}`, "PUT", patch),
   feed: (childId: string | null) => request<Section[]>(childId ? `${child(childId)}/feed` : "/api/feed/together"),
+  gift: (token: string) => request<GiftView>("/api/gift", "GET", undefined, { "X-Gift-List": encodeURIComponent(token) }),
+  giftLink: (childId: string) => request<{ token: string | null }>(`${child(childId)}/gift`),
+  createGiftLink: (childId: string) => request<{ token: string }>(`${child(childId)}/gift`, "PUT"),
+  removeGiftLink: (childId: string) => request<void>(`${child(childId)}/gift`, "DELETE"),
   today: (childId: string) => request<DeckItem[]>(`${child(childId)}/today`),
   listChildren: () => request<Child[]>("/api/children"),
   getChild: (id: string) => request<Child>(child(id)),

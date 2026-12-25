@@ -93,7 +93,18 @@ const lookup = async (query: string) => {
   const words = fold(query).replace(/[^\p{L}\p{N}\s]/gu, "").split(/\s+/);
   return saved.filter((b) => words.every((w) => fold([b.title, b.author, b.isbn].join(" ")).includes(w))) as never;
 };
-const api = createApp({ accounts: accounts as never, stores: () => ({ works: workStore, children: childStore }) as never, lookup });
+/** Works inside the preview only: the link it shows opens nothing outside. */
+const links = new Map<string, string>();
+const gifts = {
+  find: async (childId: string) => links.get(childId) ?? null,
+  create: async (childId: string) => links.get(childId) ?? (links.set(childId, id()), links.get(childId)!),
+  remove: async (childId: string) => void links.delete(childId),
+  open: async (token: string) => {
+    const found = [...links].find(([, t]) => t === token);
+    return found ? { childId: found[0], familyId: "sample" } : null;
+  },
+};
+const api = createApp({ gifts, accounts: accounts as never, stores: () => ({ works: workStore, children: childStore }) as never, lookup });
 
 // Voice is simulated, and the banner says so: nothing is recorded, and these answers come back whatever is said.
 const nobody = { exposure: null, reading: null };
@@ -152,7 +163,7 @@ const banner = {
 
 createRoot(document.getElementById("root")!).render(
   <StrictMode>
-    <p style={banner}>Vista previa · los cambios se pierden al recargar · buscador con {saved.length} libros · la voz no graba: usa respuestas de ejemplo</p>
+    <p style={banner}>Vista previa · los cambios se pierden al recargar · buscador con {saved.length} libros · los enlaces para regalar no se abren fuera de aquí · la voz no graba: usa respuestas de ejemplo</p>
     <App account={false} />
   </StrictMode>,
 );

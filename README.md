@@ -119,6 +119,7 @@ Everything except `/api/health`, `/api/session` and `/api/admin` needs a logged-
 - `GET /api/works?q=` search by title, ISBN, author or illustrator, ignoring accents
 - `POST /api/works`, `GET|PATCH|DELETE /api/works/:id`
 - `GET /api/children/:id/today`
+- `GET|PUT|DELETE /api/children/:id/gift`: the link to a child's gift list; `GET /api/gift` is the only family data readable without logging in (nickname and wanted books, with the link's token in `X-Gift-List`)
 - `GET /api/children/:id/feed`, `GET /api/feed/together`
 - `GET /api/feedback`, `PUT /api/children/:id/feedback/:workId`
 - `POST /api/listen` what a voice message or text says about a child; saves nothing

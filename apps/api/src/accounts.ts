@@ -18,7 +18,7 @@ export interface FamilySummary extends Omit<Family, "returning" | "behind"> {
 }
 
 /** 256 random bits, so a link or session cannot be guessed. */
-function newToken(): string {
+export function newToken(): string {
   const bytes = crypto.getRandomValues(new Uint8Array(32));
   return btoa(String.fromCharCode(...bytes)).replaceAll("+", "-").replaceAll("/", "_").replace(/=+$/, "");
 }

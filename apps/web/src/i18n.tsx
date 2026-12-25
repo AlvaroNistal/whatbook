@@ -2,7 +2,7 @@ import { createContext, useContext, useEffect, useState, type ReactNode } from "
 import { LANGUAGES, type DismissReason, type Language, type MatchLabel, type Rating, type SectionKey, type Theme, type Topic, type Trait } from "@whatbook/shared";
 
 const es = {
-  nav: { discover: "Descubrir", explore: "Explorar", library: "Mi biblioteca", family: "Familia", main: "Principal" },
+  nav: { discover: "Descubrir", explore: "Explorar", library: "Mi biblioteca", family: "Familia", add: "Añadir libros", main: "Principal" },
   uiLanguage: "Idioma de la aplicación",
   bookLanguage: { es: "Español", en: "Inglés" },
   soon: {
@@ -101,6 +101,7 @@ const es = {
     welcome: "Bienvenidos a WhatBook",
     needLink: "Para entrar necesitáis el enlace privado de vuestra familia. Si no lo encontráis, pedídselo a quien os invitó.",
     entering: "Entrando…",
+    paste: "O pegad aquí el enlace",
   },
   consent: {
     title: "Antes de empezar",
@@ -129,9 +130,36 @@ const es = {
       ["Quién más interviene", "Cloudflare aloja la aplicación, con la base de datos en la Unión Europea. OpenAI recibe la foto de los libros, el título y los autores, o vuestro mensaje de voz o texto sobre un niño o niña, solo cuando usáis esas funciones. Open Library y Google Books reciben los títulos o ISBN que buscáis o leemos en las fotos, y vuestro navegador les pide las portadas, así que ven vuestra dirección IP. Algunas de estas empresas están en Estados Unidos o pueden tratar datos allí."],
       ["Mensajes de voz", "Los convertimos en texto para rellenar el perfil. WhatBook no guarda la grabación ni la transcripción, solo los datos que confirmáis."],
       ["Fotos", "Leemos los títulos y no guardamos la foto. Antes de enviarla quitamos la ubicación y otros datos ocultos. Fotografiad solo libros, no personas."],
+      ["Lista para regalar", "Si creáis el enlace, cualquiera que lo tenga ve el apodo y los libros que queréis para ese niño o niña, y nada más. Está desactivado hasta que lo creáis y podéis desactivarlo cuando queráis. Quien abre la lista carga las portadas desde catálogos externos, que ven su dirección IP."],
       ["Cuánto tiempo", "Hasta que los borréis o termine la prueba. Tras borrarlos, pueden seguir hasta 7 días en las copias de seguridad automáticas."],
       ["Vuestros derechos", "Podéis ver, corregir, descargar y borrar vuestros datos en la aplicación, o escribirnos para eso o para limitar u oponeros a su uso. Si creéis que no lo hacemos bien, podéis reclamar ante la Agencia Española de Protección de Datos (aepd.es)."],
     ] as [string, string][],
+  },
+  settings: {
+    title: "Ajustes",
+    install: "Poned WhatBook en la pantalla de inicio",
+    installHint: "Se abrirá a pantalla completa, como cualquier otra app.",
+    installSteps: "Tocad el botón Compartir del navegador y elegid «Añadir a pantalla de inicio». Se abrirá como cualquier otra app. Si os pide el enlace, pegad el de vuestra familia.",
+    installNow: "Instalar",
+  },
+  gift: {
+    title: "Lista para regalar",
+    off: (name: string) => `Para abuelos, tíos y amigos que preguntan qué regalarle a ${name}. Quien tenga el enlace verá solo su apodo y los libros que queréis, sin necesidad de cuenta.`,
+    on: (name: string) => `El enlace está activo. Quien lo tenga ve solo el apodo de ${name} y los libros que queréis en cada momento.`,
+    create: "Crear el enlace",
+    send: "Enviar por WhatsApp",
+    message: (name: string, url: string) => `Estos libros le gustarían a ${name}: ${url}`,
+    copy: "Copiar enlace",
+    look: "Ver la lista",
+    stop: "Desactivar",
+    confirmStop: (name: string) => `¿Desactivar la lista de ${name}? El enlace que habéis enviado dejará de funcionar. Si creáis otro, será distinto.`,
+    back: "Volver a Descubrir",
+    heading: (name: string) => `Libros para ${name}`,
+    intro: "Los ha elegido su familia. En la librería basta con enseñar esta página.",
+    empty: "Ahora mismo no hay libros en la lista. Volved a mirar más adelante.",
+    goneTitle: "Esta lista no está disponible",
+    gone: "Puede que la familia la haya desactivado o que el enlace esté incompleto. Pedidle el enlace otra vez.",
+    about: "Lista creada con WhatBook. Las portadas se cargan desde catálogos externos, como Open Library.",
   },
   data: {
     title: "Vuestros datos",
@@ -440,7 +468,7 @@ const es = {
 };
 
 const en: typeof es = {
-  nav: { discover: "Discover", explore: "Explore", library: "My Library", family: "Family", main: "Main" },
+  nav: { discover: "Discover", explore: "Explore", library: "My Library", family: "Family", add: "Add books", main: "Main" },
   uiLanguage: "App language",
   bookLanguage: { es: "Spanish", en: "English" },
   soon: {
@@ -539,6 +567,7 @@ const en: typeof es = {
     welcome: "Welcome to WhatBook",
     needLink: "To come in you need your family’s private link. If you can’t find it, ask whoever invited you.",
     entering: "Coming in…",
+    paste: "Or paste the link here",
   },
   consent: {
     title: "Before you start",
@@ -567,9 +596,36 @@ const en: typeof es = {
       ["Who else is involved", "Cloudflare hosts the app, with the database in the European Union. OpenAI receives the photo of the books, the title and authors, or your voice or text message about a child, only when you use those features. Open Library and Google Books receive the titles or ISBNs you search for or that we read in photos, and your browser asks them for covers, so they see your IP address. Some of these companies are in the United States or may process data there."],
       ["Voice messages", "We turn them into text to fill in the profile. WhatBook keeps neither the recording nor the transcript, only the details you confirm."],
       ["Photos", "We read the titles and don’t keep the photo. Before sending it we remove its location and other hidden data. Please photograph only books, not people."],
+      ["Gift list", "If you create the link, anyone who has it sees the nickname and the books you want for that child, and nothing else. It’s off until you create it, and you can switch it off at any time. Whoever opens the list loads the covers from outside catalogues, which see their IP address."],
       ["For how long", "Until you delete it or the trial ends. After deletion it may remain in automatic backups for up to 7 days."],
       ["Your rights", "You can see, correct, download and delete your data in the app, or write to us to do so, or to limit or object to its use. If you think we’re not doing this properly, you can complain to the Spanish data protection agency (aepd.es)."],
     ],
+  },
+  settings: {
+    title: "Settings",
+    install: "Put WhatBook on your home screen",
+    installHint: "It will open full screen, like any other app.",
+    installSteps: "Tap the browser’s Share button and choose “Add to Home Screen”. It will open like any other app. If it asks for a link, paste your family’s.",
+    installNow: "Install",
+  },
+  gift: {
+    title: "Gift list",
+    off: (name) => `For grandparents, relatives and friends who ask what to give ${name}. Anyone with the link sees only the nickname and the books you want, with no account needed.`,
+    on: (name) => `The link is on. Anyone who has it sees only ${name}’s nickname and the books you want at that moment.`,
+    create: "Create the link",
+    send: "Send on WhatsApp",
+    message: (name, url) => `${name} would love these books: ${url}`,
+    copy: "Copy link",
+    look: "See the list",
+    stop: "Switch off",
+    confirmStop: (name) => `Switch off ${name}’s list? The link you sent will stop working. If you create another, it will be different.`,
+    back: "Back to Discover",
+    heading: (name) => `Books for ${name}`,
+    intro: "Chosen by the family. At a bookshop, just show this page.",
+    empty: "There are no books on the list right now. Please check again later.",
+    goneTitle: "This list isn’t available",
+    gone: "The family may have switched it off, or the link may be incomplete. Ask them for it again.",
+    about: "List made with WhatBook. Covers load from outside catalogues such as Open Library.",
   },
   data: {
     title: "Your data",

@@ -1,8 +1,9 @@
 import { useEffect, useState, type ChangeEvent, type FormEvent } from "react";
 import { Camera, Images } from "lucide-react";
-import { Link } from "react-router-dom";
+import { Link, useLocation, useNavigationType } from "react-router-dom";
 import { bestMatch, guessLanguage, fold, LANGUAGES, MAX_PHOTOS, type BookMatch, type Language, type ScannedBook } from "@whatbook/shared";
 import { api, ApiError } from "../api";
+import { Back } from "../components/Back";
 import { CameraView } from "../components/CameraView";
 import { Cover } from "../components/Cover";
 import { ErrorNote } from "../components/ErrorNote";
@@ -54,6 +55,12 @@ export function AddBooks() {
     // Leaving the page cut these searches short.
     for (const row of waiting) if (row.match === undefined) row.isbn && !row.title ? findIsbn(row.id, row.isbn) : patch(row.id, { match: null });
   }, []);
+  const { key, state } = useLocation();
+  const arrival = useNavigationType();
+  // The round button in the menu goes straight to the camera; coming back to this page, or reloading it, does not.
+  useEffect(() => {
+    if (state?.camera && arrival !== "POP") setCamera(true);
+  }, [key]);
   useEffect(() => {
     waiting = rows.filter((r) => !r.added);
   }, [rows]);
@@ -196,7 +203,7 @@ export function AddBooks() {
 
   return (
     <>
-      <Link className="back" to="/biblioteca">← {t.library.back}</Link>
+      <Back to="/biblioteca">{t.library.back}</Back>
       <h1>{t.add.title}</h1>
       <div className="capture">
         <button className="primary" onClick={() => { setNotice(null); setCamera(true); }} disabled={busy !== null}>

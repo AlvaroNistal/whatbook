@@ -1,6 +1,6 @@
 :root {
   --paper: #f8f5ef; --card: #fffdf9; --ink: #211f1c; --muted: #6b645a; --line: #e5ded2;
-  --accent: #a8432a; --accent-ink: #fff; --danger: #a4262c; --radius: 10px;
+  --accent: #a8432a; --accent-ink: #fff; --danger: #a4262c; --radius: 14px;
   --serif: "Fraunces Variable", Georgia, serif;
   font-family: "Inter Variable", system-ui, sans-serif; color: var(--ink); background: var(--paper); line-height: 1.5;
 }
@@ -72,12 +72,8 @@ dd { margin: 0; }
 .danger-zone { margin-top: 48px; border-top: 1px solid var(--line); padding-top: 16px; }
 
 @media (max-width: 700px) {
-  .top { justify-content: space-between; padding: 10px 16px; }
-  .top nav { position: fixed; z-index: 10; inset: auto 0 0 0; gap: 0; background: var(--card); border-top: 1px solid var(--line); padding-bottom: env(safe-area-inset-bottom); }
-  .top nav a { flex: 1; text-align: center; font-size: 0.78rem; padding: 16px 2px; border-bottom: 0; border-top: 2px solid transparent; }
-  main { padding-bottom: 96px; }
   .book-head { grid-template-columns: 1fr; gap: 16px; }
-  .book-head .cover { width: 180px; }
+  .book-head .cover { width: 180px; margin-inline: auto; }
 }
 
 fieldset { border: 0; padding: 0; margin: 0 0 12px; min-width: 0; }
@@ -308,7 +304,7 @@ input.big { font-family: var(--serif); font-size: 1.8rem; padding: 16px; text-al
 .thinking i:nth-child(2) { animation-delay: 0.2s; } .thinking i:nth-child(3) { animation-delay: 0.4s; }
 @keyframes bob { from { opacity: 0.25; } to { transform: translateY(-5px); } }
 @media (prefers-reduced-motion: reduce) { .thinking i { animation: none; } .mic { transition: none; } }
-@media (max-width: 700px) { .builder-bar { bottom: calc(66px + env(safe-area-inset-bottom)); } }
+@media (max-width: 700px) { .builder-bar { bottom: calc(var(--tabs) + 10px); } }
 
 /* Under 16px, iPhones zoom in when a field takes the focus. */
 input, select, textarea { font-size: max(16px, 1em); }
@@ -316,7 +312,7 @@ button, input[type="range"] { touch-action: manipulation; }
 .question:focus { outline: none; }
 .mic-area { position: sticky; bottom: 0; z-index: 4; padding: 14px 0 6px; margin: 0; background: linear-gradient(transparent, var(--paper) 14px); }
 .mic-area .mic { width: 88px; height: 88px; } .mic-area p { margin-top: 10px; }
-@media (max-width: 700px) { .mic-area { bottom: calc(54px + env(safe-area-inset-bottom)); } }
+@media (max-width: 700px) { .mic-area { bottom: var(--tabs); } }
 .scanned .ask-title { flex: 1 1 100%; }
 .hint { display: block; margin: 2px 0 6px; }
 
@@ -356,7 +352,7 @@ button, input[type="range"] { touch-action: manipulation; }
 .stamp.yes { left: 16px; color: #2c6b46; transform: rotate(-12deg); }
 .stamp.no { right: 16px; color: var(--danger); transform: rotate(12deg); }
 .deck-buttons { position: sticky; bottom: 12px; z-index: 5; display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 14px; }
-@media (max-width: 700px) { .deck-buttons { bottom: calc(66px + env(safe-area-inset-bottom)); } }
+@media (max-width: 700px) { .deck-buttons { bottom: calc(var(--tabs) + 10px); } }
 .deck-buttons button { flex-direction: column; gap: 2px; min-height: 60px; padding: 6px 4px; font-size: 0.85rem; }
 .deck > .question { border-top: 0; margin-top: 8px; }
 .deck-end { display: grid; align-content: center; justify-items: center; text-align: center; border: 1px dashed var(--line); border-radius: 18px; padding: 24px; }
@@ -385,3 +381,85 @@ h1, h2, strong, .chips button, .people a, .editions li, .path, .bubble { overflo
 /* The picture must not be dragged away in place of the card. */
 .deck-card img { pointer-events: none; -webkit-user-drag: none; }
 .deck-card a { -webkit-touch-callout: none; }
+.gift { max-width: 640px; margin: 20px 0 32px; padding: 18px; border: 1px solid var(--line); border-radius: 18px; background: #f3e3d3; }
+.gift h3 { display: flex; align-items: center; gap: 8px; margin: 0 0 6px; font-family: var(--serif); font-size: 1.15rem; font-weight: 560; }
+.gift p { margin: 0 0 14px; }
+.gift .whatsapp { width: 100%; gap: 8px; min-height: 52px; margin-bottom: 10px; }
+.gift .actions { margin: 0; }
+.gift .actions button { gap: 6px; }
+.gifts { list-style: none; padding: 0; margin: 20px 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); gap: 12px; }
+.gifts li { display: grid; grid-template-columns: 96px minmax(0, 1fr); gap: 14px; align-items: start; }
+.gifts h2 { margin: 0 0 4px; font-size: 1.15rem; }
+.gifts p { margin: 0 0 4px; }
+.gifts .cover { padding: 8px 6px 6px 12px; }
+.gifts .cover.photo { padding: 0; }
+.gifts .cover-title { font-size: 0.78rem; }
+.gifts .cover-author { font-size: 0.6rem; }
+.gifts .isbn { font-size: 0.85rem; user-select: all; }
+
+/* The app around the pages. On a wide screen the menu is at the top, with words only. */
+.app { --tabs: 0px; }
+.phone-only { display: none; }
+.top nav a { display: flex; align-items: center; }
+.top nav i { display: none; }
+.back-bar { margin-bottom: 12px; }
+.back { display: inline-flex; align-items: center; gap: 10px; min-height: 44px; margin-left: -4px; padding-right: 12px; color: var(--ink); font-weight: 500; text-decoration: none; }
+.back > span { display: grid; place-items: center; width: 40px; height: 40px; border: 1px solid var(--line); border-radius: 50%; background: var(--card); }
+.back svg { margin-left: -2px; }
+.chips.who i { display: grid; place-items: center; width: 28px; height: 28px; margin: 0 8px 0 -8px; border-radius: 50%; background: #f3e3d3; color: var(--accent); font-family: var(--serif); font-style: normal; font-weight: 560; }
+.setting { display: flex; align-items: center; justify-content: space-between; gap: 14px; padding: 12px 0; border-top: 1px solid var(--line); }
+.setting > span { display: flex; flex-direction: column; }
+.paste { max-width: 360px; margin: 24px auto; text-align: left; color: var(--ink); }
+.paste .primary { width: 100%; }
+button, .button, .top nav a, .people a, .grid a, summary { -webkit-tap-highlight-color: transparent; }
+button, .button, nav, .back, .chips { user-select: none; -webkit-user-select: none; }
+button:not(:disabled), .button, .people a, .grid a { transition: transform 0.12s; }
+button:not(:disabled):active, .button:active, .people a:active, .grid a:active { transform: scale(0.965); }
+
+@media (max-width: 700px) {
+  html { overscroll-behavior-y: none; }
+  .phone-only { display: block; }
+  .setting.phone-only { display: flex; }
+  .app.inside .wide-only, .app.inside .top .brand, .app.inside .top .lang { display: none; }
+  .top { justify-content: space-between; padding: calc(10px + env(safe-area-inset-top)) 16px 10px; }
+  .app.inside .top { display: contents; }
+  .app.tabs { --tabs: calc(68px + env(safe-area-inset-bottom)); }
+  main { padding: 18px 16px 40px; }
+  .app.inside main { padding-top: calc(18px + env(safe-area-inset-top)); padding-bottom: calc(var(--tabs) + 36px); }
+  h1 { font-size: 1.9rem; }
+  /* Behind the clock and battery once it fills the screen. */
+  .app.inside::before { content: ""; position: fixed; z-index: 9; inset: 0 0 auto; height: env(safe-area-inset-top); background: var(--paper); }
+
+  .tabs .top nav { position: fixed; z-index: 10; inset: auto 0 0; display: grid; grid-template-columns: 1fr 1fr 84px 1fr 1fr; gap: 0; height: var(--tabs); padding: 0 6px env(safe-area-inset-bottom); background: var(--card); border-radius: 24px 24px 0 0; box-shadow: 0 -1px 0 var(--line), 0 -8px 24px rgb(60 40 20 / 0.08); }
+  .top nav a { flex-direction: column; justify-content: center; gap: 3px; padding: 0; border: 0; font-size: 0.7rem; font-weight: 500; }
+  .top nav i { display: grid; place-items: center; width: 52px; height: 30px; border-radius: 999px; transition: background 0.2s; }
+  .top nav a.active { font-weight: 650; }
+  .top nav a.active i { background: #f3e3d3; color: var(--accent); }
+  .top nav a:active i { transform: scale(0.9); }
+  /* The same shutter as in the camera. */
+  .top nav .tab-add { align-self: start; justify-self: center; margin-top: -24px; }
+  .top nav .tab-add i, .top nav .tab-add.active i { width: 64px; height: 64px; border: 5px solid var(--paper); box-sizing: content-box; border-radius: 50%; color: #fff6ec; background: radial-gradient(circle at 35% 25%, #d2674a, var(--accent) 60%); box-shadow: inset 0 -4px 0 #7a2c1a, inset 0 2px 2px rgb(255 255 255 / 0.35); }
+  .top nav .tab-add:active i { transform: translateY(3px) scale(0.97); }
+  .top nav .tab-add span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+
+  .app.inside .back-bar { position: sticky; z-index: 8; top: 0; margin: calc(-18px - env(safe-area-inset-top)) -16px 8px; padding: calc(8px + env(safe-area-inset-top)) 16px 8px; background: color-mix(in srgb, var(--paper) 88%, transparent); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); }
+  /* One line that slides sideways, instead of several. */
+  .chips.slide { flex-wrap: nowrap; overflow-x: auto; margin-inline: -16px; padding: 2px 16px; scrollbar-width: none; }
+  .chips.slide button { flex: none; max-width: none; white-space: nowrap; overflow-wrap: normal; }
+  .chips.who { margin-top: 0; margin-bottom: 14px; }
+  .search { border-radius: 999px; padding: 11px 18px; background: var(--card); border-color: var(--line); }
+  .card { border-radius: 18px; }
+
+  .screen.forward { animation: from-right 0.24s cubic-bezier(0.2, 0.8, 0.3, 1); }
+  .screen.backward { animation: from-left 0.24s cubic-bezier(0.2, 0.8, 0.3, 1); }
+  .screen.across { animation: appear 0.18s ease-out; }
+  main { overflow-x: clip; }
+}
+@keyframes from-right { from { opacity: 0; transform: translateX(36px); } }
+@keyframes from-left { from { opacity: 0; transform: translateX(-36px); } }
+@keyframes appear { from { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .screen { animation: none !important; } }
+/* What is scrolled to, or reached with the keyboard, stops clear of the back bar and the menu. */
+@media (max-width: 700px) { html:has(.back-bar) { scroll-padding-top: calc(72px + env(safe-area-inset-top)); } html:has(.tabs) { scroll-padding-bottom: calc(100px + env(safe-area-inset-bottom)); } }
+/* On a wide screen the library has its own button. */
+@media (min-width: 701px) { .top { padding-top: calc(14px + env(safe-area-inset-top)); } .top nav .tab-add { display: none; } }

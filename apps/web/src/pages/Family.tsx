@@ -2,10 +2,12 @@ import { useEffect, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { ageOf, LANGUAGES, primaryEdition, summarizeFavourites } from "@whatbook/shared";
 import { api, ApiError } from "../api";
+import { Back } from "../components/Back";
 import { Pills } from "../components/Choices";
 import { Cover } from "../components/Cover";
 import { History } from "../components/History";
 import { ProfileBuilder } from "../components/ProfileBuilder";
+import { Settings } from "../components/Settings";
 import { ErrorNote } from "../components/ErrorNote";
 import { useI18n } from "../i18n";
 import { YourData } from "./Access";
@@ -56,6 +58,7 @@ export function Family() {
           ))}
         </ul>
       )}
+      <Settings />
       <YourData />
     </>
   );
@@ -90,7 +93,7 @@ export function ChildPage() {
   );
   const [editing, setEditing] = useState(false);
 
-  const back = <Link className="back" to="/familia">← {t.family.back}</Link>;
+  const back = <Back to="/familia">{t.family.back}</Back>;
   if (!data) {
     return <>{back}<p className={error ? "error" : "muted"}>{!error ? t.loading : error.code === "notFound" ? t.family.notFound : t.errors[error.code]}</p></>;
   }

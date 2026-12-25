@@ -1,8 +1,9 @@
-import { useEffect } from "react";
-import { BrowserRouter, Link, Navigate, NavLink, Route, Routes, useLocation } from "react-router-dom";
-import { LANGUAGES } from "@whatbook/shared";
+import { useEffect, useLayoutEffect, useRef } from "react";
+import { Camera, Compass, LibraryBig, Sparkles, Users } from "lucide-react";
+import { BrowserRouter, Link, Navigate, NavLink, Route, Routes, useLocation, useNavigationType } from "react-router-dom";
 import { I18nProvider, useI18n } from "./i18n";
 import { Crash } from "./components/Crash";
+import { LanguageSwitch } from "./components/Settings";
 import { SessionProvider, useSession } from "./session";
 import { Consent, Enter, Privacy, Welcome } from "./pages/Access";
 import { Admin } from "./pages/Admin";
@@ -10,6 +11,7 @@ import { BookPage } from "./pages/BookPage";
 import { ComingSoon } from "./pages/ComingSoon";
 import { Discover } from "./pages/Discover";
 import { ChildPage, Family, NewChild } from "./pages/Family";
+import { GiftPage } from "./pages/GiftPage";
 import { Library } from "./pages/Library";
 import { AddBooks } from "./pages/AddBooks";
 import "@fontsource-variable/fraunces";
@@ -28,39 +30,93 @@ export function App({ account = true }: { account?: boolean }) {
   );
 }
 
+/** How deep each address is, so that screens slide in the right direction. */
+const depth = (path: string) => path.split("/").filter(Boolean).length;
+/** Where each visited screen was scrolled to, to return to the same spot. */
+const places = new Map<string, number>();
+
+/** New screens start at the top; going back finds the page where it was, as soon as it is long enough again. */
+function useScroll() {
+  const { key, pathname } = useLocation();
+  const type = useNavigationType();
+  const previous = useRef(pathname);
+  useEffect(() => {
+    window.history.scrollRestoration = "manual";
+  }, []);
+  useLayoutEffect(() => {
+    const moved = previous.current !== pathname;
+    previous.current = pathname;
+    const target = type === "POP" ? places.get(key) ?? 0 : 0;
+    let frame = 0;
+    if (moved) {
+      window.scrollTo(0, 0);
+      const until = performance.now() + 1500;
+      const stop = () => cancelAnimationFrame(frame);
+      const back = () => {
+        if (document.documentElement.scrollHeight >= target + window.innerHeight) window.scrollTo(0, target);
+        else if (performance.now() < until) frame = requestAnimationFrame(back);
+      };
+      if (target) {
+        back();
+        // Whoever starts scrolling is in charge.
+        window.addEventListener("touchstart", stop, { once: true, passive: true });
+        window.addEventListener("wheel", stop, { once: true, passive: true });
+      }
+    }
+    const remember = () => places.set(key, window.scrollY);
+    window.addEventListener("scroll", remember, { passive: true });
+    return () => {
+      cancelAnimationFrame(frame);
+      window.removeEventListener("scroll", remember);
+    };
+  }, [key, pathname]);
+}
+
 function Shell() {
-  const { t, locale, setLocale } = useI18n();
+  const { t } = useI18n();
   const { pathname } = useLocation();
   const { session, error, refresh } = useSession();
   const inside = session?.family?.consented ?? false;
-  useEffect(() => {
-    window.scrollTo(0, 0);
-  }, [pathname]);
+  useScroll();
+  const last = useRef(pathname);
+  const direction = useRef("");
+  if (last.current !== pathname) {
+    const by = depth(pathname) - depth(last.current);
+    direction.current = by > 0 ? "forward" : by < 0 ? "backward" : "across";
+    last.current = pathname;
+  }
   const links = [
-    ["/", t.nav.discover],
-    ["/explorar", t.nav.explore],
-    ["/biblioteca", t.nav.library],
-    ["/familia", t.nav.family],
-  ];
+    ["/", t.nav.discover, Sparkles],
+    ["/explorar", t.nav.explore, Compass],
+    ["/biblioteca/nuevo", t.nav.add, Camera],
+    ["/biblioteca", t.nav.library, LibraryBig],
+    ["/familia", t.nav.family, Users],
+  ] as const;
+  // Creating a profile is one task from start to finish, with its own way out.
+  const tabs = inside && pathname !== "/familia/nuevo";
   return (
-    <>
+    <div className={`app${inside ? " inside" : ""}${tabs ? " tabs" : ""}`}>
       <header className="top">
         <Link className="brand" to="/">WhatBook</Link>
         <nav aria-label={t.nav.main}>
-          {inside && links.map(([to, label]) => <NavLink key={to} to={to} end={to === "/"}>{label}</NavLink>)}
+          {tabs && links.map(([to, label, Icon]) => {
+            const add = to === "/biblioteca/nuevo";
+            return (
+              <NavLink key={to} to={to} end={to === "/"} state={add ? { camera: true } : undefined} onClick={() => pathname === to && window.scrollTo({ top: 0, behavior: "smooth" })}
+                className={({ isActive }) => [add ? "tab-add" : "", isActive && (add || pathname !== "/biblioteca/nuevo") ? "active" : ""].join(" ")}>
+                <i><Icon size={add ? 28 : 23} strokeWidth={1.8} aria-hidden="true" /></i><span>{label}</span>
+              </NavLink>
+            );
+          })}
         </nav>
-        <div className="lang" role="group" aria-label={t.uiLanguage}>
-          {LANGUAGES.map((l) => (
-            <button key={l} lang={l} aria-pressed={locale === l} aria-label={t.bookLanguage[l]} onClick={() => setLocale(l)}>
-              {l.toUpperCase()}
-            </button>
-          ))}
-        </div>
+        <LanguageSwitch />
       </header>
       <main>
         <Crash key={pathname}>
+        <div className={`screen ${direction.current}`}>
         <Routes>
           <Route path="/entrar" element={<Enter />} />
+          <Route path="/lista" element={<GiftPage />} />
           <Route path="/privacidad" element={<Privacy />} />
           <Route path="/admin" element={<Admin />} />
           <Route path="*" element={
@@ -71,9 +127,10 @@ function Shell() {
               : <Pages />
           } />
         </Routes>
+        </div>
         </Crash>
       </main>
-    </>
+    </div>
   );
 }
 

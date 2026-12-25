@@ -2,13 +2,14 @@ import { Hono, type Context } from "hono";
 import { bodyLimit } from "hono/body-limit";
 import { deleteCookie, getCookie, setCookie } from "hono/cookie";
 import {
-  bestMatch, buildDeck, buildFeed, buildTogether, oneOf, optionalText, titleWords, parseChildInput, parseEditionInput, parseFeedbackPatch, parseNewWorkInput,
+  bestMatch, buildDeck, buildFeed, buildTogether, oneOf, optionalText, primaryEdition, titleWords, parseChildInput, parseEditionInput, parseFeedbackPatch, parseNewWorkInput,
   parseWorkInput, record, ValidationError, type BookMatch, type ErrorCode,
 } from "@whatbook/shared";
 import { hash, SESSION_DAYS, type Accounts, type Family } from "./accounts.js";
 import { STATUSES, type Catalogue } from "./catalogue.js";
 import type { ChildStore } from "./children.js";
 import type { Describe } from "./describe.js";
+import type { Gifts } from "./gifts.js";
 import type { Listen } from "./listen.js";
 import type { Lookup } from "./lookup.js";
 import { isAudio } from "./openai.js";
@@ -22,6 +23,7 @@ export interface Services {
   stores: (familyId: string) => { works: WorkStore; children: ChildStore };
   /** The books shared by every family. Left out in the preview, which has only its own. */
   catalogue?: Catalogue;
+  gifts: Gifts;
   lookup: Lookup;
   /** Left out when there is no OpenAI key. */
   ai?: { describe: Describe; scan: Scan; listen: Listen };
@@ -42,7 +44,7 @@ const WITHOUT_CONSENT = ["POST /api/consent", "GET /api/export", "DELETE /api/fa
 
 type Env = { Variables: { family: Family; works: WorkStore; children: ChildStore } };
 
-export function createApp({ accounts, stores, catalogue, lookup, ai, adminKey, contact }: Services) {
+export function createApp({ accounts, stores, catalogue, gifts, lookup, ai, adminKey, contact }: Services) {
   const app = new Hono<Env>();
   type C = Context<Env>;
 
@@ -78,6 +80,24 @@ export function createApp({ accounts, stores, catalogue, lookup, ai, adminKey, c
     if (session) await accounts.logout(session);
     deleteCookie(c, COOKIE, { prefix: "host", secure: true, path: "/" });
     return c.body(null, 204);
+  });
+
+  /** What people with a gift link see: the nickname and the books still wanted, and nothing else about the family. */
+  app.get("/api/gift", async (c) => {
+    const token = c.req.header("X-Gift-List") ?? "";
+    const list = token.length < 100 ? await gifts.open(token) : null;
+    if (!list) throw new ValidationError("notFound");
+    const { works, children } = stores(list.familyId);
+    const [child, books, feedback] = await Promise.all([children.get(list.childId), works.list(), children.feedback()]);
+    if (!child) throw new ValidationError("notFound");
+    const wanted = new Set(feedback.filter((f) => f.childId === child.id && f.saved).map((f) => f.workId));
+    return c.json({
+      nickname: child.nickname,
+      books: books.filter((w) => wanted.has(w.id) && !w.editions.some((e) => e.owned)).map((w) => {
+        const { title, language, isbn, coverUrl } = primaryEdition(w);
+        return { title, author: w.author, language, isbn, coverUrl };
+      }),
+    });
   });
 
   // For whoever runs WhatBook. It never shows anything a family has saved.
@@ -283,6 +303,13 @@ export function createApp({ accounts, stores, catalogue, lookup, ai, adminKey, c
   app.put("/api/children/:id/feedback/:workId", async (c) => {
     const [child, work] = await Promise.all([findChild(c), findWork(c, "workId")]);
     return c.json(await c.var.children.setFeedback(child.id, work.id, parseFeedbackPatch(await readJson(c.req.raw))));
+  });
+  /** The link to this child's gift list, or null while it is off. */
+  app.get("/api/children/:id/gift", async (c) => c.json({ token: await gifts.find((await findChild(c)).id) }));
+  app.put("/api/children/:id/gift", async (c) => c.json({ token: await gifts.create((await findChild(c)).id) }));
+  app.delete("/api/children/:id/gift", async (c) => {
+    await gifts.remove((await findChild(c)).id);
+    return c.body(null, 204);
   });
   app.get("/api/children/:id/feed", async (c) => {
     const [child, works, feedback] = await Promise.all([findChild(c), c.var.works.list(), c.var.children.feedback()]);
