@@ -88,9 +88,9 @@ function Shell() {
   const links = [
     ["/", t.nav.discover, Sparkles],
     ["/explorar", t.nav.explore, Compass],
-    ["/biblioteca/nuevo", t.nav.add, Camera],
     ["/biblioteca", t.nav.library, LibraryBig],
     ["/familia", t.nav.family, Users],
+    ["/biblioteca/nuevo", t.nav.add, Camera],
   ] as const;
   // Creating a profile is one task from start to finish, with its own way out.
   const tabs = inside && pathname !== "/familia/nuevo";
@@ -104,7 +104,7 @@ function Shell() {
             return (
               <NavLink key={to} to={to} end={to === "/"} state={add ? { camera: true } : undefined} onClick={() => pathname === to && window.scrollTo({ top: 0, behavior: "smooth" })}
                 className={({ isActive }) => [add ? "tab-add" : "", isActive && (add || pathname !== "/biblioteca/nuevo") ? "active" : ""].join(" ")}>
-                <i><Icon size={add ? 28 : 23} strokeWidth={1.8} aria-hidden="true" /></i><span>{label}</span>
+                <i><Icon size={add ? 26 : 23} strokeWidth={1.8} aria-hidden="true" /></i><span>{label}</span>
               </NavLink>
             );
           })}
