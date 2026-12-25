@@ -8,8 +8,8 @@ export interface Question {
   schema: object;
   maxOutputTokens: number;
 }
-/** Asks the model one question and returns its JSON answer. */
-export type Ask = (question: Question, familyId: string) => Promise<any>;
+/** Asks the model one question and returns its JSON answer. No family when the administrator asks: only the total limit counts. */
+export type Ask = (question: Question, familyId: string | null) => Promise<any>;
 
 interface Options {
   db: Database;
@@ -34,7 +34,7 @@ export type Transcribe = (audio: Blob, familyId: string) => Promise<string>;
  * Counts a call against today's limits before making it, and returns how to record the tokens it used.
  * "needed" is how many calls the whole task takes, so that it does not start without room to finish.
  */
-async function reserve({ db, dailyLimit = 50, familyLimit = 15 }: Options, model: string, familyId: string, needed = 1) {
+async function reserve({ db, dailyLimit = 50, familyLimit = 15 }: Options, model: string, familyId: string | null, needed = 1) {
   const now = new Date().toISOString();
   // Counting and reserving in one statement, so that simultaneous calls cannot slip past the limit.
   const call = await db.prepare(

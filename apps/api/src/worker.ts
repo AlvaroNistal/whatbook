@@ -8,6 +8,7 @@ import { createGifts } from "./gifts.js";
 import { createListen } from "./listen.js";
 import { createLookup } from "./lookup.js";
 import { createAsk, createTranscribe } from "./openai.js";
+import { createPlots } from "./plots.js";
 import { createScan } from "./scan.js";
 import { createWorkStore } from "./works.js";
 
@@ -40,6 +41,7 @@ function build(env: Env) {
     stores: (familyId) => ({ works: createWorkStore(db, familyId), children: createChildStore(db, familyId) }),
     catalogue: createCatalogue(db),
     gifts: createGifts(db),
+    plots: createPlots(db, ask),
     lookup: createLookup({ googleKey: env.GOOGLE_BOOKS_API_KEY }),
     ai: ask && { describe: createDescribe(db, ask), scan: createScan(ask), listen: createListen(ask, createTranscribe(openai)) },
     adminKey: env.ADMIN_KEY,

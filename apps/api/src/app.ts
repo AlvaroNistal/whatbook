@@ -2,7 +2,7 @@ import { Hono, type Context } from "hono";
 import { bodyLimit } from "hono/body-limit";
 import { deleteCookie, getCookie, setCookie } from "hono/cookie";
 import {
-  bestMatch, buildDeck, buildFeed, buildTogether, oneOf, optionalText, primaryEdition, titleWords, parseChildInput, parseEditionInput, parseFeedbackPatch, parseNewWorkInput,
+  bestMatch, buildDeck, buildFeed, buildTogether, oneOf, optionalText, primaryEdition, titleWords, parseChildInput, parseEditionInput, parseFeedbackPatch, parseNewWorkInput, parsePlot, PLOT_VOTES,
   parseWorkInput, record, ValidationError, type BookMatch, type ErrorCode,
 } from "@whatbook/shared";
 import { hash, SESSION_DAYS, type Accounts, type Family } from "./accounts.js";
@@ -13,6 +13,7 @@ import type { Gifts } from "./gifts.js";
 import type { Listen } from "./listen.js";
 import type { Lookup } from "./lookup.js";
 import { isAudio } from "./openai.js";
+import type { Plots } from "./plots.js";
 import type { Scan } from "./scan.js";
 import { starterBooks } from "./seed.js";
 import type { WorkStore } from "./works.js";
@@ -24,6 +25,7 @@ export interface Services {
   /** The books shared by every family. Left out in the preview, which has only its own. */
   catalogue?: Catalogue;
   gifts: Gifts;
+  plots: Plots;
   lookup: Lookup;
   /** Left out when there is no OpenAI key. */
   ai?: { describe: Describe; scan: Scan; listen: Listen };
@@ -44,7 +46,7 @@ const WITHOUT_CONSENT = ["POST /api/consent", "GET /api/export", "DELETE /api/fa
 
 type Env = { Variables: { family: Family; works: WorkStore; children: ChildStore } };
 
-export function createApp({ accounts, stores, catalogue, gifts, lookup, ai, adminKey, contact }: Services) {
+export function createApp({ accounts, stores, catalogue, gifts, plots, lookup, ai, adminKey, contact }: Services) {
   const app = new Hono<Env>();
   type C = Context<Env>;
 
@@ -130,6 +132,21 @@ export function createApp({ accounts, stores, catalogue, gifts, lookup, ai, admi
     return c.body(null, 204);
   });
 
+  app.get("/api/admin/plots", async (c) => c.json(await plots.report()));
+  const plotWords = (body: Record<string, unknown>) => {
+    const was = optionalText(body.was, "was", 1000);
+    if (!was) throw new ValidationError("required", "was");
+    return was;
+  };
+  app.post("/api/admin/plots/draft", async (c) => c.json(await plots.draft(plotWords(record(await readJson(c.req.raw))))));
+  app.put("/api/admin/plots", async (c) => {
+    const body = record(await readJson(c.req.raw));
+    const plot = parsePlot({ es: body.es, en: body.en });
+    if (!plot) throw new ValidationError("required", "plot");
+    await plots.fix(plotWords(body), plot);
+    return c.json(await plots.report());
+  });
+
   if (catalogue) {
     const found = <T,>(book: T | null): T => {
       if (!book) throw new ValidationError("notFound");
@@ -167,7 +184,10 @@ export function createApp({ accounts, stores, catalogue, gifts, lookup, ai, admi
     const { id, returning } = c.var.family;
     if (record(await readJson(c.req.raw)).accept !== true) throw new ValidationError("consent");
     // Nothing is stored for a family before this point.
-    if ((await accounts.consent(id)) && !returning) await c.var.works.addAll(starterBooks());
+    if ((await accounts.consent(id)) && !returning) {
+      await c.var.works.addAll(starterBooks());
+      await plots.correct(id);
+    }
     return c.body(null, 204);
   });
   app.get("/api/export", async (c) => {
@@ -250,6 +270,13 @@ export function createApp({ accounts, stores, catalogue, gifts, lookup, ai, admi
     // A parent may have edited or deleted the book in the meantime; their version wins.
     const now = await findWork(c);
     return c.json(await c.var.works.update(now.id, { ...now, dna: now.dna ?? dna, plot: now.plot ?? plot }));
+  });
+  app.put("/api/works/:id/plot-vote", async (c) => {
+    const { vote } = record(await readJson(c.req.raw));
+    const { id } = await findWork(c);
+    const work = await c.var.works.votePlot(id, vote === null ? null : oneOf(vote, PLOT_VOTES, "vote"));
+    if (!work) throw new ValidationError("invalid", "vote");
+    return c.json(work);
   });
   app.delete("/api/works/:id", async (c) => {
     const { id } = await findWork(c);

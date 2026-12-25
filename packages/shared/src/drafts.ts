@@ -57,7 +57,7 @@ export const toWorkInput = (d: WorkDraft, w: WorkInput, locale: Language): Omit<
   ageMax: d.ageMax === "" ? null : Number(d.ageMax),
   notes: d.notes || null,
   // Untouched, it stays as it was, and so does who wrote it.
-  plot: d.plot.trim() === (w.plot?.[locale] ?? "") ? w.plot : { es: null, en: null, ...w.plot, [locale]: d.plot, source: "parent" },
+  plot: d.plot.trim() === (w.plot?.[locale] ?? "") ? w.plot : { es: null, en: null, ...w.plot, [locale]: d.plot, source: "parent", vote: null },
 });
 
 export const BLANK_DNA: BookDna = {

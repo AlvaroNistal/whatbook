@@ -50,6 +50,12 @@ const workStore = {
     Object.assign(works.get(i)!, rest, { id: i });
     return copy(works.get(i)!);
   },
+  votePlot: (i: string, vote: any) => {
+    const w = works.get(i)!;
+    if (!w.plot || w.plot.source === "parent") return null;
+    w.plot = { ...w.plot, vote };
+    return copy(w);
+  },
   remove: (i: string) => {
     feedback = feedback.filter((f) => f.workId !== i);
     return works.delete(i);
@@ -104,7 +110,8 @@ const gifts = {
     return found ? { childId: found[0], familyId: "sample" } : null;
   },
 };
-const api = createApp({ gifts, accounts: accounts as never, stores: () => ({ works: workStore, children: childStore }) as never, lookup });
+// The administration page, which reviews the votes, is not part of the preview.
+const api = createApp({ gifts, plots: {} as never, accounts: accounts as never, stores: () => ({ works: workStore, children: childStore }) as never, lookup });
 
 // Voice is simulated, and the banner says so: nothing is recorded, and these answers come back whatever is said.
 const nobody = { exposure: null, reading: null };

@@ -23,11 +23,17 @@ export interface Edition {
   owned: boolean;
 }
 
+/** What a parent thinks of a plot: good, or what is wrong with it ("down" when they do not say). */
+export const PLOT_VOTES = ["up", "down", "wrong", "spoils", "unclear"] as const;
+export type PlotVote = (typeof PLOT_VOTES)[number];
+
 /** What the story is about, in a few lines, without giving away the ending. */
 export interface Plot {
   es: string | null;
   en: string | null;
   source: BookDna["source"];
+  /** This family's. It belongs to these words: new ones start without. */
+  vote?: PlotVote | null;
 }
 
 /** The underlying story, independent of language or printing. */
@@ -172,7 +178,9 @@ export function parseEditionInput(body: unknown, base?: EditionInput): EditionIn
 export function parsePlot(body: unknown): Plot | null {
   const b = record(body);
   const [es, en] = LANGUAGES.map((l) => optionalText(b[l], "plot", 1000));
-  return es || en ? { es, en, source: oneOf(b.source ?? "parent", SOURCES, "source") } : null;
+  if (!es && !en) return null;
+  const vote = b.vote ? { vote: oneOf(b.vote, PLOT_VOTES, "vote") } : {};
+  return { es, en, source: oneOf(b.source ?? "parent", SOURCES, "source"), ...vote };
 }
 
 /** The plot in the language of the app, or in the other one if that is all there is. */

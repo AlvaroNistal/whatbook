@@ -1,4 +1,4 @@
-import type { EditionInput, WorkInput } from "@whatbook/shared";
+import type { EditionInput, Plot, PlotVote, WorkInput } from "@whatbook/shared";
 import { createAdding } from "@whatbook/shared/src/adding";
 import { createApi, createRequest } from "@whatbook/shared/src/client";
 import { createStore } from "@whatbook/shared/src/store";
@@ -15,6 +15,15 @@ export const store = createStore(createApi(request));
 export const { api } = store;
 export const adding = createAdding(api, () => crypto.randomUUID());
 
+type Votes = Record<PlotVote, number>;
+/** What families think of the plots, in totals. */
+export interface PlotReport {
+  flagged: { was: string; title: string; author: string | null; plot: Plot; votes: Votes }[];
+  totals: Record<"estimate" | "ai", Votes>;
+  fixed: number;
+  canDraft: boolean;
+}
+
 /** A book of the shared catalogue; families see it once it is approved. */
 export type CatalogueBook = WorkInput & { id: string; status: "pending" | "approved" | "rejected"; editions: EditionInput[] };
 
@@ -27,6 +36,9 @@ export const adminApi = (key: string) => {
     create: (name: string) => send<{ link: string }>("families", "POST", { name }),
     renew: (id: string) => send<{ link: string }>(`families/${id}/link`, "POST"),
     remove: (id: string) => send<void>(`families/${id}`, "DELETE"),
+    plots: () => send<PlotReport>("plots"),
+    draftPlot: (was: string) => send<{ es: string | null; en: string | null }>("plots/draft", "POST", { was }),
+    fixPlot: (was: string, plot: { es: string; en: string }) => send<PlotReport>("plots", "PUT", { was, ...plot }),
     catalogue: () => send<CatalogueBook[]>("catalogue"),
     decide: (id: string, status: CatalogueBook["status"]) => send<CatalogueBook>(`catalogue/${id}/status`, "PUT", { status }),
     correct: (id: string, change: Pick<WorkInput, "ageMin" | "ageMax" | "dna" | "plot">) => send<CatalogueBook>(`catalogue/${id}`, "PATCH", change),

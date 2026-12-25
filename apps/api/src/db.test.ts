@@ -7,7 +7,7 @@ import { newDatabase } from "./testing.js";
 
 /** As it was before that version, which "migrate" then applies again. */
 async function before(db: Database, version: number) {
-  await db.batch(["ALTER TABLE works DROP COLUMN plot", "ALTER TABLE ai_books DROP COLUMN plot"].map((sql) => db.prepare(sql)));
+  await db.batch(["ALTER TABLE works DROP COLUMN plot", "ALTER TABLE ai_books DROP COLUMN plot", "DROP TABLE plot_fixes"].map((sql) => db.prepare(sql)));
   await db.prepare("DELETE FROM schema_version WHERE version >= ?").bind(version).run();
 }
 

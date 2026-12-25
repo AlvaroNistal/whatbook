@@ -130,6 +130,15 @@ const MIGRATIONS: string[][] = [
     `${WITH_PLOTS} UPDATE works SET plot = f.plot FROM found f JOIN editions e ON e.title = f.title
      WHERE e.work_id = works.id AND works.author = f.author`,
   ],
+  [
+    // Plots corrected for everyone: the words they replace, the new plot, and what families had said about the old one.
+    `CREATE TABLE plot_fixes (
+      was   TEXT PRIMARY KEY,
+      plot  TEXT NOT NULL,
+      votes TEXT NOT NULL,
+      at    TEXT NOT NULL
+    )`,
+  ],
 ];
 
 /** Brings the database up to date. Each version is applied whole or not at all, even if two requests race. */

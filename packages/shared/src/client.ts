@@ -1,4 +1,4 @@
-import type { BookMatch, Edition, EditionInput, NewWorkInput, ScannedBook, Work, WorkInput } from "./index.js";
+import type { PlotVote, BookMatch, Edition, EditionInput, NewWorkInput, ScannedBook, Work, WorkInput } from "./index.js";
 import type { Child, ChildInput, HeardProfile } from "./child.js";
 import type { Messages } from "./messages.js";
 import type { DeckItem, Feedback, FeedbackPatch, Section } from "./recommend.js";
@@ -74,6 +74,7 @@ export const createApi = (request: Request) => ({
       : request<HeardProfile>("/api/listen", "POST", "data" in message ? message.data : message, { "Content-Type": message.type }),
   scan: (photos: string[]) => request<ScannedBook[]>("/api/scan", "POST", { photos }),
   describeWork: (id: string) => request<Work>(`${work(id)}/dna`, "POST"),
+  votePlot: (id: string, vote: PlotVote | null) => request<Work>(`${work(id)}/plot-vote`, "PUT", { vote }),
   lookup: (q: string) => request<BookMatch[]>(`/api/lookup?q=${encodeURIComponent(q)}`),
   listFeedback: () => request<Feedback[]>("/api/feedback"),
   setFeedback: (childId: string, workId: string, patch: FeedbackPatch) =>
