@@ -1,6 +1,7 @@
 import { useState, type FormEvent, type ReactNode } from "react";
 import { LANGUAGES, type EditionInput, type Language, type WorkInput } from "@whatbook/shared";
 import { ApiError } from "../api";
+import { ErrorNote } from "./ErrorNote";
 import { useI18n } from "../i18n";
 
 export interface EditionDraft {
@@ -20,8 +21,6 @@ export interface WorkDraft {
   ageMin: string;
   ageMax: string;
   notes: string;
-  /** Edited separately on the book page; carried through unchanged. */
-  dna: WorkInput["dna"];
 }
 
 export const editionDraft = (e?: EditionInput): EditionDraft => ({
@@ -40,7 +39,6 @@ export const workDraft = (w?: WorkInput): WorkDraft => ({
   ageMin: w?.ageMin?.toString() ?? "",
   ageMax: w?.ageMax?.toString() ?? "",
   notes: w?.notes ?? "",
-  dna: w?.dna ?? null,
 });
 
 export const toEditionInput = (d: EditionDraft): EditionInput => ({
@@ -49,14 +47,14 @@ export const toEditionInput = (d: EditionDraft): EditionInput => ({
   translator: d.translator || null,
   isbn: d.isbn || null,
 });
-export const toWorkInput = (d: WorkDraft): WorkInput => ({
+/** Without the Book DNA, which has its own form: leaving it out keeps it as it is. */
+export const toWorkInput = (d: WorkDraft): Omit<WorkInput, "dna"> => ({
   author: d.author || null,
   illustrator: d.illustrator || null,
   originalLanguage: d.originalLanguage || null,
   ageMin: d.ageMin === "" ? null : Number(d.ageMin),
   ageMax: d.ageMax === "" ? null : Number(d.ageMax),
   notes: d.notes || null,
-  dna: d.dna,
 });
 
 export function EditionFields({ value, onChange }: { value: EditionDraft; onChange: (v: EditionDraft) => void }) {
@@ -157,7 +155,7 @@ export function FormCard(props: { heading: string; onSubmit: () => Promise<void>
     <form className="card form" onSubmit={submit}>
       <h2>{props.heading}</h2>
       {props.children}
-      {error && <p className="error" role="alert">{t.errors[error.code]}</p>}
+      <ErrorNote error={error} />
       <div className="actions">
         <button type="submit" className="primary" disabled={saving}>{saving ? t.form.saving : t.form.save}</button>
         <button type="button" onClick={props.onCancel} disabled={saving}>{t.form.cancel}</button>

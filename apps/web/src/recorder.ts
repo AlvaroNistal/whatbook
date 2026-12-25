@@ -55,6 +55,8 @@ export function useRecorder(onDone: (audio: Blob) => void) {
 
     recorder.ondataavailable = (e) => chunks.push(e.data);
     recorder.onstop = () => {
+      // It may also end by itself, for example when a call comes in.
+      active.current = null;
       clearInterval(timer);
       release(stream);
       context.close();
@@ -71,6 +73,8 @@ export function useRecorder(onDone: (audio: Blob) => void) {
       },
     };
     recorder.start();
+    // Safari starts it paused when permission was asked for in between.
+    context.resume?.().catch(() => {});
     setSeconds(0);
   }
 
@@ -83,5 +87,6 @@ export function useRecorder(onDone: (audio: Blob) => void) {
     };
   }, []);
 
-  return { start, stop: () => active.current?.stop(true), seconds, level };
+  // The second tap of a double tap is not the end of a message.
+  return { start, stop: () => seconds && active.current?.stop(true), seconds, level };
 }

@@ -51,10 +51,10 @@ export interface BookMatch {
   workId: string | null;
 }
 
-/** A book as read from a photo, before it is matched to a catalogue. */
 /** Most photos read in one go. */
 export const MAX_PHOTOS = 6;
 
+/** A book as read from a photo, before it is matched to a catalogue. */
 export interface ScannedBook {
   title: string;
   author: string | null;
@@ -62,21 +62,37 @@ export interface ScannedBook {
   language: Language | null;
 }
 
-const words = (s: string) => fold(s).replace(/[^\p{L}\p{N}]+/gu, " ").trim();
+/** Letters and numbers only, so that accents, capitals, hyphens and curly quotes never get in the way. */
+export const words = (s: string) => fold(s).replace(/[^\p{L}\p{N}]+/gu, " ").trim();
+
+/** Parents and spines often drop the first article. */
+export const titleWords = (s: string) => words(s).replace(/^(el|la|los|las|un|una|the|a|an) (?=.)/, "");
+
+const TELLTALE: Record<Language, Set<string>> = {
+  es: new Set("el la los las un una del y que con para su mi es se al por".split(" ")),
+  en: new Set("the of and to who my is your with for an where are we you it".split(" ")),
+};
+/** The language a title seems to be written in, from its little words. Null when they do not say. */
+export function guessLanguage(title: string): Language | null {
+  const all = words(title).split(" ");
+  const es = all.some((w) => TELLTALE.es.has(w)) || /[ñ¿¡]/i.test(title);
+  const en = all.some((w) => TELLTALE.en.has(w));
+  return es === en ? null : es ? "es" : "en";
+}
 
 /**
  * The catalogue book that a title read from a photo refers to, or null. Only the same title counts,
- * give or take a subtitle, so that a sequel is never taken for the book itself.
+ * give or take a subtitle or first article. The exact title always wins over one with a subtitle.
  */
 export function bestMatch<T extends { title: string; author: string | null; language: Language | null; coverUrl: string | null }>(
   book: Omit<ScannedBook, "isbn">, candidates: T[],
 ): T | null {
-  const title = words(book.title);
+  const title = titleWords(book.title);
   // Spines often list several people, or surnames only, so one name in common is enough.
   const names = (s: string) => words(s).split(" ").filter((w) => w.length > 2);
   const score = (c: T) => {
-    const whole = words(c.title) === title;
-    if (!title || (!whole && words(c.title.split(/[:.(]/)[0]) !== title)) return 0;
+    const whole = titleWords(c.title) === title;
+    if (!title || (!whole && titleWords(c.title.split(/[:.(]/)[0]) !== title)) return 0;
     // Different authors mean different books that share a title.
     if (book.author && c.author && !names(c.author).some((n) => names(book.author!).includes(n))) return 0;
     if (book.language && c.language && c.language !== book.language) return 0;
@@ -91,16 +107,18 @@ export type NewWorkInput = WorkInput & { edition: EditionInput };
 
 const isLanguage = (v: unknown): v is Language => LANGUAGES.includes(v as Language);
 
-/** Accepts ISBN-10 or ISBN-13 with hyphens or spaces and checks the check digit. */
+/** Accepts ISBN-10 or ISBN-13 with hyphens or spaces, checks the check digit, and always returns the 13-digit form. */
 export function normalizeIsbn(value: unknown): string | null {
   const text = optionalText(value, "isbn", 20);
   if (!text) return null;
   const s = text.replace(/[\s-]/g, "").toUpperCase();
   const digit = (c: string) => (c === "X" ? 10 : Number(c));
-  const valid13 = /^\d{13}$/.test(s) && [...s].reduce((sum, c, i) => sum + digit(c) * (i % 2 ? 3 : 1), 0) % 10 === 0;
+  const sum13 = (d: string) => [...d].reduce((sum, c, i) => sum + digit(c) * (i % 2 ? 3 : 1), 0) % 10;
+  // Any other prefix is a different kind of product.
+  const valid13 = /^97[89]\d{10}$/.test(s) && sum13(s) === 0;
   const valid10 = /^\d{9}[\dX]$/.test(s) && [...s].reduce((sum, c, i) => sum + digit(c) * (10 - i), 0) % 11 === 0;
   if (!valid13 && !valid10) throw new ValidationError("isbn", "isbn");
-  return s;
+  return valid13 ? s : `978${s.slice(0, 9)}${(10 - sum13(`978${s.slice(0, 9)}`)) % 10}`;
 }
 
 /** Covers are shown straight from the catalogue, so only its addresses are accepted. */

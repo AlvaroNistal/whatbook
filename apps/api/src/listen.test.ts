@@ -6,7 +6,7 @@ import { setup as start } from "./testing.js";
 
 const answer = (patch: object = {}) => ({
   nickname: "Lola", age: 5, languages: { es: { exposure: "dominant", reading: "starting" }, en: { exposure: "regular", reading: null } },
-  interests: ["animals", "space"], styles: ["humour"], books: [{ title: "El grúfalo", author: null, language: "es" }], authors: [], notes: null, ...patch,
+  interests: ["animals", "space"], styles: ["humour"], avoid: ["scary"], books: [{ title: "El grúfalo", author: null, language: "es" }], authors: [], notes: null, ...patch,
 });
 
 async function setup({ text = "Se llama Lola", result = answer() as object, familyLimit = 15 } = {}) {

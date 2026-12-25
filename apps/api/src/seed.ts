@@ -1,4 +1,4 @@
-import { parseChildInput, parseEditionInput, parseWorkInput, TRAITS, type BookDna, type Language, type Theme, type Topic } from "@whatbook/shared";
+import { birthYearFor, parseChildInput, parseEditionInput, parseWorkInput, TRAITS, type BookDna, type Language, type Theme, type Topic } from "@whatbook/shared";
 import type { ChildStore } from "./children.js";
 import type { NewWork, WorkStore } from "./works.js";
 
@@ -77,15 +77,14 @@ export async function seedSample(works: WorkStore, children: ChildStore): Promis
   const ids = await works.addAll(list);
   const favourites = (...titles: string[]) => titles.map((t) => ids[list.findIndex((w) => w.editions[0].title === t)]);
   const languages = { es: { exposure: "dominant", reading: "starting" }, en: { exposure: "regular", reading: "notYet" } };
-  const year = new Date().getFullYear();
   await children.create(parseChildInput({
-    nickname: "Leo", birthYear: year - 6, languages,
+    nickname: "Leo", birthYear: birthYearFor(6), languages,
     interests: ["animals", "dinosaurs", "science"], styles: ["adventure", "humour"],
     favouriteWorkIds: favourites("El grúfalo", "Vamos a cazar un oso", "Daniela pirata"),
     favouriteAuthors: ["Julia Donaldson"],
   }));
   await children.create(parseChildInput({
-    nickname: "Grace", birthYear: year - 5, languages,
+    nickname: "Grace", birthYear: birthYearFor(5), languages,
     interests: ["animals", "colours"], styles: ["humour", "visual"],
     favouriteWorkIds: favourites("Elmer", "¿De qué color es un beso?", "Perdido y encontrado"),
   }));

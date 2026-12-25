@@ -137,3 +137,40 @@ test("expired sessions stop working, and updating the database twice is safe", a
   await db.prepare("UPDATE sessions SET expires_at = '2020-01-01'").run();
   assert.equal((await a.send("/api/works")).body.code, "login");
 });
+
+test("after the privacy text changes, a family can still leave with its data, and gets no books again", async () => {
+  const { family, db } = await setup();
+  const a = await family("Uno", true);
+  const [first] = (await a.send("/api/works")).body;
+  await a.send(`/api/works/${first.id}`, "DELETE");
+  await db.prepare("UPDATE families SET consent_version = 1").run();
+  assert.deepEqual((await a.send("/api/session")).body.family.returning, true);
+  assert.equal((await a.send("/api/works")).body.code, "consent");
+  assert.equal((await a.send("/api/export")).body.books.length, 27);
+  await Promise.all([1, 2].map(() => a.send("/api/consent", "POST", { accept: true })));
+  assert.equal((await a.send("/api/works")).body.length, 27);
+  await db.prepare("UPDATE families SET consent_version = 1").run();
+  assert.equal((await a.send("/api/family", "DELETE")).status, 204);
+});
+
+test("accepting twice at once adds the starting books once", async () => {
+  const { client, accounts, login } = await setup();
+  const send = client(await login(await accounts.create("Uno")));
+  await Promise.all([1, 2, 3].map(() => send("/api/consent", "POST", { accept: true })));
+  assert.equal((await send("/api/works")).body.length, 28);
+});
+
+test("sending the same thing again does not create it twice, nor reach another family's", async () => {
+  const { family } = await setup();
+  const [a, b] = [await family("Uno"), await family("Dos")];
+  const id = crypto.randomUUID();
+  const book = { id, edition: { title: "Elmer", language: "es" } };
+  for (let i = 0; i < 2; i++) {
+    assert.equal((await a.send("/api/children", "POST", { ...child("Leo"), id })).body.id, id);
+    assert.equal((await a.send("/api/works", "POST", book)).body.id, id);
+  }
+  assert.deepEqual([(await a.send("/api/children")).body.length, (await a.send("/api/works")).body.length], [1, 1]);
+  assert.ok((await b.send("/api/works", "POST", book)).status >= 400);
+  assert.equal((await a.send("/api/works", "POST", { ...book, id: "x" })).body.field, "id");
+  assert.equal((await a.send(`/api/works/${id}`)).body.editions.length, 1);
+});

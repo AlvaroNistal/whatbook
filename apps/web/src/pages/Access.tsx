@@ -1,6 +1,8 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { api, ApiError } from "../api";
+import { ErrorNote } from "../components/ErrorNote";
+import { forgetDrafts } from "../draft";
 import { useI18n } from "../i18n";
 import { useSession } from "../session";
 
@@ -25,18 +27,38 @@ export function Enter() {
   const [link] = useState(() => window.location.hash.slice(1));
   const [error, setError] = useState<ApiError | null>(null);
 
+  const enter = useCallback(async () => {
+    setError(null);
+    // Keep the secret out of the browser history once it has been used, or is known to be wrong.
+    const forget = () => window.history.replaceState(window.history.state, "", window.location.pathname);
+    try {
+      await api.login(link);
+      forget();
+      await refresh();
+      navigate("/", { replace: true });
+    } catch (err) {
+      const failure = toError(err);
+      if (failure.code === "link") forget();
+      setError(failure);
+    }
+  }, [link]);
   useEffect(() => {
-    // Keep the secret out of the browser history.
-    window.history.replaceState(window.history.state, "", window.location.pathname);
-    api.login(link).then(refresh).then(() => navigate("/", { replace: true }), (err) => setError(toError(err)));
-  }, []);
+    enter();
+  }, [enter]);
 
-  return error ? <p className="error" role="alert">{t.errors[error.code]}</p> : <p className="muted">{t.access.entering}</p>;
+  if (!error) return <p className="muted">{t.access.entering}</p>;
+  return (
+    <>
+      <ErrorNote error={error} />
+      {error.code !== "link" && <button className="primary" onClick={enter}>{t.retry}</button>}
+    </>
+  );
 }
 
 export function Consent() {
   const { t } = useI18n();
-  const { refresh } = useSession();
+  const { session, refresh } = useSession();
+  const returning = session?.family?.returning ?? false;
   const [accepted, setAccepted] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<ApiError | null>(null);
@@ -54,16 +76,18 @@ export function Consent() {
 
   return (
     <section className="prose">
-      <h1>{t.consent.title}</h1>
-      <p>{t.consent.intro}</p>
+      <h1>{returning ? t.consent.changed : t.consent.title}</h1>
+      <p>{returning ? t.consent.changedIntro : t.consent.intro}</p>
       <ul>{t.consent.points.map((p) => <li key={p}>{p}</li>)}</ul>
       <p><Link to="/privacidad">{t.consent.more}</Link></p>
       <label className="check">
         <input type="checkbox" checked={accepted} onChange={(e) => setAccepted(e.target.checked)} />
         <span>{t.consent.accept}</span>
       </label>
-      {error && <p className="error" role="alert">{t.errors[error.code]}</p>}
+      <ErrorNote error={error} />
       <button className="primary" disabled={!accepted || saving} onClick={accept}>{saving ? t.form.saving : t.consent.start}</button>
+      {/* Saying no must not stand between a family and its data. */}
+      {returning && <YourData />}
     </section>
   );
 }
@@ -98,6 +122,7 @@ export function YourData() {
   const run = (action: () => Promise<unknown>) => action().then(() => setError(null), (err) => setError(toError(err)));
   const leave = async (action: () => Promise<unknown>) => {
     await action();
+    forgetDrafts();
     await refresh();
     navigate("/", { replace: true });
   };
@@ -106,7 +131,7 @@ export function YourData() {
     <section className="danger-zone">
       <h2>{t.data.title}</h2>
       <p className="muted">{t.data.hint} <Link to="/privacidad">{t.privacy.title}</Link></p>
-      {error && <p className="error" role="alert">{t.errors[error.code]}</p>}
+      <ErrorNote error={error} />
       <div className="actions">
         <a className="button" href="/api/export" download="whatbook.json">{t.data.download}</a>
         <button onClick={() => run(() => leave(api.logout))}>{t.data.logout}</button>

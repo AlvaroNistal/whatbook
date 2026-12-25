@@ -1,10 +1,11 @@
 import { useEffect, useState } from "react";
-import { Link, useNavigate, useParams } from "react-router-dom";
+import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
 import { primaryEdition, type Edition, type Work } from "@whatbook/shared";
 import { api, ApiError } from "../api";
 import { Cover } from "../components/Cover";
 import { editionDraft, EditionFields, FormCard, toEditionInput, toWorkInput, workDraft, WorkFields } from "../components/Forms";
 import { Dna } from "../components/Dna";
+import { ErrorNote } from "../components/ErrorNote";
 import { useI18n } from "../i18n";
 
 type Editing = { kind: "work" } | { kind: "edition"; edition?: Edition } | null;
@@ -21,7 +22,8 @@ export function BookPage() {
     api.getWork(id).then(setWork, setError);
   }, [id]);
 
-  const back = <Link className="back" to="/biblioteca">← {t.library.back}</Link>;
+  const from: string | undefined = useLocation().state?.from;
+  const back = <Link className="back" to={from ?? "/biblioteca"}>← {from ? t.discover.back : t.library.back}</Link>;
   if (error && !work) {
     return <>{back}<p className="error" role="alert">{error.code === "notFound" ? t.library.notFound : t.errors[error.code]}</p></>;
   }
@@ -51,7 +53,7 @@ export function BookPage() {
         </div>
       </div>
 
-      {error && <p className="error" role="alert">{t.errors[error.code]}</p>}
+      <ErrorNote error={error} />
 
       {editing?.kind === "work" && <EditWork work={work} onDone={done} onCancel={() => setEditing(null)} />}
 

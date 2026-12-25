@@ -37,7 +37,7 @@ const workStore = {
       .sort((a, b) => primaryEdition(a).title.localeCompare(primaryEdition(b).title, "es"))
       .map(copy),
   get: (i: string) => (works.has(i) ? copy(works.get(i)!) : null),
-  create: ({ edition, ...w }: any) => copy(works.get(workStore.addAll([{ ...w, editions: [edition] }])[0])!),
+  create: ({ edition, ...w }: any, i: string) => works.has(i) ? copy(works.get(i)!) : copy(works.get(workStore.addAll([{ ...w, editions: [edition] }])[0])!),
   addAll: (list: any[]): string[] =>
     list.map((w) => {
       const i = id();
@@ -84,7 +84,7 @@ const childStore = {
 };
 await seedSample(workStore as never, childStore as never);
 /** Always the same sample family, already logged in. */
-const accounts = { bySession: async () => ({ id: "sample", name: "Ejemplo", consented: true }) };
+const accounts = { bySession: async () => ({ id: "sample", name: "Ejemplo", consented: true, returning: false }) };
 // The preview cannot reach outside sites, so search covers a few real results saved from Open Library.
 const lookup = async (query: string) => {
   const words = fold(query).replace(/[^\p{L}\p{N}\s]/gu, "").split(/\s+/);
@@ -98,12 +98,12 @@ const heard = [
   {
     text: "Se llama Lola y tiene cinco años. En casa hablamos español y en el cole le hablan inglés todos los días. Le encantan los animales y todo lo del espacio. Su favorito es El grúfalo, y también El pez arcoíris.",
     nickname: "Lola", age: 5, languages: { es: { exposure: "dominant", reading: null }, en: { exposure: "regular", reading: null } },
-    interests: ["animals", "space"], styles: [], books: [{ title: "El grúfalo", author: null, language: "es" }, { title: "El pez arcoíris", author: null, language: "es" }], authors: [], notes: null,
+    interests: ["animals", "space"], styles: [], avoid: [], books: [{ title: "El grúfalo", author: null, language: "es" }, { title: "El pez arcoíris", author: null, language: "es" }], authors: [], notes: null,
   },
   {
     text: "Está empezando a leer en español, en inglés todavía no. Le gustan los cuentos que hacen reír y los que riman, y mejor sin nada de miedo por la noche.",
     nickname: null, age: null, languages: { es: { ...nobody, reading: "starting" }, en: { ...nobody, reading: "notYet" } },
-    interests: [], styles: ["humour", "rhyme"], books: [], authors: [], notes: "Mejor sin cuentos de miedo por la noche",
+    interests: [], styles: ["humour", "rhyme"], avoid: ["scary"], books: [], authors: [], notes: null,
   },
 ];
 let turn = 0;

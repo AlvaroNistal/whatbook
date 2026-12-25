@@ -61,3 +61,36 @@ test("retries a dropped connection and tells failure from no result", async () =
   await assert.rejects(setup({ ol: [dropped], google: [dropped] }).lookup("nada"), { code: "lookup" });
   await assert.rejects(setup({ ol: [{}] }).lookup("9788469667720"), { code: "isbn" });
 });
+
+test("a mistake in the catalogue does not stop a book from being added", async () => {
+  const { lookup } = setup({ ol: [docs({ title: "x".repeat(300), language: ["spa"], isbn: ["9788469667720"] })] });
+  const [book] = await lookup("algo raro");
+  assert.deepEqual([book.title.length, book.isbn], [200, null]);
+});
+
+test("says that it could not look, rather than that the book does not exist", async () => {
+  const { lookup } = setup({ ol: [new Error("down")], google: [{ items: [] }] }, "secret");
+  await assert.rejects(lookup("elmer"), { code: "lookup" });
+});
+
+test("puts what the parent typed first, and drops what has nothing to do with it", async () => {
+  const doc = (title: string, author: string | null, language: string, edition_count = 1) =>
+    ({ ...(author && { author_name: [author] }), edition_count, editions: { docs: [{ title, language: [language] }] } });
+  const { lookup, calls } = setup({ ol: [{ docs: [
+    doc("Dog Man and Cat Kid", "Dav Pilkey", "eng"), doc("Something Else", "Nobody", "eng"), doc("Dog Man", null, "eng"),
+    doc("Dog man", "Dav Pilkey", "eng", 9), doc("Dog Man", "Dav Pilkey", "eng"),
+  ] }] });
+  assert.deepEqual((await lookup("dog man")).map((b) => [b.title, b.author]),
+    [["Dog man", "Dav Pilkey"], ["Dog Man", null], ["Dog Man and Cat Kid", "Dav Pilkey"]]);
+  assert.equal(calls.length, 1);
+});
+
+test("does not trust a language that contradicts the title", async () => {
+  const { lookup } = setup({ ol: [docs({ title: "Vamos a cazar un oso", language: ["eng"] })] });
+  assert.equal((await lookup("vamos a cazar un oso"))[0].language, null);
+});
+
+test("asks the second catalogue too when a typo leaves the first without a good match", async () => {
+  const { lookup } = setup({ ol: [docs({ title: "Otra cosa" })], google: [{ items: [volume] }] }, "secret");
+  assert.ok((await lookup("elmmer")).some((b) => b.title === "Elmer"));
+});

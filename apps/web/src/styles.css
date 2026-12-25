@@ -262,3 +262,13 @@ input.big { font-family: var(--serif); font-size: 1.8rem; padding: 16px; text-al
 @keyframes bob { from { opacity: 0.25; } to { transform: translateY(-5px); } }
 @media (prefers-reduced-motion: reduce) { .thinking i { animation: none; } .mic { transition: none; } }
 @media (max-width: 700px) { .builder-bar { bottom: calc(66px + env(safe-area-inset-bottom)); } }
+
+/* Under 16px, iPhones zoom in when a field takes the focus. */
+input, select, textarea { font-size: max(16px, 1em); }
+button, input[type="range"] { touch-action: manipulation; }
+.question:focus { outline: none; }
+.mic-area { position: sticky; bottom: 0; z-index: 4; padding: 14px 0 6px; margin: 0; background: linear-gradient(transparent, var(--paper) 14px); }
+.mic-area .mic { width: 88px; height: 88px; } .mic-area p { margin-top: 10px; }
+@media (max-width: 700px) { .mic-area { bottom: calc(54px + env(safe-area-inset-bottom)); } }
+.scanned .ask-title { flex: 1 1 100%; }
+.hint { display: block; margin: 2px 0 6px; }

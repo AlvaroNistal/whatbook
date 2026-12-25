@@ -1,15 +1,14 @@
 import { useEffect, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
-import { LANGUAGES, primaryEdition, summarizeFavourites, type Child } from "@whatbook/shared";
+import { ageOf, LANGUAGES, primaryEdition, summarizeFavourites } from "@whatbook/shared";
 import { api, ApiError } from "../api";
 import { Pills } from "../components/Choices";
 import { Cover } from "../components/Cover";
 import { History } from "../components/History";
 import { ProfileBuilder } from "../components/ProfileBuilder";
+import { ErrorNote } from "../components/ErrorNote";
 import { useI18n } from "../i18n";
 import { YourData } from "./Access";
-
-const ageOf = (child: Child) => new Date().getFullYear() - child.birthYear;
 
 function useLoad<T>(load: () => Promise<T>, key: string) {
   const [data, setData] = useState<T | null>(null);
@@ -36,7 +35,7 @@ export function Family() {
         <h1>{t.family.title}</h1>
         <Link className="button primary" to="/familia/nuevo">{t.family.add}</Link>
       </div>
-      {error && <p className="error" role="alert">{t.errors[error.code]}</p>}
+      <ErrorNote error={error} />
       {!children ? (
         !error && <p className="muted">{t.loading}</p>
       ) : children.length === 0 ? (
@@ -63,6 +62,7 @@ export function Family() {
 }
 
 export function NewChild() {
+  const [newId] = useState(() => crypto.randomUUID());
   const navigate = useNavigate();
   const { data: works, error } = useLoad(() => api.listWorks(""), "new-child");
   const { t } = useI18n();
@@ -72,7 +72,7 @@ export function NewChild() {
       works={works}
       onCancel={() => navigate("/familia")}
       onSave={async (input) => {
-        const saved = await api.createChild(input);
+        const saved = await api.createChild({ ...input, id: newId });
         navigate(`/familia/${saved.id}`, { replace: true });
       }}
     />
@@ -102,7 +102,9 @@ export function ChildPage() {
         works={works}
         onCancel={() => setEditing(false)}
         onSave={async (input) => {
-          setData([await api.updateChild(child.id, input), works]);
+          const saved = await api.updateChild(child.id, input);
+          // New favourites may have added books.
+          setData([saved, await api.listWorks("").catch(() => works)]);
           setEditing(false);
         }}
       />
@@ -110,6 +112,7 @@ export function ChildPage() {
   }
 
   const favourites = works.filter((w) => child.favouriteWorkIds.includes(w.id));
+  const undescribed = favourites.filter((w) => !w.dna);
   const summary = summarizeFavourites(favourites.map((w) => w.dna));
   const shared = [
     ...summary.topics.map((v) => t.topics[v]),
@@ -125,7 +128,7 @@ export function ChildPage() {
         <button onClick={() => setEditing(true)}>{t.family.edit}</button>
       </div>
       <p className="muted">{t.family.age(ageOf(child))}</p>
-      {error && <p className="error" role="alert">{t.errors[error.code]}</p>}
+      <ErrorNote error={error} />
 
       <h2>{t.family.languages}</h2>
       <div className="row">
@@ -144,6 +147,10 @@ export function ChildPage() {
       <Pills items={child.interests.map((v) => t.topics[v])} />
       <h2>{t.family.styles}</h2>
       <Pills items={child.styles.map((v) => t.traits[v])} />
+
+      {child.avoid && child.avoid.length > 0 && (
+        <><h2>{t.build.avoid}</h2><Pills items={child.avoid.map((v) => (v === "scary" ? t.build.scary : t.topics[v]))} /></>
+      )}
 
       <h2>{t.family.favourites}</h2>
       {favourites.length === 0 ? (
@@ -165,6 +172,11 @@ export function ChildPage() {
       )}
 
       <h2>{t.family.pattern}</h2>
+      {undescribed.length > 0 && (
+        <p className="muted">
+          {t.family.undescribed} {undescribed.map((w, i) => <span key={w.id}>{i > 0 && ", "}<Link to={`/biblioteca/${w.id}`}>{primaryEdition(w).title}</Link></span>)}
+        </p>
+      )}
       {summary.books < 2 ? <p className="muted">{t.family.needMore}</p> : shared.length ? <Pills items={shared} /> : <p className="muted">{t.family.noPattern}</p>}
 
       {child.favouriteAuthors.length > 0 && <><h2>{t.family.authors}</h2><p>{child.favouriteAuthors.join(", ")}</p></>}

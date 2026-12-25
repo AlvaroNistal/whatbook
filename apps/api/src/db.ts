@@ -72,6 +72,8 @@ const MIGRATIONS: string[][] = [
     `CREATE INDEX ai_calls_at_idx ON ai_calls (at)`,
     `CREATE INDEX ai_calls_family_idx ON ai_calls (family_id)`,
   ],
+  // Keys used to be readable titles; now they are hashes. These are only saved answers, so they can go.
+  ["DELETE FROM ai_books"],
 ];
 
 /** Brings the database up to date. Each version is applied whole or not at all, even if two requests race. */

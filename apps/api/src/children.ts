@@ -1,4 +1,4 @@
-import { applyFeedback, type Child, type ChildInput, type Feedback, type FeedbackPatch } from "@whatbook/shared";
+import { type Child, type ChildInput, type Feedback, type FeedbackPatch } from "@whatbook/shared";
 import type { Database } from "./db.js";
 
 type ChildRow = { id: string; data: string };
@@ -25,8 +25,9 @@ export function createChildStore(db: Database, familyId: string) {
       const row = await db.prepare("SELECT id, data FROM children WHERE id = ? AND family_id = ?").bind(id, familyId).first<ChildRow>();
       return row && toChild(row);
     },
-    async create(input: ChildInput): Promise<Child> {
-      const id = crypto.randomUUID();
+    async create(input: ChildInput, id: string = crypto.randomUUID()): Promise<Child> {
+      const existing = await store.get(id);
+      if (existing) return existing;
       await db.prepare("INSERT INTO children (id, family_id, data) VALUES (?, ?, ?)").bind(id, familyId, JSON.stringify(input)).run();
       return { id, ...input };
     },
@@ -45,14 +46,22 @@ export function createChildStore(db: Database, familyId: string) {
     },
     /** The caller has already checked that the child and the book belong to this family. */
     async setFeedback(childId: string, workId: string, patch: FeedbackPatch): Promise<Feedback> {
-      const row = await db.prepare("SELECT * FROM feedback WHERE child_id = ? AND work_id = ?").bind(childId, workId).first<FeedbackRow>();
-      const next = applyFeedback(childId, workId, row ? toFeedback(row) : undefined, patch);
-      await db.prepare(
-        `INSERT INTO feedback (child_id, work_id, saved, dismissed, dismiss_reason, rating) VALUES (?, ?, ?, ?, ?, ?)
-         ON CONFLICT (child_id, work_id) DO UPDATE SET saved = excluded.saved, dismissed = excluded.dismissed,
-           dismiss_reason = excluded.dismiss_reason, rating = excluded.rating`,
-      ).bind(childId, workId, next.saved ? 1 : 0, next.dismissed ? 1 : 0, next.dismissReason, next.rating).run();
-      return next;
+      const flag = (v: boolean | undefined) => (v === undefined ? null : v ? 1 : 0);
+      // Only what changed is written, so that two answers at once both count. Same rules as applyFeedback.
+      const row = await db.prepare(
+        `INSERT INTO feedback (child_id, work_id, saved, dismissed, dismiss_reason, rating)
+         VALUES (?1, ?2, coalesce(?3, 0), coalesce(?4, 0), CASE WHEN ?4 = 1 THEN ?5 END, ?7)
+         ON CONFLICT (child_id, work_id) DO UPDATE SET
+           saved = coalesce(?3, saved),
+           dismissed = coalesce(?4, dismissed),
+           dismiss_reason = CASE WHEN coalesce(?4, dismissed) = 1 THEN CASE WHEN ?6 = 1 THEN ?5 ELSE dismiss_reason END END,
+           rating = CASE WHEN ?8 = 1 THEN ?7 ELSE rating END
+         RETURNING *`,
+      ).bind(
+        childId, workId, flag(patch.saved), flag(patch.dismissed),
+        patch.dismissReason ?? null, flag(patch.dismissReason !== undefined), patch.rating ?? null, flag(patch.rating !== undefined),
+      ).first<FeedbackRow>();
+      return toFeedback(row!);
     },
     async forgetWork(workId: string): Promise<void> {
       for (const { id, ...child } of await store.list()) {

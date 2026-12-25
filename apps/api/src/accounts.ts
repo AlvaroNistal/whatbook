@@ -8,8 +8,10 @@ export interface Family {
   id: string;
   name: string;
   consented: boolean;
+  /** Has accepted an earlier privacy text, so there may be data to take away or delete. */
+  returning: boolean;
 }
-export interface FamilySummary extends Family {
+export interface FamilySummary extends Omit<Family, "returning"> {
   createdAt: string;
 }
 
@@ -26,7 +28,7 @@ export async function hash(token: string): Promise<string> {
 }
 
 type Row = { id: string; name: string; consent_version: number | null; created_at: string };
-const toFamily = (r: Row): Family => ({ id: r.id, name: r.name, consented: r.consent_version === CONSENT_VERSION });
+const toFamily = (r: Row): Family => ({ id: r.id, name: r.name, consented: r.consent_version === CONSENT_VERSION, returning: r.consent_version !== null && r.consent_version !== CONSENT_VERSION });
 
 export function createAccounts(db: Database) {
   return {
@@ -39,7 +41,7 @@ export function createAccounts(db: Database) {
 
     async list(): Promise<FamilySummary[]> {
       const { results } = await db.prepare("SELECT * FROM families ORDER BY created_at").all<Row>();
-      return results.map((r) => ({ ...toFamily(r), createdAt: r.created_at }));
+      return results.map((r) => ({ id: r.id, name: r.name, consented: toFamily(r).consented, createdAt: r.created_at }));
     },
 
     /** Replaces a family's link and logs out every device that used the old one. Null if there is no such family. */
@@ -83,9 +85,15 @@ export function createAccounts(db: Database) {
       await db.prepare("DELETE FROM sessions WHERE hash = ?").bind(await hash(session)).run();
     },
 
-    async consent(id: string): Promise<void> {
-      await db.prepare("UPDATE families SET consent_version = ?, consented_at = ? WHERE id = ?")
+    /** Returns whether this call was the one that recorded it, so that two taps count once. */
+    async consent(id: string): Promise<boolean> {
+      const { meta } = await db.prepare("UPDATE families SET consent_version = ?1, consented_at = ?2 WHERE id = ?3 AND consent_version IS NOT ?1")
         .bind(CONSENT_VERSION, new Date().toISOString(), id).run();
+      return meta.changes > 0;
+    },
+
+    async consentedAt(id: string): Promise<string | null> {
+      return db.prepare("SELECT consented_at FROM families WHERE id = ?").bind(id).first<string>("consented_at");
     },
   };
 }

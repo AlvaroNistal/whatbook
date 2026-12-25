@@ -1,6 +1,9 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { buildFeed, parseDna, summarizeFavourites, type Child, type DismissReason, type Section, type Work } from "@whatbook/shared";
+import {
+  ageOf, bestMatch, birthYearFor, buildFeed, normalizeIsbn, parseDna, summarizeFavourites, yearNow,
+  type Child, type DismissReason, type Section, type Work,
+} from "@whatbook/shared";
 import { seedSample } from "./seed.js";
 import { setup as start } from "./testing.js";
 
@@ -200,4 +203,77 @@ test("learns from the reason a suggestion was dismissed", async () => {
   const english = await inEnglish();
   for (const title of ["The Cat in the Hat", "Green Eggs and Ham", "There’s No Place Like Space!"]) await dismiss(title, "languageEn");
   assert.ok((await inEnglish()) < english, "fewer books in English");
+});
+
+test("two deletes at once still leave an edition, and two answers at once both count", async () => {
+  const { send } = await (await start()).family();
+  const work = await addWork(send, "Elmer");
+  const { editions } = (await send(`/api/works/${work.id}/editions`, "POST", { title: "Elmer", language: "en" })).body as Work;
+  await Promise.all(editions.map((e) => send(`/api/works/${work.id}/editions/${e.id}`, "DELETE")));
+  assert.equal(((await send(`/api/works/${work.id}`)).body as Work).editions.length, 1);
+
+  const kid = (await send("/api/children", "POST", { nickname: "Leo", birthYear: birthYearFor(5), languages })).body as Child;
+  const put = (body: unknown) => send(`/api/children/${kid.id}/feedback/${work.id}`, "PUT", body);
+  await Promise.all([put({ saved: true }), put({ rating: "loved" }), put({ dismissed: true, dismissReason: "topic" })]);
+  const [saved] = (await send("/api/feedback")).body;
+  assert.deepEqual([saved.saved, saved.rating, saved.dismissReason], [true, "loved", "topic"]);
+  assert.equal((await put({ dismissed: false })).body.dismissReason, null);
+});
+
+test("a search with a straight apostrophe finds a curly one", async () => {
+  const app = await setup();
+  await addWork(app, "We’re Going on a Bear Hunt");
+  assert.equal((await titles(app, "we're going")).length, 1);
+});
+
+test("keeps the promises made to parents", async () => {
+  const { works } = await sample();
+  const library = await works.list();
+  const kid = (extra: Partial<Child>): Child => ({
+    id: "k", nickname: "Ana", birthYear: birthYearFor(4), languages: languages as Child["languages"],
+    interests: [], styles: [], avoid: [], favouriteWorkIds: [], favouriteAuthors: [], notes: null, ...extra,
+  });
+  const feed = (extra: Partial<Child>) => buildFeed(kid(extra), library, []);
+  const books = (sections: Section[]) => sections.flatMap((s) => s.items).map((i) => library.find((w) => w.id === i.workId)!);
+
+  const open = books(feed({ interests: ["animals", "nature"], styles: ["adventure", "humour"] }));
+  assert.ok(open.some((w) => w.dna!.traits.intensity >= 2));
+  const calm = books(feed({ interests: ["nature"], styles: ["adventure", "humour"], avoid: ["scary", "animals"] }));
+  assert.ok(calm.length && calm.every((w) => w.dna!.traits.intensity < 2 && !w.dna!.topics.includes("animals")));
+
+  const empty = feed({});
+  assert.ok(empty[0].key === "start" && !empty.some((s) => s.key === "fresh"), "nothing is 'different' before we know anything");
+  assert.ok(books(empty.slice(0, 1)).every((w) => w.ageMin! <= 4 && w.ageMax! >= 4));
+
+  const byAuthor = feed({ favouriteAuthors: ["donaldson"] }).find((s) => s.key === "forYou")!;
+  assert.ok(byAuthor.items[0].because[0].reasons.some((r) => r.kind === "author"), "a surname is enough");
+
+  const elmer = library.find((w) => w.editions.some((e) => e.title === "Elmer"))!;
+  const both = { ...elmer, editions: (["es", "en"] as const).map((language) => ({ ...elmer.editions[0], id: language, language, owned: language === "es" })) };
+  const again = buildFeed(kid({ favouriteWorkIds: [elmer.id] }), [both], []);
+  assert.deepEqual(again.map((s) => [s.key, s.items[0].editionId]), [["translation", "en"]], "a favourite is offered in the other language");
+});
+
+test("children do not all have a birthday on 1 January", () => {
+  const born = birthYearFor(5, yearNow(new Date(2026, 11, 25)));
+  assert.equal(ageOf({ birthYear: born }, yearNow(new Date(2027, 0, 2))), 5);
+  assert.equal(ageOf({ birthYear: born }, yearNow(new Date(2027, 11, 25))), 6);
+  for (let age = 0; age <= 18; age++) assert.equal(ageOf({ birthYear: birthYearFor(age) }), age);
+});
+
+test("matches titles the way parents write them", () => {
+  const list = [{ title: "The Gruffalo", author: "Julia Donaldson", language: "en" as const, coverUrl: null }, { title: "Elmer", author: "David McKee", language: "es" as const, coverUrl: null }];
+  assert.equal(bestMatch({ title: "Gruffalo", author: null, language: null }, list), list[0]);
+  assert.equal(bestMatch({ title: "Elmer", author: "Someone Else", language: null }, list), null);
+  assert.equal(normalizeIsbn("0-333-71093-2"), "9780333710937");
+  assert.throws(() => normalizeIsbn("4006381333931"));
+});
+
+test("a search leads with the book we know, with its author", async () => {
+  const found = [
+    { title: "Where the Wild Things Are", author: "Someone Else" }, { title: "Where the wild things are", author: null },
+  ].map((b) => ({ source: "openLibrary" as const, language: "en" as const, publisher: null, isbn: null, coverUrl: null, ...b }));
+  const { send } = await (await start({ lookup: async () => found })).family("Uno", true);
+  const { body } = await send("/api/lookup?q=x");
+  assert.deepEqual(body.map((b: any) => [b.author, b.workId !== null]), [["Maurice Sendak", true], ["Someone Else", false]]);
 });

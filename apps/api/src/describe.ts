@@ -1,4 +1,5 @@
-import { fold, FORMATS, GENRES, parseDna, THEMES, TOPICS, TRAITS, ValidationError, type BookDna, type Trait, type Work } from "@whatbook/shared";
+import { FORMATS, GENRES, parseDna, THEMES, TOPICS, TRAITS, ValidationError, words, type BookDna, type Trait, type Work } from "@whatbook/shared";
+import { hash } from "./accounts.js";
 import type { Database } from "./db.js";
 import { object, type Ask } from "./openai.js";
 
@@ -36,16 +37,11 @@ const SCHEMA = object({
 
 export function createDescribe(db: Database, model: Ask): Describe {
   /** Null means the model does not know the book. */
-  async function ask(work: Work, familyId: string): Promise<BookDna | null> {
+  async function ask(input: string, familyId: string): Promise<BookDna | null> {
     const answer = await model({
       name: "book_dna",
       instructions: INSTRUCTIONS,
-      // Only public facts about the book are sent: nothing about the family, its notes or its children.
-      input: JSON.stringify({
-        titles: work.editions.map((e) => ({ title: e.title, language: e.language })),
-        author: work.author,
-        illustrator: work.illustrator,
-      }),
+      input,
       schema: SCHEMA,
       maxOutputTokens: 3000,
     }, familyId);
@@ -59,15 +55,22 @@ export function createDescribe(db: Database, model: Ask): Describe {
   }
 
   return async (work, familyId) => {
-    const keys = work.editions.map((e) => fold(`${e.title}|${work.author ?? ""}`));
-    const { results } = await db.prepare("SELECT dna FROM ai_books WHERE key IN (SELECT value FROM json_each(?)) ORDER BY dna IS NULL")
-      .bind(JSON.stringify(keys)).all<{ dna: string | null }>();
+    // Only facts about the book are sent: nothing about the family, its notes or its children.
+    const facts = {
+      titles: work.editions.map((e) => ({ title: e.title, language: e.language })),
+      author: work.author,
+      illustrator: work.illustrator,
+    };
+    // Shared by all families, so an answer only counts for exactly the same question, and what they typed is not readable.
+    const key = await hash(JSON.stringify([
+      facts.titles.map((t) => `${t.language} ${words(t.title)}`).sort(), words(work.author ?? ""), words(work.illustrator ?? ""),
+    ]));
+    const saved = await db.prepare("SELECT dna FROM ai_books WHERE key = ?").bind(key).first<{ dna: string | null }>();
     // A row with no DNA means we asked before and the model did not know the book.
-    let result: BookDna | null = results[0]?.dna ? JSON.parse(results[0].dna) : null;
-    if (!results.length) {
-      result = await ask(work, familyId);
-      await db.prepare("INSERT OR REPLACE INTO ai_books (key, dna) SELECT value, ? FROM json_each(?)")
-        .bind(result && JSON.stringify(result), JSON.stringify(keys)).run();
+    let result: BookDna | null = saved?.dna ? JSON.parse(saved.dna) : null;
+    if (!saved) {
+      result = await ask(JSON.stringify(facts), familyId);
+      await db.prepare("INSERT OR REPLACE INTO ai_books (key, dna) VALUES (?, ?)").bind(key, result && JSON.stringify(result)).run();
     }
     if (!result) throw new ValidationError("aiUnknown");
     return result;

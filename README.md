@@ -64,6 +64,9 @@ and credits still need checking against a catalogue. The sample children Leo and
 
 ## Recommendations
 
+What a parent asks to avoid (`avoid`) and languages a child has no contact with are strict filters, never weighed
+against anything else. Notes are for the family only and do not affect recommendations.
+
 Rule-based, in `packages/shared/src/recommend.ts`; the scoring uses no AI model. It scores Book DNA
 against a child's interests, story tastes, favourites, favourite authors and ratings, and only
 states a reason when the data supports it. Owning a book does not count as liking it.
@@ -110,7 +113,7 @@ Everything except `/api/health`, `/api/session` and `/api/admin` needs a logged-
 
 - `GET|POST|DELETE /api/session`, `POST /api/consent`, `GET /api/export`, `DELETE /api/family`
 - `GET|POST /api/admin/families`, `POST /api/admin/families/:id/link`, `DELETE /api/admin/families/:id`
-- `GET /api/lookup?q=` ISBN or title search in Open Library, then Google Books
+- `GET /api/lookup?q=` ISBN or title search in Open Library, then Google Books (also asked when a typo leaves no good match); results are re-ranked, because catalogues contain spin-offs, missing authors and wrong languages
 - `GET /api/works?q=` search by title, ISBN, author or illustrator, ignoring accents
 - `POST /api/works`, `GET|PATCH|DELETE /api/works/:id`
 - `GET /api/children/:id/feed`, `GET /api/feed/together`

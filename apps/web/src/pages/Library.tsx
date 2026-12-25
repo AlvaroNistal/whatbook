@@ -4,6 +4,7 @@ import { Link } from "react-router-dom";
 import { LANGUAGES, primaryEdition, type Language, type Work } from "@whatbook/shared";
 import { api, ApiError } from "../api";
 import { Cover } from "../components/Cover";
+import { ErrorNote } from "../components/ErrorNote";
 import { useI18n } from "../i18n";
 
 export function Library() {
@@ -47,7 +48,7 @@ export function Library() {
           </button>
         ))}
       </div>
-      {error && <p className="error" role="alert">{t.errors[error.code]}</p>}
+      <ErrorNote error={error} />
       {!visible ? (
         !error && <p className="muted">{t.loading}</p>
       ) : visible.length === 0 ? (

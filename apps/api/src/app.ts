@@ -2,7 +2,7 @@ import { Hono, type Context } from "hono";
 import { bodyLimit } from "hono/body-limit";
 import { deleteCookie, getCookie, setCookie } from "hono/cookie";
 import {
-  buildFeed, buildTogether, fold, optionalText, parseChildInput, parseEditionInput, parseFeedbackPatch, parseNewWorkInput,
+  bestMatch, buildFeed, buildTogether, optionalText, titleWords, parseChildInput, parseEditionInput, parseFeedbackPatch, parseNewWorkInput,
   parseWorkInput, record, ValidationError, type BookMatch, type ErrorCode,
 } from "@whatbook/shared";
 import { hash, SESSION_DAYS, type Accounts, type Family } from "./accounts.js";
@@ -33,6 +33,9 @@ const STATUS: Partial<Record<ErrorCode, 401 | 403 | 404 | 422 | 429 | 502 | 503>
 };
 const COOKIE = "session";
 const MIN_ADMIN_KEY = 16;
+const MAX_BODY = 200_000;
+/** Taking your data away or deleting it never depends on accepting a new privacy text. */
+const WITHOUT_CONSENT = ["POST /api/consent", "GET /api/export", "DELETE /api/family"];
 
 type Env = { Variables: { family: Family; works: WorkStore; children: ChildStore } };
 
@@ -49,6 +52,10 @@ export function createApp({ accounts, stores, lookup, ai, adminKey, contact }: S
     await next();
     c.header("Cache-Control", "no-store");
   });
+
+  const small = bodyLimit({ maxSize: MAX_BODY, onError: () => { throw new ValidationError("tooLong", "body"); } });
+  // Photos and voice messages have their own limits.
+  app.use("/api/*", (c, next) => (["/api/scan", "/api/listen"].includes(c.req.path) ? next() : small(c, next)));
 
   // Open to everyone.
 
@@ -100,7 +107,7 @@ export function createApp({ accounts, stores, lookup, ai, adminKey, contact }: S
   app.use("/api/*", async (c, next) => {
     const family = await currentFamily(c);
     if (!family) throw new ValidationError("login");
-    if (!family.consented && c.req.path !== "/api/consent") throw new ValidationError("consent");
+    if (!family.consented && !WITHOUT_CONSENT.includes(`${c.req.method} ${c.req.path}`)) throw new ValidationError("consent");
     const { works, children } = stores(family.id);
     c.set("family", family);
     c.set("works", works);
@@ -109,19 +116,19 @@ export function createApp({ accounts, stores, lookup, ai, adminKey, contact }: S
   });
 
   app.post("/api/consent", async (c) => {
-    const { id, consented } = c.var.family;
+    const { id, returning } = c.var.family;
     if (record(await readJson(c.req.raw)).accept !== true) throw new ValidationError("consent");
-    if (!consented) {
-      await accounts.consent(id);
-      // Nothing is stored for a family before this point.
-      if (!(await c.var.works.list()).length) await c.var.works.addAll(starterBooks());
-    }
+    // Nothing is stored for a family before this point.
+    if ((await accounts.consent(id)) && !returning) await c.var.works.addAll(starterBooks());
     return c.body(null, 204);
   });
   app.get("/api/export", async (c) => {
-    const [children, books, feedback] = await Promise.all([c.var.children.list(), c.var.works.list(), c.var.children.feedback()]);
+    const { id, name } = c.var.family;
+    const [children, books, feedback, consentedAt] = await Promise.all([
+      c.var.children.list(), c.var.works.list(), c.var.children.feedback(), accounts.consentedAt(id),
+    ]);
     c.header("Content-Disposition", 'attachment; filename="whatbook.json"');
-    return c.json({ family: c.var.family.name, children, books, feedback });
+    return c.json({ family: name, consentedAt, children, books, feedback });
   });
   app.delete("/api/family", async (c) => {
     await accounts.remove(c.var.family.id);
@@ -163,12 +170,24 @@ export function createApp({ accounts, stores, lookup, ai, adminKey, contact }: S
     if (q.length > 200) throw new ValidationError("tooLong", "q");
     const [works, found] = await Promise.all([c.var.works.list(), lookup(q)]);
     const same = (match: Omit<BookMatch, "workId">) =>
-      works.find((w) => w.editions.some((e) => (e.isbn && e.isbn === match.isbn) || fold(e.title) === fold(match.title)));
-    return c.json(found.map((m): BookMatch => ({ ...m, workId: same(m)?.id ?? null })));
+      works.find((w) => w.editions.some((e) => e.isbn && e.isbn === match.isbn) ||
+        bestMatch({ ...match, language: null }, w.editions.map((e) => ({ ...e, author: w.author }))) !== null);
+    const matches = found.map((m): BookMatch => {
+      const work = same(m);
+      // Catalogues leave out some authors that we do know.
+      return { ...m, author: m.author ?? work?.author ?? null, workId: work?.id ?? null };
+    });
+    // Between books with the same title, the one we know is likelier than a spin-off.
+    const first = titleWords(matches[0]?.title ?? "");
+    const known = (m: BookMatch) => Number(m.workId !== null && titleWords(m.title) === first);
+    return c.json(matches.sort((a, b) => known(b) - known(a)));
   });
 
   app.get("/api/works", async (c) => c.json(await c.var.works.list(c.req.query("q"))));
-  app.post("/api/works", async (c) => c.json(await c.var.works.create(parseNewWorkInput(await readJson(c.req.raw))), 201));
+  app.post("/api/works", async (c) => {
+    const body = await readJson(c.req.raw);
+    return c.json(await c.var.works.create(parseNewWorkInput(body), newId(body)), 201);
+  });
   app.get("/api/works/:id", async (c) => c.json(await findWork(c)));
   app.patch("/api/works/:id", async (c) => {
     const work = await findWork(c);
@@ -203,8 +222,9 @@ export function createApp({ accounts, stores, lookup, ai, adminKey, contact }: S
   app.delete("/api/works/:id/editions/:editionId", async (c) => {
     const { work, edition } = await findEdition(c);
     // A work with no editions would be invisible; delete the whole work instead.
-    if (work.editions.length === 1) throw new ValidationError("lastEdition");
-    return c.json(await c.var.works.removeEdition(work.id, edition.id));
+    const left = await c.var.works.removeEdition(work.id, edition.id);
+    if (!left) throw new ValidationError("lastEdition");
+    return c.json(left);
   });
 
   const findChild = async (c: C) => {
@@ -222,8 +242,9 @@ export function createApp({ accounts, stores, lookup, ai, adminKey, contact }: S
   app.get("/api/children", async (c) => c.json(await c.var.children.list()));
   app.get("/api/children/:id", async (c) => c.json(await findChild(c)));
   app.post("/api/children", async (c) => {
-    const input = parseChildInput(await readJson(c.req.raw));
-    return c.json(await c.var.children.create({ ...input, favouriteWorkIds: await known(c, input.favouriteWorkIds) }), 201);
+    const body = await readJson(c.req.raw);
+    const input = parseChildInput(body);
+    return c.json(await c.var.children.create({ ...input, favouriteWorkIds: await known(c, input.favouriteWorkIds) }, newId(body)), 201);
   });
   app.patch("/api/children/:id", async (c) => {
     const child = await findChild(c);
@@ -252,7 +273,17 @@ export function createApp({ accounts, stores, lookup, ai, adminKey, contact }: S
   return app;
 }
 
+/** Clients may choose the id, so that sending the same thing again after a lost reply does not create it twice. */
+function newId(body: unknown): string {
+  const { id } = record(body);
+  if (id === undefined) return crypto.randomUUID();
+  if (typeof id !== "string" || !/^[\da-f]{8}(-[\da-f]{4}){3}-[\da-f]{12}$/.test(id)) throw new ValidationError("invalid", "id");
+  return id;
+}
+
 async function readJson(req: Request): Promise<unknown> {
+  // Other sites can only send JSON with our permission, which we never give.
+  if (!req.headers.get("Content-Type")?.toLowerCase().startsWith("application/json")) throw new ValidationError("invalid", "body");
   try {
     return await req.json();
   } catch {

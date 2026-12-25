@@ -4,13 +4,15 @@ import {
   Leaf, MessageCircle, Mic, Minus, Moon, Palette, PawPrint, Plus, Rocket, Smile, Sparkles, Sprout, Square, WandSparkles, Waves, X, type LucideIcon,
 } from "lucide-react";
 import {
-  bestMatch, EXPOSURES, fold, LANGUAGES, primaryEdition, READING_LEVELS, STYLES, TOPICS,
-  type Child, type ChildInput, type HeardLanguage, type HeardProfile, type Language, type Topic, type Work,
+  ageOf, AVOIDS, bestMatch, birthYearFor, EXPOSURES, fold, LANGUAGES, primaryEdition, READING_LEVELS, STYLES, TOPICS,
+  type Avoid, type Child, type ChildInput, type HeardLanguage, type HeardProfile, type Language, type Topic, type Work,
 } from "@whatbook/shared";
 import { api, ApiError } from "../api";
+import { readDraft, writeDraft } from "../draft";
 import { useI18n } from "../i18n";
 import { useRecorder } from "../recorder";
 import { Cover } from "./Cover";
+import { ErrorNote } from "./ErrorNote";
 import { TRAIT_ICONS } from "./TraitBars";
 
 const TOPIC_ICONS: Record<Topic, LucideIcon> = {
@@ -37,8 +39,10 @@ const STEP_ICONS: Record<Step, LucideIcon> = {
 /** Without these there is nothing to recommend from. */
 const REQUIRED: readonly Step[] = ["name", "age", "listens"];
 
-type NewBook = HeardProfile["books"][number];
-interface Draft extends Omit<ChildInput, "birthYear" | "languages" | "notes"> {
+/** The id it will have in the library, so that trying again never adds it twice. */
+type NewBook = HeardProfile["books"][number] & { id: string };
+interface Draft extends Omit<ChildInput, "birthYear" | "languages" | "notes" | "avoid"> {
+  avoid: Avoid[];
   birthYear: number | null;
   languages: Record<Language, HeardLanguage>;
   /** Favourites they mentioned that are not in the library yet; added when saving. */
@@ -48,9 +52,9 @@ interface Draft extends Omit<ChildInput, "birthYear" | "languages" | "notes"> {
 
 const EMPTY: Draft = {
   nickname: "", birthYear: null, languages: { es: { exposure: null, reading: null }, en: { exposure: null, reading: null } },
-  interests: [], styles: [], favouriteWorkIds: [], favouriteAuthors: [], newBooks: [], notes: "",
+  interests: [], styles: [], avoid: [], favouriteWorkIds: [], favouriteAuthors: [], newBooks: [], notes: "",
 };
-const toDraft = ({ id, ...child }: Child): Draft => ({ ...child, newBooks: [], notes: child.notes ?? "" });
+const toDraft = ({ id, ...child }: Child): Draft => ({ ...child, avoid: child.avoid ?? [], newBooks: [], notes: child.notes ?? "" });
 
 /** Until they say otherwise: Spanish at home, English at a bilingual school. Shown as an assumption. */
 const ASSUMED = { es: "dominant", en: "regular" } as const;
@@ -65,7 +69,7 @@ const done: Record<Step, (d: Draft) => boolean> = {
   interests: (d) => d.interests.length > 0,
   styles: (d) => d.styles.length > 0,
   books: (d) => d.favouriteWorkIds.length + d.newBooks.length > 0,
-  more: (d) => d.favouriteAuthors.length > 0 || d.notes.trim() !== "",
+  more: (d) => d.avoid.length > 0 || d.favouriteAuthors.length > 0 || d.notes.trim() !== "",
 };
 const missing = (d: Draft) => STEPS.filter((s) => s !== "more" && !done[s](d));
 
@@ -81,7 +85,7 @@ function merge(d: Draft, heard: HeardProfile, works: Work[]): Draft {
     // Any language will do: it is the same story.
     const match = bestMatch({ ...book, language: null }, editions);
     if (match) favourites.add(match.workId);
-    else if (!newBooks.some((b) => fold(b.title) === fold(book.title))) newBooks.push(book);
+    else if (!newBooks.some((b) => fold(b.title) === fold(book.title))) newBooks.push({ ...book, id: crypto.randomUUID() });
   }
   const language = (l: Language): HeardLanguage => ({
     exposure: heard.languages[l].exposure ?? d.languages[l].exposure,
@@ -89,10 +93,12 @@ function merge(d: Draft, heard: HeardProfile, works: Work[]): Draft {
   });
   return {
     nickname: heard.nickname ?? d.nickname,
-    birthYear: heard.age === null ? d.birthYear : new Date().getFullYear() - heard.age,
+    birthYear: heard.age === null ? d.birthYear : birthYearFor(heard.age),
     languages: { es: language("es"), en: language("en") },
-    interests: union(d.interests, heard.interests),
+    // The latest message wins where one says "loves" and the other "avoid".
+    interests: union(d.interests, heard.interests).filter((v) => !heard.avoid.includes(v)),
     styles: union(d.styles, heard.styles),
+    avoid: union(d.avoid, heard.avoid).filter((v) => v === "scary" || !heard.interests.includes(v)),
     favouriteWorkIds: [...favourites],
     favouriteAuthors: union(d.favouriteAuthors, heard.authors),
     newBooks,
@@ -101,16 +107,23 @@ function merge(d: Draft, heard: HeardProfile, works: Work[]): Draft {
 }
 
 /** Creates or edits a profile: by talking, one question at a time, or both. */
-export function ProfileBuilder({ child, works, onSave, onCancel }: {
+export function ProfileBuilder({ child, works: library, onSave, onCancel }: {
   child?: Child;
   works: Work[];
   onSave: (input: ChildInput) => Promise<void>;
   onCancel: () => void;
 }) {
   const { t } = useI18n();
-  const [draft, setDraft] = useState<Draft>(child ? toDraft(child) : EMPTY);
-  const [canTalk, setCanTalk] = useState(false);
-  const [view, setView] = useState<"start" | "talk" | "summary" | Step>(child ? "summary" : "start");
+  const draftId = child?.id ?? "new";
+  /** Left halfway, for example with the phone's back gesture. */
+  const [kept] = useState(() => readDraft<Draft>(draftId));
+  const [draft, setDraft] = useState<Draft>(kept ?? (child ? toDraft(child) : EMPTY));
+  /** Null until the server says. */
+  const [canTalk, setCanTalk] = useState<boolean | null>(null);
+  const [view, setView] = useState<"start" | "talk" | "summary" | Step>(child || kept ? "summary" : "start");
+  /** Favourites added to the library while saving. */
+  const [created, setCreated] = useState<Work[]>([]);
+  const works = [...library, ...created];
   /** Walking through every question, rather than fixing one from the summary. */
   const [touring, setTouring] = useState(false);
   const [messages, setMessages] = useState<string[]>([]);
@@ -119,8 +132,17 @@ export function ProfileBuilder({ child, works, onSave, onCancel }: {
   const top = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    api.features().then((f) => setCanTalk(f.listen), () => {});
+    api.features().then((f) => setCanTalk(f.listen), () => setCanTalk(false));
   }, []);
+  const untouched = useRef(draft);
+  useEffect(() => {
+    if (draft !== untouched.current) writeDraft(draftId, draft);
+  }, [draft]);
+  const cancel = () => {
+    if ((kept || draft !== untouched.current) && !window.confirm(t.build.confirmCancel)) return;
+    writeDraft(draftId, null);
+    onCancel();
+  };
   // A new question starts at the top, and screen readers hear it.
   useEffect(() => {
     window.scrollTo(0, 0);
@@ -139,18 +161,24 @@ export function ProfileBuilder({ child, works, onSave, onCancel }: {
       let favouriteWorkIds = draft.favouriteWorkIds;
       for (const [i, book] of draft.newBooks.entries()) {
         const work = await api.createWork({
-          author: book.author, illustrator: null, originalLanguage: null, ageMin: null, ageMax: null, notes: null, dna: null,
+          id: book.id, author: book.author, illustrator: null, originalLanguage: null, ageMin: null, ageMax: null, notes: null, dna: null,
           edition: { title: book.title, language: book.language ?? "es", publisher: null, translator: null, isbn: null, coverUrl: null, owned: false },
         });
         favouriteWorkIds = [...favouriteWorkIds, work.id];
+        setCreated((c) => [...c, work]);
         // If a later step fails, trying again must not add this book twice.
         set({ favouriteWorkIds, newBooks: draft.newBooks.slice(i + 1) });
       }
-      const language = (l: Language) => ({ exposure: exposure(draft, l), reading: draft.languages[l].reading ?? "notYet" });
-      await onSave({
+      const language = (l: Language) => {
+        const heard = exposure(draft, l);
+        return { exposure: heard, reading: heard === "none" ? "notYet" as const : draft.languages[l].reading ?? "notYet" };
+      };
+      const finished = {
         nickname: name, birthYear: draft.birthYear!, languages: { es: language("es"), en: language("en") },
-        interests: draft.interests, styles: draft.styles, favouriteWorkIds, favouriteAuthors: draft.favouriteAuthors, notes: draft.notes.trim() || null,
-      });
+        interests: draft.interests, styles: draft.styles, avoid: draft.avoid, favouriteWorkIds, favouriteAuthors: draft.favouriteAuthors, notes: draft.notes.trim() || null,
+      };
+      await onSave(finished);
+      writeDraft(draftId, null);
     } catch (err) {
       setError(err instanceof ApiError ? err : new ApiError("server"));
       setSaving(false);
@@ -159,13 +187,13 @@ export function ProfileBuilder({ child, works, onSave, onCancel }: {
 
   const values: Record<Step, string[]> = {
     name: name ? [name] : [],
-    age: draft.birthYear === null ? [] : [t.build.ageRange[new Date().getFullYear() - draft.birthYear] ?? t.family.age(new Date().getFullYear() - draft.birthYear)],
+    age: draft.birthYear === null ? [] : [t.build.ageRange[ageOf({ birthYear: draft.birthYear })] ?? t.family.age(ageOf({ birthYear: draft.birthYear }))],
     listens: LANGUAGES.map((l) => `${t.bookLanguage[l]}: ${t.build.exposures[exposure(draft, l)].toLowerCase()}`),
     reads: spoken(draft).flatMap((l) => { const v = draft.languages[l].reading; return v ? [`${t.bookLanguage[l]}: ${t.family.readings[v].toLowerCase()}`] : []; }),
     interests: draft.interests.map((v) => t.topics[v]),
     styles: draft.styles.map((v) => t.traits[v]),
     books: [...works.filter((w) => draft.favouriteWorkIds.includes(w.id)).map((w) => primaryEdition(w).title), ...draft.newBooks.map((b) => b.title)],
-    more: [...draft.favouriteAuthors, ...(draft.notes.trim() ? [draft.notes.trim()] : [])],
+    more: [...(draft.avoid.length ? [t.build.avoiding(draft.avoid.map((v) => (v === "scary" ? t.build.scary : t.topics[v]).toLowerCase()).join(", "))] : []), ...draft.favouriteAuthors, ...(draft.notes.trim() ? [draft.notes.trim()] : [])],
   };
 
   if (view === "start") {
@@ -174,8 +202,9 @@ export function ProfileBuilder({ child, works, onSave, onCancel }: {
         <h1>{t.build.start}</h1>
         <p>{t.build.startHint}</p>
         <div className="paths">
-          {canTalk && (
-            <button className="path talk" onClick={() => setView("talk")}>
+          {/* Holds its place until we know, so that nothing jumps under a finger. */}
+          {canTalk !== false && (
+            <button className="path talk" style={{ visibility: canTalk ? "visible" : "hidden" }} onClick={() => setView("talk")}>
               <span className="path-icon"><Mic size={34} aria-hidden="true" /></span>
               <strong>{t.build.talk}</strong><span>{t.build.talkHint}</span>
             </button>
@@ -185,7 +214,7 @@ export function ProfileBuilder({ child, works, onSave, onCancel }: {
             <strong>{t.build.steps}</strong><span>{t.build.stepsHint}</span>
           </button>
         </div>
-        <button className="quiet" onClick={onCancel}>{t.form.cancel}</button>
+        <button className="quiet" onClick={cancel}>{t.form.cancel}</button>
       </div>
     );
   }
@@ -209,6 +238,7 @@ export function ProfileBuilder({ child, works, onSave, onCancel }: {
     return (
       <div className="builder" ref={top} tabIndex={-1}>
         <h1>{name || t.build.summary}</h1>
+        {kept && !messages.length && <p className="muted" role="status">{t.build.resumed}</p>}
         {!child && (
           <div className="chat" aria-live="polite">
             {messages.map((m, i) => <p className="bubble mine" key={i}>{m}</p>)}
@@ -221,7 +251,7 @@ export function ProfileBuilder({ child, works, onSave, onCancel }: {
             const complete = done[s](draft);
             return (
               <li key={s}>
-                <button className={complete ? "" : "gap"} onClick={() => { setTouring(false); setView(s); }}>
+                <button className={complete ? "" : "gap"} disabled={saving} onClick={() => { setTouring(false); setView(s); }}>
                   <span className="fact-icon"><Icon size={20} aria-hidden="true" /></span>
                   <span className="fact">
                     <strong>{t.build.short[s]}</strong>
@@ -233,7 +263,7 @@ export function ProfileBuilder({ child, works, onSave, onCancel }: {
             );
           })}
         </ul>
-        {error && <p className="error" role="alert">{t.errors[error.code]}</p>}
+        <ErrorNote error={error} />
         <div className="builder-bar">
           {canTalk && <button onClick={() => setView("talk")} disabled={saving}><Mic size={18} aria-hidden="true" /> {messages.length ? t.build.anotherMessage : t.build.talkShort}</button>}
           {required.length ? (
@@ -242,7 +272,7 @@ export function ProfileBuilder({ child, works, onSave, onCancel }: {
             <button className="primary" onClick={save} disabled={saving}>{saving ? t.form.saving : t.build.save}</button>
           )}
         </div>
-        <button className="quiet" onClick={onCancel} disabled={saving}>{t.form.cancel}</button>
+        <button className="quiet" onClick={cancel} disabled={saving}>{t.form.cancel}</button>
       </div>
     );
   }
@@ -268,6 +298,7 @@ export function ProfileBuilder({ child, works, onSave, onCancel }: {
         <h1>{t.build.ask[view](name)}</h1>
         {t.build.hint[view] && <p className="muted">{t.build.hint[view]}</p>}
       </div>
+      {view === "listens" && !complete && <p className="error" role="status">{t.build.oneLanguage}</p>}
       <StepFields step={view} draft={draft} set={set} works={works} />
       <div className="builder-bar">
         <button type="button" onClick={() => setView(!touring ? "summary" : index ? STEPS[index - 1] : "start")}>{t.build.back}</button>
@@ -337,7 +368,7 @@ function Talk({ draft, onHeard, onBack }: { draft: Draft; onHeard: (heard: Heard
       </ul>
       <p className="muted small">{t.build.privacy}</p>
       {notice && <p className="error" role="alert">{notice}</p>}
-      {unsent && !thinking && <button className="primary" onClick={() => send(unsent)}>{t.build.sendAgain}</button>}
+      {unsent && !thinking && !recording && <button className="primary" onClick={() => send(unsent)}>{t.build.sendAgain}</button>}
       {thinking ? (
         <p className="thinking" role="status"><i /><i /><i /> {t.build.understanding}</p>
       ) : typing ? (
@@ -403,13 +434,12 @@ function StepFields({ step, draft, set, works }: { step: Step; draft: Draft; set
   const [query, setQuery] = useState("");
   const [authors, setAuthors] = useState(draft.favouriteAuthors.join(", "));
   const setLanguage = (l: Language, patch: Partial<HeardLanguage>) => set({ languages: { ...draft.languages, [l]: { ...draft.languages[l], ...patch } } });
-  const year = new Date().getFullYear();
 
   switch (step) {
     case "name":
       return <input className="big" name="nickname" aria-label={t.family.nickname} value={draft.nickname} onChange={(e) => set({ nickname: e.target.value })} maxLength={40} autoComplete="off" autoFocus />;
     case "age":
-      return <AgeField age={draft.birthYear === null ? null : year - draft.birthYear} onChange={(age) => set({ birthYear: age === null ? null : year - age })} />;
+      return <AgeField age={draft.birthYear === null ? null : ageOf({ birthYear: draft.birthYear })} onChange={(age) => set({ birthYear: age === null ? null : birthYearFor(age) })} />;
     case "listens": {
       // From nothing on the left to native on the right.
       const levels = [...EXPOSURES].reverse();
@@ -423,8 +453,7 @@ function StepFields({ step, draft, set, works }: { step: Step; draft: Draft; set
                 <strong>{t.build.exposures[value]}</strong>
                 <input type="range" min={0} max={levels.length - 1} step={1} value={levels.indexOf(value)} aria-label={t.bookLanguage[l]} aria-valuetext={t.build.exposures[value]}
                   onChange={(e) => {
-                    const v = levels[Number(e.target.value)];
-                    setLanguage(l, { exposure: v, ...(v === "none" && { reading: "notYet" }) });
+                    setLanguage(l, { exposure: levels[Number(e.target.value)] });
                   }} />
                 <span className="ends" aria-hidden="true"><span>{t.build.least}</span><span>{t.build.most}</span></span>
               </label>
@@ -448,7 +477,7 @@ function StepFields({ step, draft, set, works }: { step: Step; draft: Draft; set
     case "interests":
       return (
         <div className="tiles">
-          {TOPICS.map((v) => <Tile key={v} icon={TOPIC_ICONS[v]} hue={TOPIC_HUES[v]} on={draft.interests.includes(v)} onClick={() => set({ interests: toggle(draft.interests, v) })}>{t.topics[v]}</Tile>)}
+          {TOPICS.map((v) => <Tile key={v} icon={TOPIC_ICONS[v]} hue={TOPIC_HUES[v]} on={draft.interests.includes(v)} onClick={() => set({ interests: toggle(draft.interests, v), avoid: draft.avoid.filter((x) => x !== v) })}>{t.topics[v]}</Tile>)}
         </div>
       );
     case "styles":
@@ -461,8 +490,9 @@ function StepFields({ step, draft, set, works }: { step: Step; draft: Draft; set
       const q = fold(query.trim());
       const picked = (w: Work) => draft.favouriteWorkIds.includes(w.id);
       const shown = works.filter((w) => !q || [w.author, ...w.editions.map((e) => e.title)].some((v) => v && fold(v).includes(q)));
+      const exact = shown.some((w) => w.editions.some((e) => fold(e.title) === q));
       const add = () => {
-        if (!draft.newBooks.some((b) => fold(b.title) === q)) set({ newBooks: [...draft.newBooks, { title: query.trim(), author: null, language: null }] });
+        if (!draft.newBooks.some((b) => fold(b.title) === q)) set({ newBooks: [...draft.newBooks, { id: crypto.randomUUID(), title: query.trim(), author: null, language: null }] });
         setQuery("");
       };
       return (
@@ -474,7 +504,7 @@ function StepFields({ step, draft, set, works }: { step: Step; draft: Draft; set
           )}
           <input type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder={t.build.findBook} aria-label={t.build.findBook}
             onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); if (q && !shown.length) add(); } }} />
-          {q && !shown.length && <p><button type="button" onClick={add}>{t.build.addBook(query.trim())}</button></p>}
+          {q && !exact && <p><button type="button" onClick={add}>{t.build.addBook(query.trim())}</button></p>}
           <div className="picks">
             {shown.map((w) => (
               <button type="button" key={w.id} aria-pressed={picked(w)} onClick={() => set({ favouriteWorkIds: toggle(draft.favouriteWorkIds, w.id) })}>
@@ -490,6 +520,17 @@ function StepFields({ step, draft, set, works }: { step: Step; draft: Draft; set
     case "more":
       return (
         <>
+          <fieldset>
+            <legend className="big-legend">{t.build.avoid}</legend>
+            <p className="muted">{t.build.avoidHint}</p>
+            <div className="chips">
+              {AVOIDS.filter((v) => v === "scary" || !draft.interests.includes(v)).map((v) => (
+                <button type="button" key={v} aria-pressed={draft.avoid.includes(v)} onClick={() => set({ avoid: toggle(draft.avoid, v) })}>
+                  {v === "scary" ? t.build.scary : t.topics[v]}
+                </button>
+              ))}
+            </div>
+          </fieldset>
           <label>{t.family.favouriteAuthors}
             <input name="favouriteAuthors" value={authors} onChange={(e) => {
               setAuthors(e.target.value);
@@ -497,6 +538,7 @@ function StepFields({ step, draft, set, works }: { step: Step; draft: Draft; set
             }} />
           </label>
           <label>{t.build.notes}
+            <span className="muted small hint">{t.build.notesHint}</span>
             <textarea name="notes" rows={4} maxLength={2000} value={draft.notes} onChange={(e) => set({ notes: e.target.value })} />
           </label>
         </>

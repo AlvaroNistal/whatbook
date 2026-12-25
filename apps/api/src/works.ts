@@ -1,4 +1,4 @@
-import { fold, primaryEdition, type Edition, type EditionInput, type NewWorkInput, type Work, type WorkInput } from "@whatbook/shared";
+import { primaryEdition, words, type Edition, type EditionInput, type NewWorkInput, type Work, type WorkInput } from "@whatbook/shared";
 import type { Database } from "./db.js";
 
 type Row = Record<string, string | number | null>;
@@ -48,11 +48,15 @@ export function createWorkStore(db: Database, familyId: string) {
         if (list) list.push(e);
         else byWork.set(e.workId, [e]);
       }
-      const all = works.results.map((r) => toWork(r, byWork.get(r.id as string) ?? []));
-      const q = fold(query?.trim() ?? "");
+      const all = works.results.filter((r) => byWork.has(r.id as string)).map((r) => toWork(r, byWork.get(r.id as string)!));
+      const q = words(query ?? "");
+      const digits = (query ?? "").replace(/[\s-]/g, "");
+      const isbn = /^\d{4,}/.test(digits) ? digits : null;
+      if (query?.trim() && !q) return [];
       const matches = q
         ? all.filter((w) =>
-            [w.author, w.illustrator, ...w.editions.flatMap((e) => [e.title, e.isbn])].some((v) => v && fold(v).includes(q)),
+            [w.author, w.illustrator, ...w.editions.map((e) => e.title)].some((v) => v && words(v).includes(q)) ||
+            (isbn && w.editions.some((e) => e.isbn?.includes(isbn))),
           )
         : all;
       const { compare } = new Intl.Collator("es");
@@ -64,17 +68,19 @@ export function createWorkStore(db: Database, familyId: string) {
         db.prepare("SELECT * FROM works WHERE id = ? AND family_id = ?").bind(id, familyId),
         db.prepare(`SELECT * FROM editions WHERE work_id = ? AND ${MINE} ORDER BY language DESC, title`).bind(id, familyId),
       ]);
-      return works.results[0] ? toWork(works.results[0], editions.results.map(toEdition)) : null;
+      return works.results[0] && editions.results.length ? toWork(works.results[0], editions.results.map(toEdition)) : null;
     },
 
-    async create({ edition, ...work }: NewWorkInput): Promise<Work> {
-      const [id] = await store.addAll([{ ...work, editions: [edition] }]);
+    async create({ edition, ...work }: NewWorkInput, id: string = crypto.randomUUID()): Promise<Work> {
+      const existing = await store.get(id);
+      if (existing) return existing;
+      await store.addAll([{ ...work, editions: [edition] }], [id]);
       return (await store.get(id))!;
     },
 
     /** Adds many books in two statements, because the free plan limits statements per request. Returns their ids. */
-    async addAll(input: NewWork[]): Promise<string[]> {
-      const works = input.map((w) => ({ id: crypto.randomUUID(), w }));
+    async addAll(input: NewWork[], ids: string[] = []): Promise<string[]> {
+      const works = input.map((w, i) => ({ id: ids[i] ?? crypto.randomUUID(), w }));
       const editions = works.flatMap(({ id, w }) => w.editions.map((e) => [crypto.randomUUID(), id, ...editionValues(e)]));
       const columns = (n: number) => Array.from({ length: n }, (_, i) => `value ->> ${i}`).join(", ");
       await db.batch([
@@ -114,9 +120,13 @@ export function createWorkStore(db: Database, familyId: string) {
       return (await store.get(workId))!;
     },
 
-    async removeEdition(workId: string, editionId: string): Promise<Work> {
-      await db.prepare(`DELETE FROM editions WHERE id = ? AND work_id = ? AND ${MINE}`).bind(editionId, workId, familyId).run();
-      return (await store.get(workId))!;
+    /** Null if it is the last one. Checked in the same statement, so that two deletes at once cannot leave none. */
+    async removeEdition(workId: string, editionId: string): Promise<Work | null> {
+      const { meta } = await db.prepare(
+        `DELETE FROM editions WHERE id = ?1 AND work_id = ?2 AND work_id IN (SELECT id FROM works WHERE family_id = ?3)
+         AND (SELECT count(*) FROM editions WHERE work_id = ?2) > 1`,
+      ).bind(editionId, workId, familyId).run();
+      return meta.changes ? store.get(workId) : null;
     },
   };
   return store;

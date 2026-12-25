@@ -11,7 +11,7 @@ export class ApiError extends Error {
 }
 
 export interface Session {
-  family: { id: string; name: string; consented: boolean } | null;
+  family: { id: string; name: string; consented: boolean; returning: boolean } | null;
   contact: { name: string; email: string } | null;
 }
 export interface AdminView {
@@ -74,13 +74,14 @@ export const api = {
   feed: (childId: string | null) => request<Section[]>(childId ? `${child(childId)}/feed` : "/api/feed/together"),
   listChildren: () => request<Child[]>("/api/children"),
   getChild: (id: string) => request<Child>(child(id)),
-  createChild: (input: ChildInput) => request<Child>("/api/children", "POST", input),
+  /** Sending the same id again never creates a second one, so trying again is safe. */
+  createChild: (input: ChildInput & { id: string }) => request<Child>("/api/children", "POST", input),
   updateChild: (id: string, input: ChildInput) => request<Child>(child(id), "PATCH", input),
   deleteChild: (id: string) => request<void>(child(id), "DELETE"),
   listWorks: (q: string) => request<Work[]>(`/api/works?q=${encodeURIComponent(q.trim())}`),
   getWork: (id: string) => request<Work>(work(id)),
-  createWork: (input: NewWorkInput) => request<Work>("/api/works", "POST", input),
-  updateWork: (id: string, input: WorkInput) => request<Work>(work(id), "PATCH", input),
+  createWork: (input: NewWorkInput & { id: string }) => request<Work>("/api/works", "POST", input),
+  updateWork: (id: string, input: Partial<WorkInput>) => request<Work>(work(id), "PATCH", input),
   deleteWork: (id: string) => request<void>(work(id), "DELETE"),
   addEdition: (id: string, input: EditionInput) => request<Work>(`${work(id)}/editions`, "POST", input),
   updateEdition: (id: string, editionId: string, input: EditionInput) =>

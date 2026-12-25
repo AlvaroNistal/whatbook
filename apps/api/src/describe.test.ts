@@ -100,3 +100,12 @@ test("is off without a key", async () => {
   const { send } = await (await start()).family();
   assert.deepEqual((await send("/api/features")).body, { describe: false, scan: false, listen: false });
 });
+
+test("an answer only counts for exactly the same book, and saves no readable titles", async () => {
+  const { add, describe, calls, db } = await setup(() => reply(answer()));
+  await describe(await add("Mi secreto"));
+  await describe(await add("Mi secreto", "Otra Persona"));
+  assert.equal(calls.length, 2);
+  const { results } = await db.prepare("SELECT key FROM ai_books").all<{ key: string }>();
+  assert.ok(results.every((r) => !r.key.includes("secreto")));
+});
