@@ -10,6 +10,7 @@ import { DnaFields } from "../components/Dna";
 import { ErrorNote } from "../components/ErrorNote";
 import { EditionFields, EditScreen, WorkFields } from "../components/Forms";
 import { Loading } from "../components/Loading";
+import { ReportPlot } from "../components/ReportPlot";
 import { useFamily } from "../family";
 import { useI18n } from "../i18n";
 
@@ -53,7 +54,7 @@ function EditWork({ work, onClose }: { work: Work; onClose: () => void }) {
         await api.deleteWork(work.id);
         navigate("/biblioteca", { replace: true });
       }} />}>
-      <WorkFields value={draft} onChange={setDraft} />
+      <WorkFields value={draft} onChange={setDraft} report={<ReportPlot work={work} />} />
     </EditScreen>
   );
 }

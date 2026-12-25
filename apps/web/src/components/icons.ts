@@ -1,13 +1,13 @@
 import { Baby, BookCheck, Brain, Cake, CircleHelp, CircleX, Clock, Ellipsis, Eye, Globe, Heart, House, Languages, Meh, PenLine, Shapes, Shuffle, Smile, Star, ThumbsDown, ThumbsUp, type LucideIcon } from "lucide-react";
-import type { DismissReason, PlotVote, Rating, Reason } from "@whatbook/shared";
+import type { DismissReason, PlotProblem, Rating, Reason } from "@whatbook/shared";
 
 /** Every quick answer about a book. */
-export type Answer = DismissReason | Rating | "yesHome" | "notHome" | "unread" | Exclude<PlotVote, "up">;
+export type Answer = DismissReason | Rating | "yesHome" | "notHome" | "unread" | PlotProblem;
 export const ANSWER_ICONS: Record<Answer, LucideIcon> = {
   topic: Shapes, tooEasy: Baby, tooHard: Brain, languageEs: Languages, languageEn: Languages, other: Ellipsis,
   loved: Heart, liked: ThumbsUp, ok: Meh, notForUs: ThumbsDown,
   yesHome: House, notHome: BookCheck, unread: Clock,
-  wrong: CircleX, spoils: Eye, unclear: CircleHelp, down: Ellipsis,
+  wrong: CircleX, spoils: Eye, unclear: CircleHelp,
 };
 
 /** Why a book was suggested. */

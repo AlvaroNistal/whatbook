@@ -8,7 +8,7 @@ export type Option = [Answer, string, () => void];
 /** One quick answer, with its picture. */
 export function AnswerButton({ option: [key, label, choose] }: { option: Option }) {
   const Icon = ANSWER_ICONS[key];
-  return <button onClick={choose}><Icon size={17} aria-hidden="true" /> {label}</button>;
+  return <button type="button" onClick={choose}><Icon size={17} aria-hidden="true" /> {label}</button>;
 }
 
 /** A question answered with one tap, shown in place of a card's buttons. */
@@ -19,7 +19,7 @@ export function Question(props: { title: string; options: Option[]; cancel: stri
   return (
     <div className="question" role="group" aria-label={props.title} tabIndex={-1} ref={ref}>
       <strong>{props.title}</strong>
-      <button className="close" aria-label={props.cancel} onClick={props.onCancel}>
+      <button type="button" className="close" aria-label={props.cancel} onClick={props.onCancel}>
         <X size={18} aria-hidden="true" />
       </button>
       <div className="chips">

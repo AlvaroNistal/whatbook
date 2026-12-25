@@ -10,39 +10,38 @@ async function start(answer: object = { known: true, es: "Nuevo.", en: "New." })
   const join = async (name: string) => {
     const { send } = await s.family(name, true);
     const elmer = async () => (await send("/api/works")).body.find((w: any) => w.editions.some((e: any) => e.title === "Elmer"));
-    const vote = async (vote: unknown) => send(`/api/works/${(await elmer()).id}/plot-vote`, "PUT", { vote });
-    return { send, elmer, vote };
+    const report = async (problem: unknown) => send(`/api/works/${(await elmer()).id}/plot-problem`, "PUT", { problem });
+    return { send, elmer, report };
   };
   return { ...s, admin, join, asked };
 }
 
-test("votes are counted per plot without saying whose they are, the worst first", async () => {
+test("reports are counted per plot without saying whose they are", async () => {
   const { admin, join } = await start();
   const [a, b] = [await join("Ana"), await join("Beto")];
-  assert.equal((await a.vote("wrong")).body.plot.vote, "wrong");
-  await b.vote("spoils");
+  assert.equal((await a.report("wrong")).body.plot.problem, "wrong");
+  await b.report("spoils");
   const zorro = (await a.send("/api/works")).body.find((w: any) => w.editions[0].title === "Perdido y encontrado");
-  await a.send(`/api/works/${zorro.id}/plot-vote`, "PUT", { vote: "up" });
   const { body } = await admin("/api/admin/plots");
-  assert.equal(body.flagged.length, 1, "liked plots are only counted");
-  assert.deepEqual(body.flagged[0].votes, { up: 0, down: 0, wrong: 1, spoils: 1, unclear: 0 });
-  assert.deepEqual(body.totals.estimate, { up: 1, down: 0, wrong: 1, spoils: 1, unclear: 0 });
+  assert.equal(body.flagged.length, 1);
+  assert.deepEqual(body.flagged[0].reports, { wrong: 1, spoils: 1, unclear: 0, other: 0 });
+  assert.deepEqual(body.totals.estimate, { wrong: 1, spoils: 1, unclear: 0, other: 0 });
   assert.ok(!/Ana|Beto/.test(JSON.stringify(body)));
-  await a.vote(null);
-  await b.vote(null);
+  await a.report(null);
+  await b.report(null);
   assert.equal((await admin("/api/admin/plots")).body.flagged.length, 0);
-  assert.equal((await a.vote("great")).status, 400);
-  assert.equal((await b.send(`/api/works/${zorro.id}/plot-vote`, "PUT", { vote: "up" })).status, 404, "another family's book");
+  assert.equal((await a.report("great")).status, 400);
+  assert.equal((await b.send(`/api/works/${zorro.id}/plot-problem`, "PUT", { problem: "wrong" })).status, 404, "another family's book");
   assert.equal((await b.send("/api/admin/plots")).status, 401);
 });
 
 test("a correction reaches every family, new ones too, but never replaces what a family wrote", async () => {
   const { admin, join, db } = await start();
   const [a, b, own] = [await join("A"), await join("B"), await join("C")];
-  await a.vote("wrong");
+  await a.report("wrong");
   const mine = await own.elmer();
   await own.send(`/api/works/${mine.id}`, "PATCH", { plot: { es: mine.plot.es, en: "Ours", source: "parent" } });
-  assert.equal((await own.vote("wrong")).status, 400, "there is nothing to tell us about your own words");
+  assert.equal((await own.report("wrong")).status, 400, "there is nothing to tell us about your own words");
   const { was } = (await admin("/api/admin/plots")).body.flagged[0];
 
   const { status, body } = await admin("/api/admin/plots", "PUT", { was, es: "Uno.", en: "One." });
@@ -53,7 +52,7 @@ test("a correction reaches every family, new ones too, but never replaces what a
   assert.equal((await own.elmer()).plot.en, "Ours");
   assert.equal((await (await join("D")).elmer()).plot.es, "Uno.");
 
-  await b.vote("unclear");
+  await b.report("unclear");
   await admin("/api/admin/plots", "PUT", { was: "Uno.", es: "Dos.", en: "Two." });
   assert.equal((await (await join("E")).elmer()).plot.es, "Dos.", "a new family gets the latest");
   assert.equal((await admin("/api/admin/plots", "PUT", { was: "Uno.", es: "Tres.", en: "Three." })).status, 404);
@@ -67,7 +66,7 @@ test("the catalogue and the saved answers are corrected as well", async () => {
   const { send } = await family("A");
   const [matilda] = (await send("/api/works")).body;
   await db.prepare("INSERT INTO ai_books (key, dna, plot) VALUES ('k', '{}', ?)").bind(JSON.stringify(matilda.plot)).run();
-  await send(`/api/works/${matilda.id}/plot-vote`, "PUT", { vote: "down" });
+  await send(`/api/works/${matilda.id}/plot-problem`, "PUT", { problem: "other" });
   await admin("/api/admin/plots", "PUT", { was: matilda.plot.es, es: "Otro.", en: "Other." });
   const again = (await admin("/api/admin/catalogue")).body.find((b: any) => b.id === "matilda");
   assert.equal(again.plot.es, "Otro.");
@@ -77,13 +76,13 @@ test("the catalogue and the saved answers are corrected as well", async () => {
 test("a new version is only a suggestion, and is told what was wrong", async () => {
   const { admin, join, asked } = await start();
   const a = await join("A");
-  await a.vote("spoils");
+  await a.report("spoils");
   const { was } = (await admin("/api/admin/plots")).body.flagged[0];
   assert.deepEqual((await admin("/api/admin/plots/draft", "POST", { was })).body, { es: "Nuevo.", en: "New." });
   assert.deepEqual([asked.length, asked[0].family, asked[0].input.problems], [1, null, ["it gives away the ending"]]);
   assert.equal((await a.elmer()).plot.es, was);
   const unsure = await start({ known: false, es: "", en: "" });
   const b = await unsure.join("B");
-  await b.vote("wrong");
+  await b.report("wrong");
   assert.equal((await unsure.admin("/api/admin/plots/draft", "POST", { was })).body.code, "aiUnknown");
 });

@@ -1,8 +1,8 @@
-import type { DismissReason, PlotVote, Rating, Reason } from "@whatbook/shared";
+import type { DismissReason, PlotProblem, Rating, Reason } from "@whatbook/shared";
 import type { IconName } from "./ui";
 
 /** Every quick answer about a book. */
-export type Answer = DismissReason | Rating | "yesHome" | "notHome" | "unread" | Exclude<PlotVote, "up">;
+export type Answer = DismissReason | Rating | "yesHome" | "notHome" | "unread" | PlotProblem;
 /** What it is, what it says, and what it does. */
 export type Option = [Answer, string, () => void];
 const translate: IconName = { ios: "character.bubble", android: "translate", web: "translate" };
@@ -23,7 +23,6 @@ export const ANSWER_ICONS: Record<Answer, IconName> = {
   wrong: { ios: "xmark.circle", android: "cancel", web: "cancel" },
   spoils: { ios: "eye", android: "visibility", web: "visibility" },
   unclear: { ios: "questionmark.circle", android: "help", web: "help" },
-  down: { ios: "ellipsis", android: "more_horiz", web: "more_horiz" },
 };
 
 /** Why a book was suggested. */

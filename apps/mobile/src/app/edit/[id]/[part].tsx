@@ -9,6 +9,7 @@ import { BLANK_DNA, editionDraft, toEditionInput, toWorkInput, workDraft } from 
 import { api } from "../../../api";
 import { TRAIT_ICONS } from "../../../components/Dna";
 import { Page } from "../../../components/Page";
+import { ReportPlot } from "../../../components/ReportPlot";
 import { Button, Chip, ErrorNote, field, Icon, IconButton, Loading, Text } from "../../../components/ui";
 import { useFamily } from "../../../fresh";
 import { useApp } from "../../../session";
@@ -113,6 +114,7 @@ function EditWork({ work, onClose }: { work: Work; onClose: () => void }) {
         <Field half label={t.form.ageMax} value={draft.ageMax} onChangeText={(v) => set({ ageMax: v.replace(/\D/g, "") })} keyboardType="number-pad" maxLength={2} />
       </View>
       <Field label={t.plot.title} value={draft.plot} onChangeText={(plot) => set({ plot })} multiline autoCorrect maxLength={1000} style={{ minHeight: 130, textAlignVertical: "top" }} />
+      <ReportPlot work={work} />
       <Field label={t.form.notes} value={draft.notes} onChangeText={(notes) => set({ notes })} multiline autoCorrect maxLength={2000} style={{ minHeight: 110, textAlignVertical: "top" }} />
     </EditScreen>
   );

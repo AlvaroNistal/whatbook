@@ -1,4 +1,4 @@
-import { primaryEdition, searchWorks, type Edition, type EditionInput, type NewWorkInput, type PlotVote, type Work, type WorkInput } from "@whatbook/shared";
+import { primaryEdition, searchWorks, type Edition, type EditionInput, type NewWorkInput, type PlotProblem, type Work, type WorkInput } from "@whatbook/shared";
 import type { Database } from "./db.js";
 
 type Row = Record<string, string | number | null>;
@@ -98,9 +98,9 @@ export function createWorkStore(db: Database, familyId: string) {
     },
 
     /** Null if the book has no plot, or the family wrote it. */
-    async votePlot(id: string, vote: PlotVote | null): Promise<Work | null> {
-      const { meta } = await db.prepare("UPDATE works SET plot = json_set(plot, '$.vote', ?) WHERE id = ? AND family_id = ? AND plot ->> 'source' <> 'parent'")
-        .bind(vote, id, familyId).run();
+    async reportPlot(id: string, problem: PlotProblem | null): Promise<Work | null> {
+      const { meta } = await db.prepare("UPDATE works SET plot = json_set(plot, '$.problem', ?) WHERE id = ? AND family_id = ? AND plot ->> 'source' <> 'parent'")
+        .bind(problem, id, familyId).run();
       return meta.changes ? store.get(id) : null;
     },
 

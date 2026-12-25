@@ -1,4 +1,4 @@
-import type { EditionInput, Plot, PlotVote, WorkInput } from "@whatbook/shared";
+import type { EditionInput, Plot, PlotProblem, WorkInput } from "@whatbook/shared";
 import { createAdding } from "@whatbook/shared/src/adding";
 import { createApi, createRequest } from "@whatbook/shared/src/client";
 import { createStore } from "@whatbook/shared/src/store";
@@ -15,11 +15,11 @@ export const store = createStore(createApi(request));
 export const { api } = store;
 export const adding = createAdding(api, () => crypto.randomUUID());
 
-type Votes = Record<PlotVote, number>;
-/** What families think of the plots, in totals. */
+type Reports = Record<PlotProblem, number>;
+/** The mistakes families report in the plots, in totals. */
 export interface PlotReport {
-  flagged: { was: string; title: string; author: string | null; plot: Plot; votes: Votes }[];
-  totals: Record<"estimate" | "ai", Votes>;
+  flagged: { was: string; title: string; author: string | null; plot: Plot; reports: Reports }[];
+  totals: Record<"estimate" | "ai", Reports>;
   fixed: number;
   canDraft: boolean;
 }

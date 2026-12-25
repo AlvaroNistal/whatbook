@@ -8,7 +8,6 @@ import { api } from "../../api";
 import { Cover } from "../../components/Cover";
 import { TraitBars } from "../../components/Dna";
 import { Page } from "../../components/Page";
-import { Judge } from "../../components/Judge";
 import { PublicLibrary } from "../../components/PublicLibrary";
 import { Button, Card, ErrorNote, IconButton, Loading, Pill, Text } from "../../components/ui";
 import { useFamily } from "../../fresh";
@@ -69,7 +68,7 @@ export default function Book() {
         {plot ? (
           <>
             <Text accessibilityLanguage={plot.language}>{plot.text}</Text>
-            <Judge key={plot.text} work={work} />
+            {work.plot!.source === "ai" && <Text kind="muted">{t.plot.ai}</Text>}
           </>
         ) : (
           <>

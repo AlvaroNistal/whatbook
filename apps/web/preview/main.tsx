@@ -50,10 +50,10 @@ const workStore = {
     Object.assign(works.get(i)!, rest, { id: i });
     return copy(works.get(i)!);
   },
-  votePlot: (i: string, vote: any) => {
+  reportPlot: (i: string, problem: any) => {
     const w = works.get(i)!;
     if (!w.plot || w.plot.source === "parent") return null;
-    w.plot = { ...w.plot, vote };
+    w.plot = { ...w.plot, problem };
     return copy(w);
   },
   remove: (i: string) => {
@@ -110,7 +110,7 @@ const gifts = {
     return found ? { childId: found[0], familyId: "sample" } : null;
   },
 };
-// The administration page, which reviews the votes, is not part of the preview.
+// The administration page, which reviews the reports, is not part of the preview.
 const api = createApp({ gifts, plots: {} as never, accounts: accounts as never, stores: () => ({ works: workStore, children: childStore }) as never, lookup });
 
 // Voice is simulated, and the banner says so: nothing is recorded, and these answers come back whatever is said.

@@ -1,4 +1,4 @@
-import type { Language } from "./index.js";
+import type { PlotProblem, Language } from "./index.js";
 import type { DismissReason, MatchLabel, Rating, SectionKey } from "./recommend.js";
 import type { Theme, Topic, Trait } from "./dna.js";
 
@@ -147,7 +147,7 @@ const es = {
     noContact: "Los datos de contacto todavía no están configurados.",
     sections: [
       ["Qué guardamos", "El nombre con el que os invitamos; de cada niño o niña, el apodo, la edad aproximada, los idiomas, los gustos y las notas que escribáis; y vuestros libros y valoraciones. También la fecha en que aceptasteis, cuántas veces usáis la IA, los registros técnicos del servidor y una cookie imprescindible para mantener la sesión. No usamos cookies de publicidad ni de análisis."],
-      ["Para qué y con qué base", "Solo para recomendaros libros. Si valoráis un resumen, lo contamos junto con los de otras familias, sin decir de quién es, para corregirlo. Lo hacemos con el consentimiento de la madre, el padre o el tutor legal, que podéis retirar cuando queráis borrando vuestros datos. Las recomendaciones siguen reglas sencillas y solo son sugerencias."],
+      ["Para qué y con qué base", "Solo para recomendaros libros. Si avisáis de un error en un resumen, contamos el aviso junto con los de otras familias, sin decir de quién es, para corregirlo. Lo hacemos con el consentimiento de la madre, el padre o el tutor legal, que podéis retirar cuando queráis borrando vuestros datos. Las recomendaciones siguen reglas sencillas y solo son sugerencias."],
       ["Quién más interviene", "Cloudflare aloja la aplicación, con la base de datos en la Unión Europea. OpenAI recibe la foto de los libros, el título y los autores, o vuestro mensaje de voz o texto sobre un niño o niña, solo cuando usáis esas funciones. Open Library y Google Books reciben los títulos o ISBN que buscáis o leemos en las fotos, y vuestro navegador les pide las portadas, así que ven vuestra dirección IP. Algunas de estas empresas están en Estados Unidos o pueden tratar datos allí."],
       ["Mensajes de voz", "Los convertimos en texto para rellenar el perfil. WhatBook no guarda la grabación ni la transcripción, solo los datos que confirmáis."],
       ["Fotos", "Leemos los títulos y no guardamos la foto. Antes de enviarla quitamos la ubicación y otros datos ocultos. Fotografiad solo libros, no personas."],
@@ -235,9 +235,9 @@ const es = {
     noAi: "Sin OPENAI_API_KEY, las funciones de IA están ocultas.",
   },
   plots: {
-    intro: "Lo que opinan las familias de los resúmenes, sin decir quién. Primero, los que más fallan. Los que una familia escribe por su cuenta no aparecen aquí.",
+    intro: "Los errores que señalan las familias en los resúmenes, sin decir quién. Primero, los que más avisos tienen. Los que una familia escribe por su cuenta no aparecen aquí.",
     sources: { estimate: "Nuestros", ai: "Escritos con IA" },
-    score: (up: number, down: number) => `${up} bien · ${down} mal`,
+    reports: (n: number) => (n === 1 ? "1 aviso" : `${n} avisos`),
     none: "Nadie ha señalado ningún fallo.",
     fix: "Corregir para todos",
     draft: "Proponer otro con IA",
@@ -268,18 +268,16 @@ const es = {
   formats: { readAloud: "Para leer en voz alta", interactive: "Para participar", earlyReader: "Primeras lecturas" },
   plot: {
     title: "De qué trata",
-    estimate: "Resumen de WhatBook",
     ai: "Resumen hecho con IA",
-    parent: "Editado por vuestra familia.",
     none: "Todavía no tenemos el resumen de este libro.",
     write: "Escribirlo con IA",
     writing: "Escribiendo…",
     byHand: "Escribirlo a mano",
-    up: "Buen resumen",
-    down: "Mal resumen",
+    report: "Avisar de un error en el resumen",
     ask: "¿Qué falla?",
-    votes: { wrong: "No es así", spoils: "Cuenta el final", unclear: "No se entiende", down: "Otra cosa" },
-    thanks: "Gracias, lo revisamos",
+    problems: { wrong: "No es así", spoils: "Cuenta el final", unclear: "No se entiende", other: "Otra cosa" } as Record<PlotProblem, string>,
+    thanks: "Gracias, lo revisamos.",
+    withdraw: "Retirar el aviso",
   },
   dna: {
     title: "ADN del libro",
@@ -680,7 +678,7 @@ const en: typeof es = {
     noContact: "The contact details haven’t been set up yet.",
     sections: [
       ["What we store", "The name we invited you under; for each child, the nickname, approximate age, languages, tastes and any notes you write; and your books and ratings. Also the date you accepted, how often you use AI, the server’s technical logs, and one cookie that is needed to keep you logged in. We use no advertising or analytics cookies."],
-      ["Why, and on what basis", "Only to recommend books to you. If you rate a summary, we count it together with other families’, without saying whose it is, to correct it. We do it with the consent of a parent or legal guardian, which you can withdraw at any time by deleting your data. The recommendations follow simple rules and are only suggestions."],
+      ["Why, and on what basis", "Only to recommend books to you. If you report a mistake in a summary, we count it together with other families’ reports, without saying whose it is, to correct it. We do it with the consent of a parent or legal guardian, which you can withdraw at any time by deleting your data. The recommendations follow simple rules and are only suggestions."],
       ["Who else is involved", "Cloudflare hosts the app, with the database in the European Union. OpenAI receives the photo of the books, the title and authors, or your voice or text message about a child, only when you use those features. Open Library and Google Books receive the titles or ISBNs you search for or that we read in photos, and your browser asks them for covers, so they see your IP address. Some of these companies are in the United States or may process data there."],
       ["Voice messages", "We turn them into text to fill in the profile. WhatBook keeps neither the recording nor the transcript, only the details you confirm."],
       ["Photos", "We read the titles and don’t keep the photo. Before sending it we remove its location and other hidden data. Please photograph only books, not people."],
@@ -767,9 +765,9 @@ const en: typeof es = {
     noAi: "Without OPENAI_API_KEY, the AI features are hidden.",
   },
   plots: {
-    intro: "What families think of the summaries, without saying who. The worst come first. Summaries a family wrote for itself are not shown here.",
+    intro: "Mistakes families report in the summaries, without saying who. Those with most reports come first. Summaries a family wrote for itself are not shown here.",
     sources: { estimate: "Ours", ai: "Written with AI" },
-    score: (up: number, down: number) => `${up} good · ${down} bad`,
+    reports: (n: number) => (n === 1 ? "1 report" : `${n} reports`),
     none: "Nobody has reported a problem.",
     fix: "Correct for everyone",
     draft: "Suggest another with AI",
@@ -800,18 +798,16 @@ const en: typeof es = {
   formats: { readAloud: "Read aloud", interactive: "Join in", earlyReader: "Early reader" },
   plot: {
     title: "What it’s about",
-    estimate: "WhatBook summary",
     ai: "Summary made with AI",
-    parent: "Edited by your family.",
     none: "We don’t have a summary of this book yet.",
     write: "Write it with AI",
     writing: "Writing…",
     byHand: "Write it by hand",
-    up: "Good summary",
-    down: "Bad summary",
+    report: "Report a mistake in the summary",
     ask: "What’s wrong with it?",
-    votes: { wrong: "That’s not the story", spoils: "Gives away the ending", unclear: "Hard to follow", down: "Something else" },
-    thanks: "Thanks, we’ll check it",
+    problems: { wrong: "That’s not the story", spoils: "Gives away the ending", unclear: "Hard to follow", other: "Something else" },
+    thanks: "Thank you, we’ll check it.",
+    withdraw: "Take it back",
   },
   dna: {
     title: "Book DNA",

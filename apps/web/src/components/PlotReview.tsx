@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { LANGUAGES } from "@whatbook/shared";
+import { LANGUAGES, PLOT_PROBLEMS } from "@whatbook/shared";
 import { toApiError } from "@whatbook/shared/src/client";
 import { adminApi, ApiError, type PlotReport } from "../api";
 import { useI18n } from "../i18n";
@@ -8,8 +8,7 @@ import { FormCard } from "./Forms";
 
 type Admin = ReturnType<typeof adminApi>;
 type Judged = PlotReport["flagged"][number];
-const PROBLEMS = ["wrong", "spoils", "unclear", "down"] as const;
-const bad = (v: Judged["votes"]) => PROBLEMS.reduce((sum, p) => sum + v[p], 0);
+const total = (r: Judged["reports"]) => PLOT_PROBLEMS.reduce((sum, p) => sum + r[p], 0);
 
 /** Where a person sees which plots families find wrong, and corrects them for everyone. */
 export function PlotReview({ admin }: { admin: Admin }) {
@@ -26,7 +25,7 @@ export function PlotReview({ admin }: { admin: Admin }) {
     <>
       <p className="muted">{t.plots.intro}</p>
       <ul>
-        {(["estimate", "ai"] as const).map((s) => <li key={s}>{t.plots.sources[s]}: {t.plots.score(report.totals[s].up, bad(report.totals[s]))}</li>)}
+        {(["estimate", "ai"] as const).map((s) => <li key={s}>{t.plots.sources[s]}: {t.plots.reports(total(report.totals[s]))}</li>)}
         <li>{t.plots.fixed(report.fixed)}</li>
       </ul>
       {!report.flagged.length && <p>{t.plots.none}</p>}
@@ -37,9 +36,9 @@ export function PlotReview({ admin }: { admin: Admin }) {
           <li key={p.was} className="card">
             <div>
               <strong>{p.title}</strong>
-              <p className="muted">{[p.author, t.plots.score(p.votes.up, bad(p.votes))].filter(Boolean).join(" · ")}</p>
+              <p className="muted">{[p.author, t.plots.reports(total(p.reports))].filter(Boolean).join(" · ")}</p>
               {LANGUAGES.map((l) => <p key={l} lang={l}>{p.plot[l]}</p>)}
-              <p className="tags">{PROBLEMS.filter((v) => p.votes[v]).map((v) => <span key={v}>{t.plot.votes[v]}: {p.votes[v]}</span>)}</p>
+              <p className="tags">{PLOT_PROBLEMS.filter((v) => p.reports[v]).map((v) => <span key={v}>{t.plot.problems[v]}: {p.reports[v]}</span>)}</p>
               <button onClick={() => setEditing(p.was)}>{t.plots.fix}</button>
             </div>
           </li>

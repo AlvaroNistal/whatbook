@@ -131,12 +131,12 @@ const MIGRATIONS: string[][] = [
      WHERE e.work_id = works.id AND works.author = f.author`,
   ],
   [
-    // Plots corrected for everyone: the words they replace, the new plot, and what families had said about the old one.
+    // Plots corrected for everyone: the words they replace, the new plot, and what families had reported about the old one.
     `CREATE TABLE plot_fixes (
-      was   TEXT PRIMARY KEY,
-      plot  TEXT NOT NULL,
-      votes TEXT NOT NULL,
-      at    TEXT NOT NULL
+      was     TEXT PRIMARY KEY,
+      plot    TEXT NOT NULL,
+      reports TEXT NOT NULL,
+      at      TEXT NOT NULL
     )`,
   ],
 ];

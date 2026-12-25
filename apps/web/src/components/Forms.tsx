@@ -44,7 +44,7 @@ export function EditionFields({ value, onChange }: { value: EditionDraft; onChan
   );
 }
 
-export function WorkFields({ value, onChange }: { value: WorkDraft; onChange: (v: WorkDraft) => void }) {
+export function WorkFields({ value, onChange, report }: { value: WorkDraft; onChange: (v: WorkDraft) => void; /** Under the summary. */ report?: ReactNode }) {
   const { t } = useI18n();
   const set = (patch: Partial<WorkDraft>) => onChange({ ...value, ...patch });
   return (
@@ -78,6 +78,7 @@ export function WorkFields({ value, onChange }: { value: WorkDraft; onChange: (v
         {t.plot.title}
         <textarea name="plot" value={value.plot} onChange={(e) => set({ plot: e.target.value })} rows={4} maxLength={1000} />
       </label>
+      {report}
       <label>
         {t.form.notes}
         <textarea name="notes" value={value.notes} onChange={(e) => set({ notes: e.target.value })} rows={3} maxLength={2000} />

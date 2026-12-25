@@ -2,7 +2,7 @@ import { Hono, type Context } from "hono";
 import { bodyLimit } from "hono/body-limit";
 import { deleteCookie, getCookie, setCookie } from "hono/cookie";
 import {
-  bestMatch, buildDeck, buildFeed, buildTogether, oneOf, optionalText, primaryEdition, titleWords, parseChildInput, parseEditionInput, parseFeedbackPatch, parseNewWorkInput, parsePlot, PLOT_VOTES,
+  bestMatch, buildDeck, buildFeed, buildTogether, oneOf, optionalText, primaryEdition, titleWords, parseChildInput, parseEditionInput, parseFeedbackPatch, parseNewWorkInput, parsePlot, PLOT_PROBLEMS,
   parseWorkInput, record, ValidationError, type BookMatch, type ErrorCode,
 } from "@whatbook/shared";
 import { hash, SESSION_DAYS, type Accounts, type Family } from "./accounts.js";
@@ -271,11 +271,11 @@ export function createApp({ accounts, stores, catalogue, gifts, plots, lookup, a
     const now = await findWork(c);
     return c.json(await c.var.works.update(now.id, { ...now, dna: now.dna ?? dna, plot: now.plot ?? plot }));
   });
-  app.put("/api/works/:id/plot-vote", async (c) => {
-    const { vote } = record(await readJson(c.req.raw));
+  app.put("/api/works/:id/plot-problem", async (c) => {
+    const { problem } = record(await readJson(c.req.raw));
     const { id } = await findWork(c);
-    const work = await c.var.works.votePlot(id, vote === null ? null : oneOf(vote, PLOT_VOTES, "vote"));
-    if (!work) throw new ValidationError("invalid", "vote");
+    const work = await c.var.works.reportPlot(id, problem === null ? null : oneOf(problem, PLOT_PROBLEMS, "problem"));
+    if (!work) throw new ValidationError("invalid", "problem");
     return c.json(work);
   });
   app.delete("/api/works/:id", async (c) => {

@@ -147,9 +147,9 @@ export function createStore(remote: Api) {
     updateEdition: (workId: string, editionId: string, input: EditionInput) => promptly(
       (f) => ({ ...f, works: f.works.map((w) => (w.id !== workId ? w : { ...w, editions: w.editions.map((e) => (e.id === editionId ? { ...e, ...input, id: e.id, workId } : e)) })) }),
       () => remote.updateEdition(workId, editionId, input), withWork),
-    votePlot: (id, vote) => promptly(
-      (f) => ({ ...f, works: f.works.map((w) => (w.id === id && w.plot ? { ...w, plot: { ...w.plot, vote } } : w)) }),
-      () => remote.votePlot(id, vote), withWork),
+    reportPlot: (id, problem) => promptly(
+      (f) => ({ ...f, works: f.works.map((w) => (w.id === id && w.plot ? { ...w, plot: { ...w.plot, problem } } : w)) }),
+      () => remote.reportPlot(id, problem), withWork),
     createWork: after(remote.createWork, withWork),
     updateWork: after(remote.updateWork, withWork),
     describeWork: after(remote.describeWork, withWork),
