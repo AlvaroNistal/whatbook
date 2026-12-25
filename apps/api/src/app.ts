@@ -2,10 +2,11 @@ import { Hono, type Context } from "hono";
 import { bodyLimit } from "hono/body-limit";
 import { deleteCookie, getCookie, setCookie } from "hono/cookie";
 import {
-  bestMatch, buildFeed, buildTogether, optionalText, titleWords, parseChildInput, parseEditionInput, parseFeedbackPatch, parseNewWorkInput,
+  bestMatch, buildFeed, buildTogether, oneOf, optionalText, titleWords, parseChildInput, parseEditionInput, parseFeedbackPatch, parseNewWorkInput,
   parseWorkInput, record, ValidationError, type BookMatch, type ErrorCode,
 } from "@whatbook/shared";
 import { hash, SESSION_DAYS, type Accounts, type Family } from "./accounts.js";
+import { STATUSES, type Catalogue } from "./catalogue.js";
 import type { ChildStore } from "./children.js";
 import type { Describe } from "./describe.js";
 import type { Listen } from "./listen.js";
@@ -19,6 +20,8 @@ export interface Services {
   accounts: Accounts;
   /** The books and children of one family. */
   stores: (familyId: string) => { works: WorkStore; children: ChildStore };
+  /** The books shared by every family. Left out in the preview, which has only its own. */
+  catalogue?: Catalogue;
   lookup: Lookup;
   /** Left out when there is no OpenAI key. */
   ai?: { describe: Describe; scan: Scan; listen: Listen };
@@ -39,7 +42,7 @@ const WITHOUT_CONSENT = ["POST /api/consent", "GET /api/export", "DELETE /api/fa
 
 type Env = { Variables: { family: Family; works: WorkStore; children: ChildStore } };
 
-export function createApp({ accounts, stores, lookup, ai, adminKey, contact }: Services) {
+export function createApp({ accounts, stores, catalogue, lookup, ai, adminKey, contact }: Services) {
   const app = new Hono<Env>();
   type C = Context<Env>;
 
@@ -102,6 +105,24 @@ export function createApp({ accounts, stores, lookup, ai, adminKey, contact }: S
     return c.body(null, 204);
   });
 
+  if (catalogue) {
+    const found = <T,>(book: T | null): T => {
+      if (!book) throw new ValidationError("notFound");
+      return book;
+    };
+    app.get("/api/admin/catalogue", async (c) => c.json(await catalogue.list()));
+    app.put("/api/admin/catalogue/:id/status", async (c) => {
+      const status = oneOf(record(await readJson(c.req.raw)).status, STATUSES, "status");
+      return c.json(found(await catalogue.decide(c.req.param("id"), status)));
+    });
+    app.patch("/api/admin/catalogue/:id", async (c) => {
+      const book = found(await catalogue.get(c.req.param("id")));
+      const { ageMin, ageMax, dna } = parseWorkInput(await readJson(c.req.raw), book);
+      if (!dna) throw new ValidationError("required", "dna");
+      return c.json(found(await catalogue.correct(book.id, { ageMin, ageMax, dna: { ...dna, source: "estimate" } })));
+    });
+  }
+
   // From here on, only for a logged-in family, and only that family's data.
 
   app.use("/api/*", async (c, next) => {
@@ -109,6 +130,8 @@ export function createApp({ accounts, stores, lookup, ai, adminKey, contact }: S
     if (!family) throw new ValidationError("login");
     if (!family.consented && !WITHOUT_CONSENT.includes(`${c.req.method} ${c.req.path}`)) throw new ValidationError("consent");
     const { works, children } = stores(family.id);
+    // Whoever has not accepted yet has nothing stored, and a returning family gets them once it accepts again.
+    if (family.behind && family.consented) await catalogue?.deliver(family.id, works);
     c.set("family", family);
     c.set("works", works);
     c.set("children", children);

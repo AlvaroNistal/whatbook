@@ -272,3 +272,11 @@ button, input[type="range"] { touch-action: manipulation; }
 @media (max-width: 700px) { .mic-area { bottom: calc(54px + env(safe-area-inset-bottom)); } }
 .scanned .ask-title { flex: 1 1 100%; }
 .hint { display: block; margin: 2px 0 6px; }
+
+/* Approving catalogue books */
+.editions .entry { display: grid; grid-template-columns: 84px minmax(0, 1fr); gap: 12px; }
+.entry h2 { margin: 0; font-size: 1.05rem; }
+.entry p { margin: 4px 0; }
+.entry details { margin-top: 8px; }
+.entry summary { cursor: pointer; min-height: 32px; }
+.entry > .actions, .entry > .error { grid-column: 1 / -1; }

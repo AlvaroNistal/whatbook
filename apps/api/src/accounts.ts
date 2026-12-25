@@ -10,8 +10,10 @@ export interface Family {
   consented: boolean;
   /** Has accepted an earlier privacy text, so there may be data to take away or delete. */
   returning: boolean;
+  /** Books have been approved for the shared catalogue that this family has not received. */
+  behind: boolean;
 }
-export interface FamilySummary extends Omit<Family, "returning"> {
+export interface FamilySummary extends Omit<Family, "returning" | "behind"> {
   createdAt: string;
 }
 
@@ -27,8 +29,14 @@ export async function hash(token: string): Promise<string> {
   return [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, "0")).join("");
 }
 
-type Row = { id: string; name: string; consent_version: number | null; created_at: string };
-const toFamily = (r: Row): Family => ({ id: r.id, name: r.name, consented: r.consent_version === CONSENT_VERSION, returning: r.consent_version !== null && r.consent_version !== CONSENT_VERSION });
+type Row = { id: string; name: string; consent_version: number | null; created_at: string; behind?: number };
+const toFamily = (r: Row): Family => ({
+  id: r.id,
+  name: r.name,
+  consented: r.consent_version === CONSENT_VERSION,
+  returning: r.consent_version !== null && r.consent_version !== CONSENT_VERSION,
+  behind: r.behind === 1,
+});
 
 export function createAccounts(db: Database) {
   return {
@@ -76,7 +84,8 @@ export function createAccounts(db: Database) {
     async bySession(session: string | undefined): Promise<Family | null> {
       if (!session) return null;
       const row = await db.prepare(
-        "SELECT f.* FROM sessions s JOIN families f ON f.id = s.family_id WHERE s.hash = ? AND s.expires_at > ?",
+        `SELECT f.*, f.catalogue_seen < (SELECT coalesce(max(seq), 0) FROM catalogue) AS behind
+         FROM sessions s JOIN families f ON f.id = s.family_id WHERE s.hash = ? AND s.expires_at > ?`,
       ).bind(await hash(session), new Date().toISOString()).first<Row>();
       return row && toFamily(row);
     },

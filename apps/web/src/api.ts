@@ -41,15 +41,21 @@ const work = (id: string) => `/api/works/${encodeURIComponent(id)}`;
 
 const child = (id: string) => `/api/children/${encodeURIComponent(id)}`;
 
+/** A book of the shared catalogue; families see it once it is approved. */
+export type CatalogueBook = WorkInput & { id: string; status: "pending" | "approved" | "rejected"; editions: EditionInput[] };
+
 /** Requests from the administration page, which sends its key each time. */
 export const adminApi = (key: string) => {
   const send = <T>(path: string, method?: string, body?: unknown) =>
-    request<T>(`/api/admin/families${path}`, method, body, { "X-Admin-Key": encodeURIComponent(key) });
+    request<T>(`/api/admin/${path}`, method, body, { "X-Admin-Key": encodeURIComponent(key) });
   return {
-    list: () => send<AdminView>(""),
-    create: (name: string) => send<{ link: string }>("", "POST", { name }),
-    renew: (id: string) => send<{ link: string }>(`/${id}/link`, "POST"),
-    remove: (id: string) => send<void>(`/${id}`, "DELETE"),
+    list: () => send<AdminView>("families"),
+    create: (name: string) => send<{ link: string }>("families", "POST", { name }),
+    renew: (id: string) => send<{ link: string }>(`families/${id}/link`, "POST"),
+    remove: (id: string) => send<void>(`families/${id}`, "DELETE"),
+    catalogue: () => send<CatalogueBook[]>("catalogue"),
+    decide: (id: string, status: CatalogueBook["status"]) => send<CatalogueBook>(`catalogue/${id}/status`, "PUT", { status }),
+    correct: (id: string, change: Pick<WorkInput, "ageMin" | "ageMax" | "dna">) => send<CatalogueBook>(`catalogue/${id}`, "PATCH", change),
   };
 };
 

@@ -3,7 +3,7 @@ import type { Database } from "./db.js";
 
 type Row = Record<string, string | number | null>;
 /** A work with all its editions, as added in bulk. */
-export type NewWork = WorkInput & { editions: EditionInput[] };
+export type NewWork = WorkInput & { editions: EditionInput[]; catalogueId?: string };
 
 const toEdition = (r: Row): Edition => ({
   id: r.id as string,
@@ -78,16 +78,22 @@ export function createWorkStore(db: Database, familyId: string) {
       return (await store.get(id))!;
     },
 
-    /** Adds many books in two statements, because the free plan limits statements per request. Returns their ids. */
-    async addAll(input: NewWork[], ids: string[] = []): Promise<string[]> {
+    /**
+     * Adds many books in two statements, because the free plan limits statements per request. Returns their ids.
+     * With "skipExisting", ids already there are left alone; only for ids that no client can choose.
+     */
+    async addAll(input: NewWork[], ids: string[] = [], skipExisting = false): Promise<string[]> {
+      const conflict = skipExisting ? "WHERE true ON CONFLICT (id) DO NOTHING" : "";
       const works = input.map((w, i) => ({ id: ids[i] ?? crypto.randomUUID(), w }));
-      const editions = works.flatMap(({ id, w }) => w.editions.map((e) => [crypto.randomUUID(), id, ...editionValues(e)]));
+      // Named after the book, so that adding the same one twice at once does not repeat its editions.
+      const editions = works.flatMap(({ id, w }) => w.editions.map((e, i) => [`${id}-${i}`, id, ...editionValues(e)]));
       const columns = (n: number) => Array.from({ length: n }, (_, i) => `value ->> ${i}`).join(", ");
       await db.batch([
-        db.prepare(`INSERT INTO works (id, family_id, author, illustrator, original_language, age_min, age_max, notes, dna)
-                    SELECT ${columns(9)} FROM json_each(?)`).bind(JSON.stringify(works.map(({ id, w }) => [id, familyId, ...workValues(w)]))),
+        db.prepare(`INSERT INTO works (id, family_id, author, illustrator, original_language, age_min, age_max, notes, dna, catalogue_id)
+                    SELECT ${columns(10)} FROM json_each(?) ${conflict}`)
+          .bind(JSON.stringify(works.map(({ id, w }) => [id, familyId, ...workValues(w), w.catalogueId ?? null]))),
         db.prepare(`INSERT INTO editions (id, work_id, title, language, publisher, translator, isbn, cover_url, owned)
-                    SELECT ${columns(9)} FROM json_each(?)`).bind(JSON.stringify(editions)),
+                    SELECT ${columns(9)} FROM json_each(?) ${conflict}`).bind(JSON.stringify(editions)),
       ]);
       return works.map((w) => w.id);
     },

@@ -74,6 +74,20 @@ const MIGRATIONS: string[][] = [
   ],
   // Keys used to be readable titles; now they are hashes. These are only saved answers, so they can go.
   ["DELETE FROM ai_books"],
+  [
+    // One list for everyone. "seq" numbers the approvals, so that each family knows which ones it has not received yet.
+    `CREATE TABLE catalogue (
+      id     TEXT PRIMARY KEY,
+      data   TEXT NOT NULL,
+      status TEXT NOT NULL DEFAULT 'pending' CHECK (status IN ('pending', 'approved', 'rejected')),
+      seq    INTEGER
+    )`,
+    `CREATE INDEX catalogue_seq_idx ON catalogue (seq)`,
+    `ALTER TABLE families ADD COLUMN catalogue_seen INTEGER NOT NULL DEFAULT 0`,
+    // Which catalogue book a family's copy came from.
+    `ALTER TABLE works ADD COLUMN catalogue_id TEXT`,
+    `CREATE INDEX works_catalogue_idx ON works (catalogue_id)`,
+  ],
 ];
 
 /** Brings the database up to date. Each version is applied whole or not at all, even if two requests race. */

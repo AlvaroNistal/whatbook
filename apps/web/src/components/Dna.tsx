@@ -41,7 +41,6 @@ export function Dna({ work, onSaved }: { work: Work; onSaved: (w: Work) => void 
   }
 
   if (draft) {
-    const set = (patch: Partial<BookDna>) => setDraft({ ...draft, ...patch });
     return (
       <FormCard
         heading={t.dna.title}
@@ -51,32 +50,7 @@ export function Dna({ work, onSaved }: { work: Work; onSaved: (w: Work) => void 
           setDraft(null);
         }}
       >
-        <div className="row">
-          <label>
-            {t.dna.genre}
-            <select value={draft.genre} onChange={(e) => set({ genre: e.target.value as BookDna["genre"] })}>
-              {GENRES.map((g) => <option key={g} value={g}>{t.genres[g]}</option>)}
-            </select>
-          </label>
-          <label>
-            {t.dna.format}
-            <select value={draft.format} onChange={(e) => set({ format: e.target.value as BookDna["format"] })}>
-              {FORMATS.map((f) => <option key={f} value={f}>{t.formats[f]}</option>)}
-            </select>
-          </label>
-        </div>
-        <Choices legend={t.dna.topics} options={TOPICS} label={(v) => t.topics[v]} value={draft.topics} onChange={(topics) => set({ topics })} />
-        <Choices legend={t.dna.themes} options={THEMES} label={(v) => t.themes[v]} value={draft.themes} onChange={(themes) => set({ themes })} />
-        <div className="row">
-          {TRAITS.map((trait) => (
-            <label key={trait}>
-              {t.traits[trait]}
-              <select name={trait} value={draft.traits[trait]} onChange={(e) => set({ traits: { ...draft.traits, [trait]: Number(e.target.value) } })}>
-                {t.levels.map((level, i) => <option key={i} value={i}>{level}</option>)}
-              </select>
-            </label>
-          ))}
-        </div>
+        <DnaFields value={draft} onChange={setDraft} />
       </FormCard>
     );
   }
@@ -104,5 +78,40 @@ export function Dna({ work, onSaved }: { work: Work; onSaved: (w: Work) => void 
         </button>
       </div>
     </section>
+  );
+}
+
+export function DnaFields({ value, onChange }: { value: BookDna; onChange: (v: BookDna) => void }) {
+  const { t } = useI18n();
+  const set = (patch: Partial<BookDna>) => onChange({ ...value, ...patch });
+  return (
+    <>
+      <div className="row">
+        <label>
+          {t.dna.genre}
+          <select value={value.genre} onChange={(e) => set({ genre: e.target.value as BookDna["genre"] })}>
+            {GENRES.map((g) => <option key={g} value={g}>{t.genres[g]}</option>)}
+          </select>
+        </label>
+        <label>
+          {t.dna.format}
+          <select value={value.format} onChange={(e) => set({ format: e.target.value as BookDna["format"] })}>
+            {FORMATS.map((f) => <option key={f} value={f}>{t.formats[f]}</option>)}
+          </select>
+        </label>
+      </div>
+      <Choices legend={t.dna.topics} options={TOPICS} label={(v) => t.topics[v]} value={value.topics} onChange={(topics) => set({ topics })} />
+      <Choices legend={t.dna.themes} options={THEMES} label={(v) => t.themes[v]} value={value.themes} onChange={(themes) => set({ themes })} />
+      <div className="row">
+        {TRAITS.map((trait) => (
+          <label key={trait}>
+            {t.traits[trait]}
+            <select name={trait} value={value.traits[trait]} onChange={(e) => set({ traits: { ...value.traits, [trait]: Number(e.target.value) } })}>
+              {t.levels.map((level, i) => <option key={i} value={i}>{level}</option>)}
+            </select>
+          </label>
+        ))}
+      </div>
+    </>
   );
 }

@@ -1,4 +1,5 @@
-import { birthYearFor, parseChildInput, parseEditionInput, parseWorkInput, TRAITS, type BookDna, type Language, type Theme, type Topic } from "@whatbook/shared";
+import { birthYearFor, parseChildInput, type BookDna, type Language, type Theme, type Topic } from "@whatbook/shared";
+import { toWork } from "./books.js";
 import type { ChildStore } from "./children.js";
 import type { NewWork, WorkStore } from "./works.js";
 
@@ -49,24 +50,9 @@ const BOOKS: SampleBook[] = [
 ];
 
 /** The books in the list, with or without the sample family's ownership. */
-function books(withOwners: boolean): NewWork[] {
-  return BOOKS.map(([es, en, original, author, illustrator, [ageMin, ageMax], shelf, genre, topics, themes, traits]) => ({
-    ...parseWorkInput({
-      author, illustrator, originalLanguage: original, ageMin, ageMax,
-      dna: {
-        genre,
-        format: genre === "concept" ? "interactive" : "readAloud",
-        topics,
-        themes,
-        traits: Object.fromEntries(TRAITS.map((t, i) => [t, Number(traits[i])])),
-        source: "estimate",
-      },
-    }),
-    editions: ([["es", es], ["en", en]] as const)
-      .filter((e): e is [Language, string] => e[1] !== null)
-      .map(([language, title]) => parseEditionInput({ title, language, owned: withOwners && (shelf === language || shelf === "both") })),
-  }));
-}
+const books = (withOwners: boolean): NewWork[] =>
+  BOOKS.map(([es, en, original, author, illustrator, ages, shelf, ...rest]) =>
+    toWork([es, en, original, author, illustrator, ages, ...rest], (_, language) => ({ owned: withOwners && (shelf === "both" || shelf === language) })));
 
 /** What every new family starts with: suggestions to discover, none of them marked as at home. */
 export const starterBooks = () => books(false);

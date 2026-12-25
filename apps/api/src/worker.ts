@@ -1,5 +1,6 @@
 import { createAccounts } from "./accounts.js";
 import { createApp } from "./app.js";
+import { createCatalogue } from "./catalogue.js";
 import { createChildStore } from "./children.js";
 import { migrate } from "./db.js";
 import { createDescribe } from "./describe.js";
@@ -36,6 +37,7 @@ function build(env: Env) {
   return createApp({
     accounts: createAccounts(db),
     stores: (familyId) => ({ works: createWorkStore(db, familyId), children: createChildStore(db, familyId) }),
+    catalogue: createCatalogue(db),
     lookup: createLookup({ googleKey: env.GOOGLE_BOOKS_API_KEY }),
     ai: ask && { describe: createDescribe(db, ask), scan: createScan(ask), listen: createListen(ask, createTranscribe(openai)) },
     adminKey: env.ADMIN_KEY,
