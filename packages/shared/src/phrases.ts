@@ -99,7 +99,7 @@ export function readAloudUrl(work: Work, edition: Edition): string {
  * While one is empty, nothing about Amazon is shown there. Amazon approves phone apps separately,
  * so that one stays empty until it has approved ours.
  */
-export const AMAZON_TAG: string = "";
+export const AMAZON_TAG: string = "whatbook06-21";
 export const AMAZON_APP_TAG: string = "";
 
 /** A search and not a product page: Amazon may not stock the edition our ISBN is of. Null without a tag. */
