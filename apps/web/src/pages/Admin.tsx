@@ -55,7 +55,7 @@ export function Admin() {
   );
   if (tab === "learning") return <><h1>{t.admin.title}</h1>{tabs}<Learning admin={admin} /></>;
   if (tab === "plots") return <><h1>{t.admin.title}</h1>{tabs}<PlotReview admin={admin} /></>;
-  if (tab === "catalogue") return <><h1>{t.admin.title}</h1>{tabs}<Catalogue admin={admin} /></>;
+  if (tab === "catalogue") return <><h1>{t.admin.title}</h1>{tabs}<Catalogue admin={admin} families={view.families.filter((f) => f.consented).length} /></>;
   return (
     <>
       <h1>{t.admin.title}</h1>

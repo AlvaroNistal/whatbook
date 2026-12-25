@@ -1,10 +1,12 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { BOOKS } from "./books.js";
+import { BOOKS, ROWS } from "./books.js";
+import { createCatalogue } from "./catalogue.js";
+import type { NewWork } from "./works.js";
 import { ADMIN_KEY, setup } from "./testing.js";
 
-const start = async () => {
-  const s = await setup();
+const start = async (proposals = BOOKS) => {
+  const s = await setup((db) => ({ catalogue: createCatalogue(db, proposals) }));
   const admin = s.client("", { "X-Admin-Key": ADMIN_KEY });
   const decide = async (id: string, status: string) => {
     const res = await admin(`/api/admin/catalogue/${id}/status`, "PUT", { status });
@@ -17,9 +19,9 @@ const start = async () => {
 const titles = async (send: Awaited<ReturnType<Awaited<ReturnType<typeof setup>>["family"]>>["send"]) =>
   (await send("/api/works")).body.map((w: any) => w.editions[0].title);
 
-test("the first batch is a hundred different, well-formed books", () => {
-  assert.equal(BOOKS.length, 100);
-  assert.equal(new Set(BOOKS.map((b) => b.id)).size, 100);
+test("the proposals are different, well-formed books, and the first hundred keep their ids", () => {
+  assert.equal(new Set(BOOKS.map((b) => b.id)).size, BOOKS.length);
+  assert.deepEqual([ROWS.length, BOOKS[0].id, BOOKS[99].id], [100, "un-poco-perdido", "el-principito"]);
   for (const { work } of BOOKS) {
     assert.ok(work.author && work.editions.length && work.ageMin! < work.ageMax!, work.editions[0].title);
     assert.equal(work.dna!.source, "estimate");
@@ -30,7 +32,7 @@ test("families see a book only once it has been approved", async () => {
   const { family, admin, decide } = await start();
   const a = await family("A");
   const list = (await admin("/api/admin/catalogue")).body;
-  assert.equal(list.length, 100);
+  assert.equal(list.length, BOOKS.length);
   assert.ok(list.every((b: any) => b.status === "pending"));
   assert.deepEqual(await titles(a.send), []);
 
@@ -104,4 +106,59 @@ test("nothing is stored for a family that has not accepted", async () => {
   const send = client(await login(await accounts.create("Nueva")));
   assert.equal((await send("/api/works")).body.code, "consent");
   assert.equal(await db.prepare("SELECT count(*) AS n FROM works").first("n"), 0);
+});
+
+/** As many made-up books as asked for. */
+const many = (n: number) => Array.from({ length: n }, (_, i) => {
+  const { work } = BOOKS[i % BOOKS.length];
+  return { id: `book-${i}`, work: { ...work, author: `Autora ${i}`, editions: [{ ...work.editions[0], title: `Libro ${i}` }] } satisfies NewWork };
+});
+
+test("many are approved in one request, and only those still waiting", async () => {
+  const { family, admin, decide } = await start();
+  const a = await family("A");
+  await decide("matilda", "approved");
+  await decide("zog", "rejected");
+  const approve = (ids: unknown) => admin("/api/admin/catalogue/approve", "POST", { ids });
+  const { body } = await approve(["frederick", "matilda", "zog", "nope", "frederick", "el-punto"]);
+  assert.deepEqual(body.approved.sort(), ["el-punto", "frederick"]);
+  assert.deepEqual(await titles(a.send), ["El punto", "Frederick", "Matilda"]);
+  const list = (await admin("/api/admin/catalogue")).body;
+  assert.equal(list.find((b: any) => b.id === "zog").status, "rejected");
+  assert.deepEqual([await approve([]), await approve("zog"), await approve([1]), await approve(Array(2001).fill("zog"))].map((r) => r.status), [400, 400, 400, 400]);
+  assert.equal((await a.send("/api/admin/catalogue/approve", "POST", { ids: ["zog"] })).status, 401);
+});
+
+test("many books arrive over several requests, each of them once", async () => {
+  const { family, admin, db } = await start(many(200));
+  const { send } = await family();
+  await send("/api/works", "POST", { author: "Autora 3", edition: { title: "Libro 3", language: "es" } });
+  await admin("/api/admin/catalogue/approve", "POST", { ids: many(200).map((b) => b.id) });
+  const counts: number[] = [];
+  for (let i = 0; i < 5; i++) counts.push((await send("/api/works")).body.length);
+  assert.ok(counts[0] < 100 && counts[0] < counts[1], `${counts}`);
+  assert.equal(counts[4], 200);
+  assert.equal(new Set(await titles(send)).size, 200);
+  assert.equal(await db.prepare("SELECT count(*) AS n FROM editions").first("n"), 200);
+  assert.equal((await send("/api/session")).body.family.behind, false);
+});
+
+test("a delivery that fails does not get in the way, and is completed later", async () => {
+  const { family, admin, db } = await start(many(100));
+  const { send } = await family();
+  await admin("/api/admin/catalogue/approve", "POST", { ids: many(100).map((b) => b.id) });
+  // The books are written but the note that they were is not, as when a limit is reached halfway.
+  await db.prepare("CREATE TRIGGER full BEFORE UPDATE OF catalogue_seen ON families BEGIN SELECT raise(ABORT, 'limit'); END").run();
+  const some = (await send("/api/works")).body.length;
+  assert.ok(some > 0 && some < 100);
+  assert.equal((await send("/api/works")).body.length, some);
+  await db.prepare("DROP TRIGGER full").run();
+  await db.prepare("CREATE TRIGGER full BEFORE INSERT ON editions BEGIN SELECT raise(ABORT, 'limit'); END").run();
+  await send("/api/works");
+  assert.equal((await send("/api/works")).status, 200);
+  assert.equal(await db.prepare("SELECT count(*) AS n FROM works").first("n"), some, "never a book without its editions");
+  await db.prepare("DROP TRIGGER full").run();
+  await send("/api/works");
+  assert.equal(new Set(await titles(send)).size, 100);
+  assert.equal(await db.prepare("SELECT count(*) AS n FROM editions").first("n"), 100);
 });

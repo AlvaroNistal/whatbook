@@ -49,6 +49,7 @@ export const adminApi = (key: string) => {
     fixPlot: (was: string, plot: { es: string; en: string }) => send<PlotReport>("plots", "PUT", { was, ...plot }),
     catalogue: () => send<CatalogueBook[]>("catalogue"),
     decide: (id: string, status: CatalogueBook["status"]) => send<CatalogueBook>(`catalogue/${id}/status`, "PUT", { status }),
+    approveAll: (ids: string[]) => send<{ approved: string[] }>("catalogue/approve", "POST", { ids }),
     correct: (id: string, change: Pick<WorkInput, "ageMin" | "ageMax" | "dna" | "plot">) => send<CatalogueBook>(`catalogue/${id}`, "PATCH", change),
   };
 };

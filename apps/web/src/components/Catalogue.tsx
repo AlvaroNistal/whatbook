@@ -1,5 +1,5 @@
-import { useEffect, useState } from "react";
-import { LANGUAGES, type BookDna } from "@whatbook/shared";
+import { useEffect, useMemo, useState } from "react";
+import { LANGUAGES, searchWorks, type BookDna, type Language } from "@whatbook/shared";
 import { adminApi, ApiError, type CatalogueBook } from "../api";
 import { useI18n } from "../i18n";
 import { Pills } from "./Choices";
@@ -7,17 +7,27 @@ import { Cover } from "./Cover";
 import { DnaFields } from "./Dna";
 import { ErrorNote } from "./ErrorNote";
 import { FormCard } from "./Forms";
+import { Question } from "./Question";
 import { TraitBars } from "./TraitBars";
 
 const STATUSES = ["pending", "approved", "rejected"] as const;
 type Status = CatalogueBook["status"];
 type Admin = ReturnType<typeof adminApi>;
+const BANDS: [from: number, to: number | null][] = [[0, 3], [4, 5], [6, 7], [8, null]];
+/** Cloudflare's free plan stops saving after 100,000 rows a day; a book takes some 9 in each family. Half is left for everything else. */
+const dailyBooks = (families: number) => Math.floor(100_000 / 2 / 9 / Math.max(families, 1));
 
 /** Where a person checks each book of the shared catalogue before families see it. */
-export function Catalogue({ admin }: { admin: Admin }) {
+export function Catalogue({ admin, families }: { admin: Admin; families: number }) {
   const { t } = useI18n();
   const [books, setBooks] = useState<CatalogueBook[] | null>(null);
   const [status, setStatus] = useState<Status>("pending");
+  const [query, setQuery] = useState("");
+  const [band, setBand] = useState("");
+  const [language, setLanguage] = useState<Language | "">("");
+  const [asking, setAsking] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [approved, setApproved] = useState(0);
   const [error, setError] = useState<ApiError | null>(null);
 
   useEffect(() => {
@@ -25,20 +35,66 @@ export function Catalogue({ admin }: { admin: Admin }) {
     // The key does not change while this is open.
   }, []);
 
+  const found = useMemo(() => {
+    const [from, to] = BANDS[Number(band)];
+    return searchWorks(books ?? [], query).filter((b) => (!language || b.editions.some((e) => e.language === language)) &&
+      (band === "" || ((b.ageMin ?? 0) <= (to ?? 99) && (b.ageMax ?? 99) >= from)));
+  }, [books, query, band, language]);
+
   if (!books) return error ? <ErrorNote error={error} /> : <p className="muted">{t.loading}</p>;
-  const shown = books.filter((b) => b.status === status);
+  const shown = found.filter((b) => b.status === status);
   const replace = (book: CatalogueBook) => setBooks((all) => all!.map((b) => (b.id === book.id ? book : b)));
+
+  async function approveShown() {
+    setAsking(false);
+    setError(null);
+    setBusy(true);
+    try {
+      const done = new Set((await admin.approveAll(shown.map((b) => b.id))).approved);
+      setBooks((all) => all!.map((b) => (done.has(b.id) ? { ...b, status: "approved" } : b)));
+      setApproved(done.size);
+    } catch (err) {
+      setError(err instanceof ApiError ? err : new ApiError("server"));
+    } finally {
+      setBusy(false);
+    }
+  }
+  const most = dailyBooks(families);
 
   return (
     <>
       <p className="muted">{t.catalogue.intro}</p>
+      <input className="search" type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder={t.library.search} aria-label={t.library.search} />
+      <div className="row filters">
+        <label>{t.catalogue.age}
+          <select value={band} onChange={(e) => setBand(e.target.value)}>
+            <option value="">{t.catalogue.anyAge}</option>
+            {BANDS.map(([from, to], i) => <option key={from} value={i}>{t.catalogue.band(from, to)}</option>)}
+          </select>
+        </label>
+        <label>{t.catalogue.language}
+          <select value={language} onChange={(e) => setLanguage(e.target.value as Language | "")}>
+            <option value="">{t.catalogue.anyLanguage}</option>
+            {LANGUAGES.map((l) => <option key={l} value={l}>{t.bookLanguage[l]}</option>)}
+          </select>
+        </label>
+      </div>
       <div className="chips">
         {STATUSES.map((s) => (
-          <button key={s} aria-pressed={s === status} className={s === status ? "primary" : ""} onClick={() => setStatus(s)}>
-            {t.catalogue[s]} ({books.filter((b) => b.status === s).length})
+          <button key={s} aria-pressed={s === status} className={s === status ? "primary" : ""} onClick={() => { setApproved(0); setStatus(s); }}>
+            {t.catalogue[s]} ({found.filter((b) => b.status === s).length})
           </button>
         ))}
       </div>
+      <ErrorNote error={error} />
+      {approved > 0 && <p role="status">{t.catalogue.approvedNow(approved)}</p>}
+      {status === "pending" && shown.length > 0 && (
+        <p><button disabled={busy} onClick={() => { setApproved(0); setAsking(true); }}>{t.catalogue.approveAll(shown.length)}</button></p>
+      )}
+      {asking && (
+        <Question title={t.catalogue.confirmApprove(shown.length)} about={[t.catalogue.approveNote, shown.length > most && t.catalogue.tooMany(families, most)].filter(Boolean).join(" ")}
+          options={[["approve", t.catalogue.yesApprove, approveShown]]} cancel={t.form.cancel} onCancel={() => setAsking(false)} />
+      )}
       {!shown.length && <p>{t.catalogue.none}</p>}
       <ul className="editions">
         {shown.map((b) => <Entry key={b.id} book={b} admin={admin} onChange={replace} />)}
