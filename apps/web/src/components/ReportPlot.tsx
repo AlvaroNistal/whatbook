@@ -19,10 +19,11 @@ export function ReportPlot({ work }: { work: Work }) {
   };
   return (
     <div className="report">
-      {asking ? (
+      {asking && (
         <Question title={t.plot.ask} cancel={t.phone.close} onCancel={() => setAsking(false)}
           options={PLOT_PROBLEMS.map((p) => [p, t.plot.problems[p], () => report(p)])} />
-      ) : work.plot.problem ? (
+      )}
+      {work.plot.problem ? (
         <p className="muted small"><span role="status">{t.plot.thanks}</span> <button type="button" className="quiet" onClick={() => report(null)}>{t.plot.withdraw}</button></p>
       ) : <button type="button" className="quiet" onClick={() => setAsking(true)}>{t.plot.report}</button>}
       <ErrorNote error={error} />

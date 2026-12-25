@@ -6,8 +6,9 @@ import { dnaSentence } from "@whatbook/shared/src/phrases";
 import { toApiError, type ApiError } from "@whatbook/shared/src/client";
 import { api } from "../../api";
 import { Cover } from "../../components/Cover";
-import { TraitBars } from "../../components/Dna";
+import { Traits } from "../../components/Dna";
 import { Page } from "../../components/Page";
+import { ReadAloud } from "../../components/ReadAloud";
 import { PublicLibrary } from "../../components/PublicLibrary";
 import { Button, Card, ErrorNote, IconButton, Loading, Pill, Text } from "../../components/ui";
 import { useFamily } from "../../fresh";
@@ -77,6 +78,7 @@ export default function Book() {
             {!askable && <Button label={t.plot.byHand} onPress={() => edit("work")} />}
           </>
         )}
+        <ReadAloud work={work} edition={primaryEdition(work)} />
       </Card>
       <Card style={{ gap: 8 }}>
         <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
@@ -86,11 +88,9 @@ export default function Book() {
         {work.dna ? (
           <>
             <Text>{dnaSentence(work.dna, t, locale)}</Text>
-            <View><TraitBars traits={work.dna.traits} /></View>
-            <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
+            <Traits dna={work.dna}><View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
               {[t.genres[work.dna.genre], t.formats[work.dna.format], ...work.dna.topics.map((v) => t.topics[v]), ...work.dna.themes.map((v) => t.themes[v])].map((v) => <Pill key={v}>{v}</Pill>)}
-            </View>
-            <Text kind="muted">{t.dna[work.dna.source]}</Text>
+            </View></Traits>
           </>
         ) : (
           <>

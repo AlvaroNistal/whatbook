@@ -13,6 +13,7 @@ import type { Gifts } from "./gifts.js";
 import type { Listen } from "./listen.js";
 import type { Lookup } from "./lookup.js";
 import { isAudio } from "./openai.js";
+import type { Learning } from "./learning.js";
 import type { Plots } from "./plots.js";
 import type { Scan } from "./scan.js";
 import { starterBooks } from "./seed.js";
@@ -26,6 +27,7 @@ export interface Services {
   catalogue?: Catalogue;
   gifts: Gifts;
   plots: Plots;
+  learning: Learning;
   lookup: Lookup;
   /** Left out when there is no OpenAI key. */
   ai?: { describe: Describe; scan: Scan; listen: Listen };
@@ -46,7 +48,7 @@ const WITHOUT_CONSENT = ["POST /api/consent", "GET /api/export", "DELETE /api/fa
 
 type Env = { Variables: { family: Family; works: WorkStore; children: ChildStore } };
 
-export function createApp({ accounts, stores, catalogue, gifts, plots, lookup, ai, adminKey, contact }: Services) {
+export function createApp({ accounts, stores, catalogue, gifts, plots, learning, lookup, ai, adminKey, contact }: Services) {
   const app = new Hono<Env>();
   type C = Context<Env>;
 
@@ -132,6 +134,7 @@ export function createApp({ accounts, stores, catalogue, gifts, plots, lookup, a
     return c.body(null, 204);
   });
 
+  app.get("/api/admin/learning", async (c) => c.json(await learning.report()));
   app.get("/api/admin/plots", async (c) => c.json(await plots.report()));
   const plotWords = (body: Record<string, unknown>) => {
     const was = optionalText(body.was, "was", 1000);
@@ -192,11 +195,11 @@ export function createApp({ accounts, stores, catalogue, gifts, plots, lookup, a
   });
   app.get("/api/export", async (c) => {
     const { id, name } = c.var.family;
-    const [children, books, feedback, consentedAt] = await Promise.all([
-      c.var.children.list(), c.var.works.list(), c.var.children.feedback(), accounts.consentedAt(id),
+    const [children, books, feedback, history, consentedAt] = await Promise.all([
+      c.var.children.list(), c.var.works.list(), c.var.children.feedback(), c.var.children.history(), accounts.consentedAt(id),
     ]);
     c.header("Content-Disposition", 'attachment; filename="whatbook.json"');
-    return c.json({ family: name, consentedAt, children, books, feedback });
+    return c.json({ family: name, consentedAt, children, books, feedback, history });
   });
   app.delete("/api/family", async (c) => {
     await accounts.remove(c.var.family.id);
@@ -354,7 +357,7 @@ export function createApp({ accounts, stores, catalogue, gifts, plots, lookup, a
     const [works, feedback, dealt] = await Promise.all([c.var.works.list(), c.var.children.feedback(), c.var.children.deck(child.id, day)]);
     const deck = buildDeck(child, works, feedback, dealt);
     const entries = deck.map(({ workId, editionId }) => ({ workId, editionId }));
-    if (JSON.stringify(entries) !== JSON.stringify(dealt)) await c.var.children.saveDeck(child.id, day, entries);
+    if (JSON.stringify(entries) !== JSON.stringify(dealt)) await c.var.children.saveDeck(child.id, day, deck);
     return c.json(deck);
   });
   app.get("/api/feed/together", async (c) => {

@@ -7,7 +7,8 @@ import { useI18n } from "../i18n";
 import { Cover } from "./Cover";
 import { REASON_ICONS } from "./icons";
 import { IconButton } from "./IconButton";
-import { TraitBars } from "./TraitBars";
+import { ReadAloud } from "./ReadAloud";
+import { Traits } from "./Traits";
 
 /** One recommendation opened up: why, what to know first, what it is like, and the same three answers. */
 export function Suggestion({ item, works, readers, from, onClose, onWant, onRefuse, onKnow }: {
@@ -62,6 +63,7 @@ export function Suggestion({ item, works, readers, from, onClose, onWant, onRefu
         </div>
 
         {plot && <p className="sheet-plot" lang={plot.language}>{plot.text}</p>}
+        <ReadAloud work={work} edition={edition} />
         <h3>{readers.length > 1 ? t.suggestion.whyAll : t.suggestion.why(readers[0].nickname)}</h3>
         <ul className="points">
           {item.because.flatMap((b) => b.reasons.map((r) => {
@@ -81,8 +83,7 @@ export function Suggestion({ item, works, readers, from, onClose, onWant, onRefu
 
         <h3>{t.suggestion.about}</h3>
         <p>{dnaSentence(work.dna!, t, locale)}</p>
-        <TraitBars traits={work.dna!.traits} />
-        <p className="muted small">{t.dna[work.dna!.source]}</p>
+        <Traits dna={work.dna!} />
 
         {similar.length > 0 && (
           <>

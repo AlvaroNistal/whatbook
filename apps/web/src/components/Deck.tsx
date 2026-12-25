@@ -1,5 +1,5 @@
-import { useRef, useState, type PointerEvent, type ReactNode } from "react";
-import { Bookmark, Check, ChevronRight, Undo2, X } from "lucide-react";
+import { useEffect, useRef, useState, type PointerEvent, type ReactNode } from "react";
+import { Bookmark, Check, ChevronRight, X } from "lucide-react";
 import { Link, type LinkProps } from "react-router-dom";
 import { RATINGS, type DeckItem, type DismissReason, type Edition, type Rating, type Recommendation, type Work } from "@whatbook/shared";
 import { toApiError, type ApiError } from "@whatbook/shared/src/client";
@@ -8,7 +8,7 @@ import { useI18n } from "../i18n";
 import { Cover } from "./Cover";
 import { DnaLine } from "./DnaLine";
 import { ErrorNote } from "./ErrorNote";
-import { AnswerButton, Question, type Option } from "./Question";
+import { Question, type Option } from "./Question";
 
 type Way = "want" | "no" | "known";
 interface Decision {
@@ -16,6 +16,8 @@ interface Decision {
   way: Way;
   text: string;
   undo: () => Promise<unknown>;
+  /** Whether we still have to ask why it was refused. */
+  why: boolean;
 }
 /** How far a card must travel to count, in pixels, and how far before we believe it is a swipe at all. */
 const ENOUGH = 80;
@@ -53,6 +55,14 @@ export function Deck({ childId, name, items, works, reason, views, onMore, more,
   const total = items.length;
   const asking = open?.workId === current?.workId ? open : null;
 
+  /** The last answer is on show until the next one, or for a while. While we ask about it, it waits. */
+  const settled = last && !last.why;
+  useEffect(() => {
+    if (!settled) return;
+    const timer = setTimeout(() => setLast(null), 5000);
+    return () => clearTimeout(timer);
+  }, [last, settled]);
+
   const send = (action: () => Promise<unknown>, failed: () => void) => {
     action().catch((err) => {
       setError(toApiError(err));
@@ -69,7 +79,7 @@ export function Deck({ childId, name, items, works, reason, views, onMore, more,
     setLeaving({ item, way });
     setTimeout(() => {
       setLeaving(null);
-      setLast({ item, way, text, undo });
+      setLast({ item, way, text, undo, why: way === "no" });
     }, FLY_MS);
     // A card that could not be saved comes back by itself.
     send(action, () => setTimeout(() => setLast((l) => (l?.item === item ? null : l)), FLY_MS));
@@ -93,7 +103,7 @@ export function Deck({ childId, name, items, works, reason, views, onMore, more,
   }
   function because(why: DismissReason) {
     const { item } = last!;
-    setLast({ ...last!, way: "known", text: t.discover.learned[why] });
+    setLast({ ...last!, why: false, text: t.discover.learned[why] });
     send(() => feedback(item.workId, { dismissed: true, dismissReason: why }), () => {});
   }
 
@@ -104,7 +114,7 @@ export function Deck({ childId, name, items, works, reason, views, onMore, more,
   const pointer = {
     onPointerDown: (e: PointerEvent) => {
       swiped.current = false;
-      if (e.button === 0 && !leaving && !asking) start.current = { x: e.clientX, id: e.pointerId };
+      if (e.button === 0 && !leaving) start.current = { x: e.clientX, id: e.pointerId };
     },
     onPointerMove: (e: PointerEvent) => {
       if (start.current?.id !== e.pointerId) return;
@@ -167,10 +177,19 @@ export function Deck({ childId, name, items, works, reason, views, onMore, more,
     );
   };
 
+  const done = last && works.has(last.item.workId) ? last : null;
   const count = items.filter((i) => i.decided).length;
   if (!total) return null;
   return (
     <section className="deck" aria-label={t.deck.title(name)}>
+      <div role="status" className="deck-notice">
+        {done && !done.why && !asking && (
+          <div className="notice">
+            <span><strong>{find(done.item).edition.title}</strong> · {done.text}</span>
+            <button onClick={undo}>{t.discover.undo}</button>
+          </div>
+        )}
+      </div>
       <div className="deck-head">
         <div>
           <h1>{t.deck.title(name)}</h1>
@@ -192,31 +211,21 @@ export function Deck({ childId, name, items, works, reason, views, onMore, more,
           </div>
         )}
       </div>
-      {current && (asking
-        ? <Question key={asking.step} {...question(find(current).edition)} cancel={t.form.cancel} onCancel={() => setAsking(null)} />
-        : (
-          <div className="deck-buttons">
-            <button onClick={refuse}><X size={20} aria-hidden="true" /> {t.deck.no}</button>
-            <button onClick={ask}><Check size={20} aria-hidden="true" /> {t.discover.known}</button>
-            <button className="primary" onClick={want}><Bookmark size={20} aria-hidden="true" /> {t.discover.save}</button>
-          </div>
-        ))}
+      {current && (
+        <div className="deck-buttons">
+          <button onClick={refuse}><X size={20} aria-hidden="true" /> {t.deck.no}</button>
+          <button onClick={ask}><Check size={20} aria-hidden="true" /> {t.discover.known}</button>
+          <button className="primary" onClick={want}><Bookmark size={20} aria-hidden="true" /> {t.discover.save}</button>
+        </div>
+      )}
+      {asking && <Question {...question(find(current).edition)} about={find(current).edition.title} cancel={t.form.cancel} onCancel={() => setAsking(null)} />}
+      {/* It is already discarded: closing the question only means not telling us why. */}
+      {done?.why && (
+        <Question title={t.discover.whyNot} about={find(done.item).edition.title} cancel={t.phone.close} onCancel={() => setLast({ ...done, why: false })}
+          options={[...whyNot(find(done.item)), "other" as const].map((r) => [r, t.discover.dismissReasons[r], () => because(r)])} />
+      )}
       {current && !leaving && opened({ want, no: refuse, known: ask })}
       <ErrorNote error={error} />
-      <div className="deck-last" role="status">
-        {last && !asking && works.has(last.item.workId) && (
-          <>
-            <span><strong>{find(last.item).edition.title}</strong> · {last.text}</span>
-            <button onClick={undo}><Undo2 size={16} aria-hidden="true" /> {t.discover.undo}</button>
-            {last.way === "no" && (
-              <div className="chips">
-                <span className="muted">{t.discover.whyNot}</span>
-                {whyNot(find(last.item)).map((r) => <AnswerButton key={r} option={[r, t.discover.dismissReasons[r], () => because(r)]} />)}
-              </div>
-            )}
-          </>
-        )}
-      </div>
     </section>
   );
 }

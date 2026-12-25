@@ -1,7 +1,8 @@
 import { Link } from "react-router-dom";
-import { plotIn, type Work } from "@whatbook/shared";
+import { plotIn, primaryEdition, type Work } from "@whatbook/shared";
 import { useI18n } from "../i18n";
 import { ErrorNote } from "./ErrorNote";
+import { ReadAloud } from "./ReadAloud";
 import type { Describing } from "./useDescribe";
 
 /** What the story is about, or a way of writing it. */
@@ -25,6 +26,7 @@ export function Plot({ work, ai }: { work: Work; ai: Describing }) {
           {!ai.able && <Link className="button" to={`/biblioteca/${work.id}/editar`}>{t.plot.byHand}</Link>}
         </div>
       )}
+      <ReadAloud work={work} edition={primaryEdition(work)} />
     </section>
   );
 }

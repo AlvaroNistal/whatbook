@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from "react";
 import { adminApi, ApiError, type AdminView } from "../api";
 import { Catalogue } from "../components/Catalogue";
+import { Learning } from "../components/Learning";
 import { PlotReview } from "../components/PlotReview";
 import { useI18n } from "../i18n";
 
@@ -12,7 +13,7 @@ export function Admin() {
   const [view, setView] = useState<AdminView | null>(null);
   const [link, setLink] = useState<{ name: string; url: string } | null>(null);
   const [copied, setCopied] = useState(false);
-  const [tab, setTab] = useState<"families" | "catalogue" | "plots">("families");
+  const [tab, setTab] = useState<"families" | "catalogue" | "plots" | "learning">("families");
   const [error, setError] = useState<ApiError | null>(null);
   const admin = adminApi(key);
 
@@ -47,11 +48,12 @@ export function Admin() {
   }
   const tabs = (
     <div className="chips">
-      {(["families", "catalogue", "plots"] as const).map((v) => (
+      {(["families", "catalogue", "plots", "learning"] as const).map((v) => (
         <button key={v} aria-pressed={v === tab} className={v === tab ? "primary" : ""} onClick={() => setTab(v)}>{t.admin[v]}</button>
       ))}
     </div>
   );
+  if (tab === "learning") return <><h1>{t.admin.title}</h1>{tabs}<Learning admin={admin} /></>;
   if (tab === "plots") return <><h1>{t.admin.title}</h1>{tabs}<PlotReview admin={admin} /></>;
   if (tab === "catalogue") return <><h1>{t.admin.title}</h1>{tabs}<Catalogue admin={admin} /></>;
   return (

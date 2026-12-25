@@ -5,7 +5,8 @@ import { dnaSentence } from "@whatbook/shared/src/phrases";
 import { useI18n } from "../i18n";
 import { Choices, Pills } from "./Choices";
 import { IconLink } from "./IconButton";
-import { TRAIT_ICONS, TraitBars } from "./TraitBars";
+import { TRAIT_ICONS } from "./TraitBars";
+import { Traits } from "./Traits";
 import type { Describing } from "./useDescribe";
 
 export function Dna({ work, ai }: { work: Work; ai: Describing }) {
@@ -24,9 +25,9 @@ export function Dna({ work, ai }: { work: Work; ai: Describing }) {
       ) : (
         <>
           <p>{dnaSentence(dna, t, locale)}</p>
-          <TraitBars traits={dna.traits} />
-          <Pills items={[t.genres[dna.genre], t.formats[dna.format], ...dna.topics.map((v) => t.topics[v]), ...dna.themes.map((v) => t.themes[v])]} />
-          <p className="muted small">{t.dna[dna.source]}</p>
+          <Traits dna={dna}>
+            <Pills items={[t.genres[dna.genre], t.formats[dna.format], ...dna.topics.map((v) => t.topics[v]), ...dna.themes.map((v) => t.themes[v])]} />
+          </Traits>
         </>
       )}
       {!dna && <div className="actions">

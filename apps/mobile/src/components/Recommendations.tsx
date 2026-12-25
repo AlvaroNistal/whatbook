@@ -10,10 +10,11 @@ import { useApp } from "../session";
 import { color } from "../theme";
 import { Cover } from "./Cover";
 import { whyNot } from "./Deck";
-import { ANSWER_ICONS, type Option } from "./icons";
+import type { Option } from "./icons";
+import { Question } from "./Question";
 import { Suggestion } from "./Suggestion";
 import { Why } from "./Why";
-import { Button, Card, Chip, ErrorNote, Icon, Text } from "./ui";
+import { Button, Card, ErrorNote, Text } from "./ui";
 
 export interface Answer { text: string; undo: () => Promise<unknown> }
 
@@ -96,21 +97,12 @@ export function Recommendations({ sections, works, readers, onAnswer }: {
             ))}
           </View>
         </Pressable>
-        {asked ? (
-          <View style={{ gap: 10 }}>
-            <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
-              <Text kind="strong" style={{ flex: 1 }}>{asked.title}</Text>
-              <Pressable accessibilityRole="button" accessibilityLabel={t.form.cancel} hitSlop={12} onPress={() => setAsking(null)}><Icon name={{ ios: "xmark", android: "close", web: "close" }} /></Pressable>
-            </View>
-            <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>{asked.options.map(([key, label, choose]) => <Chip key={key} icon={ANSWER_ICONS[key]} label={label} selected={false} onPress={choose} />)}</View>
-          </View>
-        ) : (
-          <View style={{ flexDirection: "row", gap: 8 }}>
-            <Button column style={{ flex: 1 }} label={t.discover.dismiss} hint={`${t.discover.dismiss}: ${edition.title}`} icon={{ ios: "xmark", android: "close", web: "close" }} onPress={refuse} />
-            {canTell && <Button column style={{ flex: 1 }} label={t.discover.known} hint={`${t.discover.known}: ${edition.title}`} icon={{ ios: "checkmark", android: "check", web: "check" }} onPress={ask} />}
-            <Button column style={{ flex: 1 }} label={t.discover.save} hint={`${t.discover.save}: ${edition.title}`} icon={{ ios: "bookmark", android: "bookmark", web: "bookmark" }} onPress={() => want(work.id)} />
-          </View>
-        )}
+        <View style={{ flexDirection: "row", gap: 8 }}>
+          <Button column style={{ flex: 1 }} label={t.discover.dismiss} hint={`${t.discover.dismiss}: ${edition.title}`} icon={{ ios: "xmark", android: "close", web: "close" }} onPress={refuse} />
+          {canTell && <Button column style={{ flex: 1 }} label={t.discover.known} hint={`${t.discover.known}: ${edition.title}`} icon={{ ios: "checkmark", android: "check", web: "check" }} onPress={ask} />}
+          <Button column style={{ flex: 1 }} label={t.discover.save} hint={`${t.discover.save}: ${edition.title}`} icon={{ ios: "bookmark", android: "bookmark", web: "bookmark" }} onPress={() => want(work.id)} />
+        </View>
+        {asked && <Question {...asked} about={edition.title} cancel={t.form.cancel} onCancel={() => setAsking(null)} />}
         {open === work.id && (
           <Suggestion item={item} works={[...works.values()]} readers={readers} onClose={() => setOpen(null)} onWant={() => want(work.id)} onRefuse={refuse} onKnow={canTell ? ask : undefined} />
         )}
@@ -133,7 +125,7 @@ export function Recommendations({ sections, works, readers, onAnswer }: {
 }
 
 /** Stays above the page, however far down the answer was given, and goes by itself. */
-export function Undo({ answer, onDone, onFail }: { answer: Answer | null; onDone: () => void; onFail: (error: ApiError) => void }): ReactNode {
+export function Undo({ answer, over = false, onDone, onFail }: { answer: Answer | null; /** Over the title of the cards, which have their buttons at the bottom. */ over?: boolean; onDone: () => void; onFail: (error: ApiError) => void }): ReactNode {
   const { t } = useApp();
   const { bottom: edge } = useSafeAreaInsets();
   // On iOS the page goes on under the glass menu; on Android it stops above it.
@@ -143,12 +135,12 @@ export function Undo({ answer, onDone, onFail }: { answer: Answer | null; onDone
   useEffect(() => {
     if (!answer) return;
     AccessibilityInfo.announceForAccessibility(answer.text);
-    const timer = setTimeout(() => done.current(), 8000);
+    const timer = setTimeout(() => done.current(), over ? 5000 : 8000);
     return () => clearTimeout(timer);
-  }, [answer]);
+  }, [answer, over]);
   if (!answer) return null;
   return (
-    <View style={{ position: "absolute", left: 16, right: 16, bottom: above, alignItems: "center" }} pointerEvents="box-none">
+    <View style={{ position: "absolute", left: 16, right: 16, alignItems: "center", ...(over ? { left: 0, right: 0, top: 0, zIndex: 3 } : { bottom: above }) }} pointerEvents="box-none">
       <View style={{ width: "100%", maxWidth: 480, flexDirection: "row", alignItems: "center", gap: 12, paddingLeft: 18, paddingRight: 6, paddingVertical: 6, borderRadius: 28, backgroundColor: color.ink }}>
         <Text style={{ flex: 1, color: "#fff", fontSize: 14, lineHeight: 19 }}>{answer.text}</Text>
         <Pressable accessibilityRole="button" onPress={() => {

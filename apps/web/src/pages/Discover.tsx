@@ -202,23 +202,20 @@ export function Discover() {
             </p>
           ))}
         </div>
-        {asking?.workId === work.id ? (
-          <Question key={asking.step} {...question(edition)} cancel={t.form.cancel} onCancel={() => setAsking(null)} />
-        ) : (
-          <div className="actions">
-            <button onClick={() => setAsking({ workId: work.id, step: "whyNot" })}>
-              <X size={16} aria-hidden="true" /> {t.discover.dismiss}
+        <div className="actions">
+          <button onClick={() => setAsking({ workId: work.id, step: "whyNot" })}>
+            <X size={16} aria-hidden="true" /> {t.discover.dismiss}
+          </button>
+          {(childId || !edition.owned) && (
+            <button onClick={() => setAsking({ workId: work.id, step: edition.owned ? "opinion" : "have", owned: edition.owned })}>
+              <Check size={16} aria-hidden="true" /> {t.discover.known}
             </button>
-            {(childId || !edition.owned) && (
-              <button onClick={() => setAsking({ workId: work.id, step: edition.owned ? "opinion" : "have", owned: edition.owned })}>
-                <Check size={16} aria-hidden="true" /> {t.discover.known}
-              </button>
-            )}
-            <button onClick={() => want(work.id)}>
-              <Bookmark size={16} aria-hidden="true" /> {t.discover.save}
-            </button>
-          </div>
-        )}
+          )}
+          <button onClick={() => want(work.id)}>
+            <Bookmark size={16} aria-hidden="true" /> {t.discover.save}
+          </button>
+        </div>
+        {asking?.workId === work.id && <Question {...question(edition)} about={edition.title} cancel={t.form.cancel} onCancel={() => setAsking(null)} />}
       </li>
     );
   }

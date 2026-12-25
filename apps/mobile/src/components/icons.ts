@@ -29,6 +29,7 @@ export const ANSWER_ICONS: Record<Answer, IconName> = {
 export const REASON_ICONS: Record<Reason["kind"], IconName> = {
   interest: { ios: "star", android: "star", web: "star" },
   like: { ios: "heart", android: "favorite", web: "favorite" },
+  wanted: { ios: "bookmark", android: "bookmark", web: "bookmark" },
   style: { ios: "face.smiling", android: "sentiment_very_satisfied", web: "sentiment_very_satisfied" },
   author: { ios: "pencil.line", android: "edit", web: "edit" },
   easyStart: translate,

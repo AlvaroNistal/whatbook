@@ -88,7 +88,8 @@ const childStore = {
     return next;
   },
   deck: (childId: string) => copy(decks.get(childId) ?? []),
-  saveDeck: (childId: string, _day: string, items: DeckEntry[]) => void decks.set(childId, copy(items)),
+  saveDeck: (childId: string, _day: string, items: DeckEntry[]) => void decks.set(childId, items.map(({ workId, editionId }) => ({ workId, editionId }))),
+  history: () => ({ offers: [], answers: [] }),
   forgetWork: (w: string) => kids.forEach((c) => (c.favouriteWorkIds = c.favouriteWorkIds.filter((x) => x !== w))),
 };
 await seedSample(workStore as never, childStore as never);
@@ -110,8 +111,8 @@ const gifts = {
     return found ? { childId: found[0], familyId: "sample" } : null;
   },
 };
-// The administration page, which reviews the reports, is not part of the preview.
-const api = createApp({ gifts, plots: {} as never, accounts: accounts as never, stores: () => ({ works: workStore, children: childStore }) as never, lookup });
+// The administration page, which reviews the reports and the results, is not part of the preview.
+const api = createApp({ gifts, plots: {} as never, learning: {} as never, accounts: accounts as never, stores: () => ({ works: workStore, children: childStore }) as never, lookup });
 
 // Voice is simulated, and the banner says so: nothing is recorded, and these answers come back whatever is said.
 const nobody = { exposure: null, reading: null };

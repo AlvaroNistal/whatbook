@@ -45,6 +45,8 @@ export function parseFeedbackPatch(body: unknown): FeedbackPatch {
 export type Reason =
   | { kind: "interest"; topics: Topic[] }
   | { kind: "like"; workId: string; topics: Topic[]; themes: Theme[]; traits: Trait[] }
+  /** Like a book they want but have not read, so we cannot say the child likes it. */
+  | { kind: "wanted"; workId: string; topics: Topic[]; themes: Theme[]; traits: Trait[] }
   | { kind: "style"; traits: Trait[] }
   | { kind: "author"; author: string }
   | { kind: "easyStart"; language: Language }
@@ -72,6 +74,8 @@ export interface Section {
 }
 
 const RATING_WEIGHT: Record<Rating, number> = { loved: 2, liked: 1, ok: 0, notForUs: -2 };
+/** Wanting a book says something about taste, but less than having loved it. */
+const WANTED_WEIGHT = 1;
 const PER_SECTION = 4;
 /** Variety matters more than one author's fifth-best match. */
 const PER_AUTHOR = 2;
@@ -93,10 +97,11 @@ const effort = (w: Work) => w.dna!.traits.textDensity + w.dna!.traits.complexity
 /** Everything we know about one child's taste, worked out once rather than for every book. */
 function understand(child: Child, works: Work[], feedback: Feedback[], year: number) {
   const mine = new Map(feedback.filter((f) => f.childId === child.id).map((f) => [f.workId, f]));
-  const signals: { work: Work; weight: number }[] = [];
+  const signals: { work: Work; weight: number; wanted: boolean }[] = [];
   const dismissals: { work: Work; reason: DismissReason | null; blamed: Topic[] }[] = [];
   const penalties: Record<Language, number> = { es: 0, en: 0 };
   const likedTopics = new Set<Topic>(child.interests);
+  const wantedTopics = new Set<Topic>();
   for (const { dismissed, dismissReason } of mine.values()) {
     if (dismissed && dismissReason === "languageEs") penalties.es += 3;
     if (dismissed && dismissReason === "languageEn") penalties.en += 3;
@@ -104,9 +109,13 @@ function understand(child: Child, works: Work[], feedback: Feedback[], year: num
   for (const work of works) {
     if (!work.dna) continue;
     const f = mine.get(work.id);
-    // Favourites and ratings are explicit signals. Owning a book is not one.
+    // Favourites, ratings and wanted books are explicit signals. Owning a book is not one.
     const weight = f?.rating ? RATING_WEIGHT[f.rating] : child.favouriteWorkIds.includes(work.id) ? 2 : 0;
-    if (weight) signals.push({ work, weight });
+    if (weight) signals.push({ work, weight, wanted: false });
+    else if (f?.saved && !f.rating && !f.dismissed) {
+      signals.push({ work, weight: WANTED_WEIGHT, wanted: true });
+      work.dna.topics.forEach((t) => wantedTopics.add(t));
+    }
     if (weight > 0) work.dna.topics.forEach((t) => likedTopics.add(t));
     if (f?.dismissed) {
       // Blame the topics the parent did not list as interests, if there are any.
@@ -115,7 +124,7 @@ function understand(child: Child, works: Work[], feedback: Feedback[], year: num
     }
   }
   const authors = child.favouriteAuthors.map((a) => words(a).split(" ").filter((w) => w.length > 1)).filter((a) => a.length);
-  return { child, age: ageOf(child, year), mine, signals, dismissals, penalties, likedTopics, authors };
+  return { child, age: ageOf(child, year), mine, signals, dismissals, penalties, likedTopics, wantedTopics, authors };
 }
 type Known = ReturnType<typeof understand>;
 
@@ -188,7 +197,7 @@ export function cautions(children: Child[], work: Work, edition: Edition, year =
 
 /** Scores one work for one child, or returns null when it should not be suggested at all. */
 function match(known: Known, work: Work): Match | null {
-  const { child, age, likedTopics } = known;
+  const { child, age, likedTopics, wantedTopics } = known;
   const dna = work.dna;
   if (!dna) return null;
   const outside = Math.max((work.ageMin ?? 0) - age, age - (work.ageMax ?? 99), 0);
@@ -213,17 +222,20 @@ function match(known: Known, work: Work): Match | null {
     score += styles.length * 2;
   }
 
-  let closest: { overlap: number; reason: Reason } | null = null;
-  for (const { work: w, weight } of known.signals) {
+  type Closest = { overlap: number; reason: Reason } | null;
+  let closest = null as Closest;
+  let closestWanted = null as Closest;
+  for (const { work: w, weight, wanted } of known.signals) {
     if (w.id === work.id) continue;
     const { topics, themes, traits, overlap } = common(dna, w.dna!);
     // Several favourites should not swamp everything else.
-    score += (Math.sign(weight) * Math.min(overlap, 4)) / 2;
-    if (weight > 0 && (themes.length || topics.length) && overlap > (closest?.overlap ?? 0)) {
-      closest = { overlap, reason: { kind: "like", workId: w.id, topics, themes, traits } };
-    }
+    score += (weight * Math.min(overlap, 4)) / 4;
+    if (weight < 0 || !(themes.length || topics.length)) continue;
+    if (wanted && overlap > (closestWanted?.overlap ?? 0)) closestWanted = { overlap, reason: { kind: "wanted", workId: w.id, topics, themes, traits } };
+    if (!wanted && overlap > (closest?.overlap ?? 0)) closest = { overlap, reason: { kind: "like", workId: w.id, topics, themes, traits } };
   }
   if (closest) reasons.push(closest.reason);
+  else if (closestWanted) reasons.push(closestWanted.reason);
 
   const author = favouriteAuthor(known, work);
   if (author) {
@@ -234,12 +246,12 @@ function match(known: Known, work: Work): Match | null {
   score -= dismissalPenalty(known, work);
 
   // Nothing is "different" for a child whose tastes we do not know yet.
-  const fresh = likedTopics.size > 0 && !author && dna.topics.length > 0 && !dna.topics.some((t) => likedTopics.has(t));
+  const fresh = likedTopics.size > 0 && !author && dna.topics.length > 0 && !dna.topics.some((t) => likedTopics.has(t) || wantedTopics.has(t));
   // "Strong" needs both something the parent told us and a resemblance to a book the child liked.
   const stated = interests.length > 0 || author !== null;
   const label: MatchLabel = fresh ? "different" : stated && closest && !outside && score >= 11 ? "strong" : "explore";
   // Most persuasive first: clients may show only the first couple.
-  const order: Reason["kind"][] = ["like", "author", "interest", "style"];
+  const order: Reason["kind"][] = ["like", "author", "interest", "wanted", "style"];
   reasons.sort((a, b) => order.indexOf(a.kind) - order.indexOf(b.kind));
   return { score, label, reasons, fresh, rightAge: outside === 0 && (work.ageMin !== null || work.ageMax !== null), fromMiddle };
 }
@@ -392,7 +404,8 @@ export function buildDeck(child: Child, works: Work[], feedback: Feedback[], dea
   const [main, translation, fresh] = [from("forYou", "start"), from("translation"), from("fresh")];
   // Mostly sure bets, with one familiar story in the other language and one change of subject.
   const wishes = [main[0], translation[0], main[1], fresh[0], main[2], ...main.slice(3), ...from("english", "spanish"), ...translation.slice(1), ...fresh.slice(1)]
-    .filter((r) => r && !byId.get(r.workId)!.editions.some((e) => e.id === r.editionId && e.owned));
+    // The same story again, once rated, belongs in the list: here it would count as already decided.
+    .filter((r) => r && !known.mine.get(r.workId)?.rating && !byId.get(r.workId)!.editions.some((e) => e.id === r.editionId && e.owned));
   const authorOf = (id: string) => byId.get(id)!.author ?? id;
   // A different author each time, unless that leaves too few.
   for (const repeat of [false, true]) {

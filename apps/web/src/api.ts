@@ -1,4 +1,4 @@
-import type { EditionInput, Plot, PlotProblem, WorkInput } from "@whatbook/shared";
+import type { EditionInput, Plot, PlotProblem, Reason, WorkInput } from "@whatbook/shared";
 import { createAdding } from "@whatbook/shared/src/adding";
 import { createApi, createRequest } from "@whatbook/shared/src/client";
 import { createStore } from "@whatbook/shared/src/store";
@@ -14,6 +14,13 @@ const request = createRequest({ onSessionEnd: () => window.dispatchEvent(new Eve
 export const store = createStore(createApi(request));
 export const { api } = store;
 export const adding = createAdding(api, () => crypto.randomUUID());
+
+interface Outcome { offered: number; yes: number; no: number }
+/** How the daily books are doing, in totals. */
+export interface LearningReport {
+  weeks: ({ week: string } & Outcome)[];
+  reasons: ({ kind: Reason["kind"] } & Outcome)[];
+}
 
 type Reports = Record<PlotProblem, number>;
 /** The mistakes families report in the plots, in totals. */
@@ -36,6 +43,7 @@ export const adminApi = (key: string) => {
     create: (name: string) => send<{ link: string }>("families", "POST", { name }),
     renew: (id: string) => send<{ link: string }>(`families/${id}/link`, "POST"),
     remove: (id: string) => send<void>(`families/${id}`, "DELETE"),
+    learning: () => send<LearningReport>("learning"),
     plots: () => send<PlotReport>("plots"),
     draftPlot: (was: string) => send<{ es: string | null; en: string | null }>("plots/draft", "POST", { was }),
     fixPlot: (was: string, plot: { es: string; en: string }) => send<PlotReport>("plots", "PUT", { was, ...plot }),

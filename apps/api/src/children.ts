@@ -1,4 +1,4 @@
-import { type Child, type ChildInput, type DeckEntry, type Feedback, type FeedbackPatch } from "@whatbook/shared";
+import { type Child, type ChildInput, type DeckEntry, type DeckItem, type Feedback, type FeedbackPatch } from "@whatbook/shared";
 import type { Database } from "./db.js";
 
 type ChildRow = { id: string; data: string };
@@ -13,6 +13,9 @@ const toFeedback = (r: FeedbackRow): Feedback => ({
   dismissReason: r.dismiss_reason as Feedback["dismissReason"],
   rating: r.rating as Feedback["rating"],
 });
+
+/** How long we remember what was offered and answered. The privacy page says so. */
+const HISTORY_DAYS = 365;
 
 /** One family's children and what they thought of each book. Every statement names the family. */
 export function createChildStore(db: Database, familyId: string) {
@@ -48,7 +51,7 @@ export function createChildStore(db: Database, familyId: string) {
     async setFeedback(childId: string, workId: string, patch: FeedbackPatch): Promise<Feedback> {
       const flag = (v: boolean | undefined) => (v === undefined ? null : v ? 1 : 0);
       // Only what changed is written, so that two answers at once both count. Same rules as applyFeedback.
-      const row = await db.prepare(
+      const change = db.prepare(
         `INSERT INTO feedback (child_id, work_id, saved, dismissed, dismiss_reason, rating)
          VALUES (?1, ?2, coalesce(?3, 0), coalesce(?4, 0), CASE WHEN ?4 = 1 THEN ?5 END, ?7)
          ON CONFLICT (child_id, work_id) DO UPDATE SET
@@ -60,16 +63,43 @@ export function createChildStore(db: Database, familyId: string) {
       ).bind(
         childId, workId, flag(patch.saved), flag(patch.dismissed),
         patch.dismissReason ?? null, flag(patch.dismissReason !== undefined), patch.rating ?? null, flag(patch.rating !== undefined),
-      ).first<FeedbackRow>();
-      return toFeedback(row!);
+      );
+      const said = db.prepare("INSERT INTO answers (child_id, work_id, at, answer) VALUES (?, ?, ?, ?)")
+        .bind(childId, workId, new Date().toISOString(), JSON.stringify(patch));
+      const [row] = await db.batch<FeedbackRow>(Object.keys(patch).length ? [change, said] : [change]);
+      return toFeedback(row.results[0]);
+    },
+    /** For the family's own copy of its data. */
+    async history() {
+      const [offers, answers] = await db.batch<Record<string, string>>([
+        db.prepare(`SELECT o.day, o.child_id AS childId, o.work_id AS workId, o.edition_id AS editionId, o.position, o.label, o.reasons
+          FROM children c JOIN offers o ON o.child_id = c.id WHERE c.family_id = ? ORDER BY o.day, o.child_id, o.position`).bind(familyId),
+        db.prepare(`SELECT a.at, a.child_id AS childId, a.work_id AS workId, a.answer
+          FROM children c JOIN answers a ON a.child_id = c.id WHERE c.family_id = ? ORDER BY a.id`).bind(familyId),
+      ]);
+      return {
+        offers: offers.results.map((o) => ({ ...o, reasons: JSON.parse(o.reasons) as string[] })),
+        answers: answers.results.map((a) => ({ ...a, answer: JSON.parse(a.answer) as FeedbackPatch })),
+      };
     },
     /** The books dealt to this child on that day. The caller has already checked the child is this family's. */
     async deck(childId: string, day: string): Promise<DeckEntry[]> {
       const items = await db.prepare("SELECT items FROM decks WHERE child_id = ? AND day = ?").bind(childId, day).first<string>("items");
       return items ? JSON.parse(items) : [];
     },
-    async saveDeck(childId: string, day: string, items: DeckEntry[]): Promise<void> {
-      await db.prepare("INSERT OR REPLACE INTO decks (child_id, day, items) VALUES (?, ?, ?)").bind(childId, day, JSON.stringify(items)).run();
+    async saveDeck(childId: string, day: string, deck: DeckItem[]): Promise<void> {
+      const items = deck.map(({ workId, editionId }) => ({ workId, editionId }));
+      const oldest = new Date(Date.now() - HISTORY_DAYS * 86_400_000).toISOString();
+      await db.batch([
+        db.prepare("INSERT OR REPLACE INTO decks (child_id, day, items) VALUES (?, ?, ?)").bind(childId, day, JSON.stringify(items)),
+        ...deck.flatMap((d, position) => (d.decided ? [] : [
+          // Offered again the same day, it was still offered once.
+          db.prepare("INSERT OR IGNORE INTO offers (child_id, work_id, day, edition_id, position, label, reasons) VALUES (?, ?, ?, ?, ?, ?, ?)")
+            .bind(childId, d.workId, day, d.editionId, position, d.label, JSON.stringify(d.because[0].reasons.map((r) => r.kind))),
+        ])),
+        db.prepare("DELETE FROM offers WHERE day < ?").bind(oldest.slice(0, 10)),
+        db.prepare("DELETE FROM answers WHERE at < ?").bind(oldest),
+      ]);
     },
     async forgetWork(workId: string): Promise<void> {
       for (const { id, ...child } of await store.list()) {

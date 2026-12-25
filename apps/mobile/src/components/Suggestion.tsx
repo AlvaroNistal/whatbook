@@ -6,9 +6,10 @@ import { cautionText, dnaSentence, fullReason } from "@whatbook/shared/src/phras
 import { useApp } from "../session";
 import { color } from "../theme";
 import { Cover } from "./Cover";
-import { TraitBars } from "./Dna";
+import { Traits } from "./Dna";
 import { REASON_ICONS } from "./icons";
-import { Button, Card, Icon, IconButton, Text } from "./ui";
+import { ReadAloud } from "./ReadAloud";
+import { Button, Icon, IconButton, Text } from "./ui";
 
 /** One recommendation opened up: why, what to know first, what it is like, and the same three answers. */
 export function Suggestion({ item, works, readers, onClose, onWant, onRefuse, onKnow }: {
@@ -40,7 +41,9 @@ export function Suggestion({ item, works, readers, onClose, onWant, onRefuse, on
   };
   const answer = (then: () => void) => () => {
     onClose();
-    then();
+    // iOS shows nothing new over the page while a sheet is still going down.
+    if (Platform.OS === "ios") setTimeout(then, 500);
+    else then();
   };
 
   return (
@@ -60,6 +63,7 @@ export function Suggestion({ item, works, readers, onClose, onWant, onRefuse, on
           </View>
 
           {plot && <Text accessibilityLanguage={plot.language} style={{ marginTop: 4 }}>{plot.text}</Text>}
+          <ReadAloud work={work} edition={edition} />
           <Text kind="heading" style={{ marginTop: 12 }}>{readers.length > 1 ? t.suggestion.whyAll : t.suggestion.why(readers[0].nickname)}</Text>
           {item.because.flatMap((b) => b.reasons.map((r) => (
             <View key={b.childId + r.kind} style={{ flexDirection: "row", gap: 9 }}>
@@ -78,8 +82,7 @@ export function Suggestion({ item, works, readers, onClose, onWant, onRefuse, on
 
           <Text kind="heading" style={{ marginTop: 12 }}>{t.suggestion.about}</Text>
           <Text>{dnaSentence(work.dna!, t, locale)}</Text>
-          <Card><TraitBars traits={work.dna!.traits} /></Card>
-          <Text kind="muted">{t.dna[work.dna!.source]}</Text>
+          <Traits dna={work.dna!} />
 
           {similar.length > 0 && (
             <>

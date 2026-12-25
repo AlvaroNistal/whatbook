@@ -37,6 +37,7 @@ export function shortReason(reason: Reason, t: Messages, locale: Language, title
     case "known": return t.shortReasons.known;
     case "age": return t.shortReasons.age;
     case "fresh": return t.shortReasons.fresh(two(reason.topics.map((v) => t.topics[v])));
+    case "wanted": return t.shortReasons.wanted(titleOf(reason.workId));
     case "like":
       return t.shortReasons.like(titleOf(reason.workId), two([
         ...reason.themes.map((v) => t.themes[v]),
@@ -70,7 +71,8 @@ export function fullReason(reason: Reason, name: string, t: Messages, locale: La
     case "age": return t.reasons.age(name);
     case "fresh": return t.reasons.fresh(list(reason.topics.map((v) => t.topics[v])));
     case "like":
-      return t.reasons.like(titleOf(reason.workId), list([
+    case "wanted":
+      return t.reasons[reason.kind](titleOf(reason.workId), list([
         ...reason.topics.map((v) => t.topics[v]),
         ...reason.themes.map((v) => t.themes[v]),
         ...reason.traits.map((v) => t.traits[v]),
@@ -79,6 +81,12 @@ export function fullReason(reason: Reason, name: string, t: Messages, locale: La
 }
 
 const CATALOGUE = "https://www.juntadeandalucia.es/cultura/absys/abnopac/abnetcl.cgi";
+
+/** Someone reading it aloud, to judge it by eye and ear. A search and not a video: we have not seen any of them. */
+export function readAloudUrl(work: Work, edition: Edition): string {
+  const query = [edition.title, work.author, edition.language === "es" ? "cuento leído" : "read aloud"].filter(Boolean).join(" ");
+  return `https://www.youtube.com/results?search_query=${encodeURIComponent(query)}`;
+}
 
 /** A search in the public libraries of Andalusia, which needs no login. */
 export function publicLibraryUrl(work: Work, edition: Edition): string {

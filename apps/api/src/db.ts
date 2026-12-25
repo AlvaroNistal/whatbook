@@ -139,6 +139,32 @@ const MIGRATIONS: string[][] = [
       at      TEXT NOT NULL
     )`,
   ],
+  [
+    // What we offered each child, and every answer with its date: the only way to tell whether we are getting better.
+    // Kept for a year (see children.ts), and gone with the child or the book.
+    `CREATE TABLE offers (
+      child_id   TEXT NOT NULL REFERENCES children (id) ON DELETE CASCADE,
+      work_id    TEXT NOT NULL REFERENCES works (id) ON DELETE CASCADE,
+      day        TEXT NOT NULL,
+      edition_id TEXT NOT NULL,
+      position   INTEGER NOT NULL,
+      label      TEXT NOT NULL,
+      reasons    TEXT NOT NULL,
+      PRIMARY KEY (child_id, work_id, day)
+    )`,
+    `CREATE INDEX offers_work_idx ON offers (work_id)`,
+    `CREATE INDEX offers_day_idx ON offers (day)`,
+    `CREATE TABLE answers (
+      id       INTEGER PRIMARY KEY,
+      child_id TEXT NOT NULL REFERENCES children (id) ON DELETE CASCADE,
+      work_id  TEXT NOT NULL REFERENCES works (id) ON DELETE CASCADE,
+      at       TEXT NOT NULL,
+      answer   TEXT NOT NULL
+    )`,
+    `CREATE INDEX answers_child_idx ON answers (child_id)`,
+    `CREATE INDEX answers_work_idx ON answers (work_id)`,
+    `CREATE INDEX answers_at_idx ON answers (at)`,
+  ],
 ];
 
 /** Brings the database up to date. Each version is applied whole or not at all, even if two requests race. */

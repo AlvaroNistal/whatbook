@@ -1,5 +1,5 @@
 import type { PlotProblem, Language } from "./index.js";
-import type { DismissReason, MatchLabel, Rating, SectionKey } from "./recommend.js";
+import type { DismissReason, MatchLabel, Rating, Reason, SectionKey } from "./recommend.js";
 import type { Theme, Topic, Trait } from "./dna.js";
 
 /** Everything the app says, for the web and the phone app alike. */
@@ -61,6 +61,8 @@ const es = {
     perseverance: "la constancia", curiosity: "la curiosidad", growingUp: "hacerse mayor", kindness: "la amabilidad", cleverness: "el ingenio",
   } as Record<Topic | Theme, string>,
   dnaSentence: (genre: string, about: string) => (about ? `${genre} sobre ${about}.` : `${genre}.`),
+  allTraits: { show: "Ver todos los rasgos", hide: "Ver solo lo principal" },
+  readAloud: { label: "Buscar lectura en YouTube", for: (title: string) => `Buscar a alguien leyendo «${title}» en YouTube (abre otra página)` },
   traitWords: {
     humour: "Hace reír", adventure: "Mucha aventura", rhyme: "Con rimas", repetition: "Frases que se repiten", vocabulary: "Palabras nuevas",
     textDensity: "Bastante texto", complexity: "Historia elaborada", visual: "Dibujos que cuentan", intensity: "Emociones fuertes",
@@ -99,6 +101,7 @@ const es = {
   shortReasons: {
     interest: (list: string) => `Sobre ${list}`,
     like: (title: string, list: string) => `Como «${title}»: ${list}`,
+    wanted: (title: string) => `Como «${title}», de vuestra lista`,
     style: (list: string) => `Con ${list}`,
     author: (author: string) => `De ${author}, entre sus favoritos`,
     easyStart: (language: string) => `Fácil para empezar en ${language.toLowerCase()}`,
@@ -109,6 +112,7 @@ const es = {
   reasons: {
     interest: (name: string, list: string) => `Va de cosas que interesan a ${name}: ${list}.`,
     like: (title: string, list: string) => `Comparte con «${title}»: ${list}.`,
+    wanted: (title: string, list: string) => `Se parece a «${title}», que tenéis en vuestra lista de deseos: ${list}.`,
     style: (name: string, list: string) => `Tiene lo que ${name} suele disfrutar: ${list}.`,
     author: (name: string, author: string) => `${author} está entre los autores favoritos de ${name}.`,
     easyStart: (language: string) => `Buena puerta de entrada en ${language.toLowerCase()}: poco texto y frases que se repiten.`,
@@ -131,6 +135,7 @@ const es = {
     intro: "WhatBook recomienda libros a partir de lo que nos contáis de vuestros hijos. Es una prueba con pocas familias. Lo importante:",
     points: [
       "Guardamos lo que escribís: un apodo, la edad, los idiomas, los gustos, vuestros libros y vuestras valoraciones.",
+      "También guardamos, durante un año, qué libros os recomendamos cada día y qué respondéis, con la fecha, para saber si acertamos.",
       "Usad un apodo, no el nombre completo, y no pongáis en las notas datos de salud ni otra información delicada.",
       "Solo lo usamos para recomendaros libros. No lo vendemos ni ponemos publicidad.",
       "Si usáis las funciones de IA, enviamos a OpenAI lo necesario: la foto de los libros, el título y los autores, o lo que contéis de vuestro hijo o hija por voz o por escrito. Son opcionales.",
@@ -146,13 +151,13 @@ const es = {
     who: "Quién es responsable",
     noContact: "Los datos de contacto todavía no están configurados.",
     sections: [
-      ["Qué guardamos", "El nombre con el que os invitamos; de cada niño o niña, el apodo, la edad aproximada, los idiomas, los gustos y las notas que escribáis; y vuestros libros y valoraciones. También la fecha en que aceptasteis, cuántas veces usáis la IA, los registros técnicos del servidor y una cookie imprescindible para mantener la sesión. No usamos cookies de publicidad ni de análisis."],
-      ["Para qué y con qué base", "Solo para recomendaros libros. Si avisáis de un error en un resumen, contamos el aviso junto con los de otras familias, sin decir de quién es, para corregirlo. Lo hacemos con el consentimiento de la madre, el padre o el tutor legal, que podéis retirar cuando queráis borrando vuestros datos. Las recomendaciones siguen reglas sencillas y solo son sugerencias."],
+      ["Qué guardamos", "El nombre con el que os invitamos; de cada niño o niña, el apodo, la edad aproximada, los idiomas, los gustos y las notas que escribáis; y vuestros libros y valoraciones. También qué libros os recomendamos cada día, por qué, y qué respondéis, con la fecha; la fecha en que aceptasteis, cuántas veces usáis la IA, los registros técnicos del servidor y una cookie imprescindible para mantener la sesión. No usamos cookies de publicidad ni de análisis."],
+      ["Para qué y con qué base", "Solo para recomendaros libros y comprobar si acertamos, con totales de todas las familias juntas. Si avisáis de un error en un resumen, contamos el aviso junto con los de otras familias, sin decir de quién es, para corregirlo. Lo hacemos con el consentimiento de la madre, el padre o el tutor legal, que podéis retirar cuando queráis borrando vuestros datos. Las recomendaciones siguen reglas sencillas y solo son sugerencias."],
       ["Quién más interviene", "Cloudflare aloja la aplicación, con la base de datos en la Unión Europea. OpenAI recibe la foto de los libros, el título y los autores, o vuestro mensaje de voz o texto sobre un niño o niña, solo cuando usáis esas funciones. Open Library y Google Books reciben los títulos o ISBN que buscáis o leemos en las fotos, y vuestro navegador les pide las portadas, así que ven vuestra dirección IP. Algunas de estas empresas están en Estados Unidos o pueden tratar datos allí."],
       ["Mensajes de voz", "Los convertimos en texto para rellenar el perfil. WhatBook no guarda la grabación ni la transcripción, solo los datos que confirmáis."],
       ["Fotos", "Leemos los títulos y no guardamos la foto. Antes de enviarla quitamos la ubicación y otros datos ocultos. Fotografiad solo libros, no personas."],
       ["Lista para regalar", "Si creáis el enlace, cualquiera que lo tenga ve el apodo y los libros que queréis para ese niño o niña, y nada más. Está desactivado hasta que lo creáis y podéis desactivarlo cuando queráis. Quien abre la lista carga las portadas desde catálogos externos, que ven su dirección IP."],
-      ["Cuánto tiempo", "Hasta que los borréis o termine la prueba. Tras borrarlos, pueden seguir hasta 7 días en las copias de seguridad automáticas."],
+      ["Cuánto tiempo", "Hasta que los borréis o termine la prueba. El historial de recomendaciones y respuestas, un año como máximo. Tras borrarlos, pueden seguir hasta 7 días en las copias de seguridad automáticas."],
       ["Vuestros derechos", "Podéis ver, corregir, descargar y borrar vuestros datos en la aplicación, o escribirnos para eso o para limitar u oponeros a su uso. Si creéis que no lo hacemos bien, podéis reclamar ante la Agencia Española de Protección de Datos (aepd.es)."],
     ] as [string, string][],
   },
@@ -225,6 +230,7 @@ const es = {
     families: "Familias",
     catalogue: "Catálogo",
     plots: "Resúmenes",
+    learning: "Aciertos",
     accepted: "Ha aceptado",
     pending: "Pendiente de aceptar",
     renew: "Nuevo enlace",
@@ -233,6 +239,15 @@ const es = {
     confirmDelete: (name: string) => `¿Borrar a ${name} con todos sus datos? No se puede deshacer.`,
     noContact: "Faltan CONTACT_NAME y CONTACT_EMAIL en Cloudflare. Hasta entonces no se pueden crear enlaces.",
     noAi: "Sin OPENAI_API_KEY, las funciones de IA están ocultas.",
+  },
+  learning: {
+    intro: "Qué pasa con los libros del día, sumando todas las familias. Un acierto es un libro que quieren o que ha gustado; un fallo, uno descartado o que no ha gustado. Con pocas respuestas, los números cambian mucho.",
+    weeks: "Por semana",
+    week: (date: string) => `Semana del ${date}`,
+    why: "Por el motivo de la recomendación",
+    kinds: { interest: "Sus intereses", like: "Un libro que le gustó", wanted: "Un libro que quieren", style: "Lo que suele disfrutar", author: "Un autor favorito", easyStart: "Fácil en el otro idioma", fresh: "Para variar", known: "Una historia conocida", age: "Solo por la edad" } as Record<Reason["kind"], string>,
+    head: ["Recomendados", "Aciertos", "Fallos"],
+    none: "Todavía no hay historial. Empieza con los próximos libros del día.",
   },
   plots: {
     intro: "Los errores que señalan las familias en los resúmenes, sin decir quién. Primero, los que más avisos tienen. Los que una familia escribe por su cuenta no aparecen aquí.",
@@ -592,6 +607,8 @@ const en: typeof es = {
     perseverance: "not giving up", curiosity: "curiosity", growingUp: "growing up", kindness: "kindness", cleverness: "using your wits",
   },
   dnaSentence: (genre, about) => (about ? `${genre} about ${about}.` : `${genre}.`),
+  allTraits: { show: "See all traits", hide: "See only the main ones" },
+  readAloud: { label: "Find a reading on YouTube", for: (title) => `Find someone reading “${title}” on YouTube (opens another page)` },
   traitWords: {
     humour: "Makes you laugh", adventure: "Full of adventure", rhyme: "Rhymes", repetition: "Repeated phrases", vocabulary: "New words",
     textDensity: "Quite a lot of text", complexity: "A layered story", visual: "Pictures tell the story", intensity: "Strong feelings",
@@ -632,6 +649,7 @@ const en: typeof es = {
     age: "Made for this age",
     interest: (list) => `About ${list}`,
     like: (title, list) => `Like “${title}”: ${list}`,
+    wanted: (title) => `Like “${title}”, on your list`,
     style: (list) => `With ${list}`,
     author: (author) => `By ${author}, a favourite`,
     easyStart: (language) => `An easy start in ${language}`,
@@ -642,6 +660,7 @@ const en: typeof es = {
     age: (name) => `It’s made for ${name}’s age. Tell us more and we’ll do better.`,
     interest: (name, list) => `About things ${name} is interested in: ${list}.`,
     like: (title, list) => `Shares with “${title}”: ${list}.`,
+    wanted: (title, list) => `It’s like “${title}”, which is on your wish list: ${list}.`,
     style: (name, list) => `Has what ${name} tends to enjoy: ${list}.`,
     author: (name, author) => `${author} is one of ${name}’s favourite authors.`,
     easyStart: (language) => `An easy way into ${language}: little text and repeating lines.`,
@@ -662,6 +681,7 @@ const en: typeof es = {
     intro: "WhatBook recommends books based on what you tell us about your children. This is a trial with a few families. What matters:",
     points: [
       "We store what you write: a nickname, an age, languages, tastes, your books and your ratings.",
+      "We also keep, for one year, which books we recommend each day and what you answer, with the date, to know whether we get it right.",
       "Use a nickname, not a full name, and don’t put health details or other sensitive information in the notes.",
       "We only use it to recommend books to you. We don’t sell it or show ads.",
       "If you use the AI features, we send OpenAI what they need: the photo of the books, the title and authors, or what you tell us about your child out loud or in writing. They are optional.",
@@ -677,13 +697,13 @@ const en: typeof es = {
     who: "Who is responsible",
     noContact: "The contact details haven’t been set up yet.",
     sections: [
-      ["What we store", "The name we invited you under; for each child, the nickname, approximate age, languages, tastes and any notes you write; and your books and ratings. Also the date you accepted, how often you use AI, the server’s technical logs, and one cookie that is needed to keep you logged in. We use no advertising or analytics cookies."],
-      ["Why, and on what basis", "Only to recommend books to you. If you report a mistake in a summary, we count it together with other families’ reports, without saying whose it is, to correct it. We do it with the consent of a parent or legal guardian, which you can withdraw at any time by deleting your data. The recommendations follow simple rules and are only suggestions."],
+      ["What we store", "The name we invited you under; for each child, the nickname, approximate age, languages, tastes and any notes you write; and your books and ratings. Also which books we recommend each day, why, and what you answer, with the date; the date you accepted, how often you use AI, the server’s technical logs, and one cookie that is needed to keep you logged in. We use no advertising or analytics cookies."],
+      ["Why, and on what basis", "Only to recommend books to you and to check whether we get it right, using totals for all families together. If you report a mistake in a summary, we count it together with other families’ reports, without saying whose it is, to correct it. We do it with the consent of a parent or legal guardian, which you can withdraw at any time by deleting your data. The recommendations follow simple rules and are only suggestions."],
       ["Who else is involved", "Cloudflare hosts the app, with the database in the European Union. OpenAI receives the photo of the books, the title and authors, or your voice or text message about a child, only when you use those features. Open Library and Google Books receive the titles or ISBNs you search for or that we read in photos, and your browser asks them for covers, so they see your IP address. Some of these companies are in the United States or may process data there."],
       ["Voice messages", "We turn them into text to fill in the profile. WhatBook keeps neither the recording nor the transcript, only the details you confirm."],
       ["Photos", "We read the titles and don’t keep the photo. Before sending it we remove its location and other hidden data. Please photograph only books, not people."],
       ["Gift list", "If you create the link, anyone who has it sees the nickname and the books you want for that child, and nothing else. It’s off until you create it, and you can switch it off at any time. Whoever opens the list loads the covers from outside catalogues, which see their IP address."],
-      ["For how long", "Until you delete it or the trial ends. After deletion it may remain in automatic backups for up to 7 days."],
+      ["For how long", "Until you delete it or the trial ends. The history of recommendations and answers, one year at most. After deletion it may remain in automatic backups for up to 7 days."],
       ["Your rights", "You can see, correct, download and delete your data in the app, or write to us to do so, or to limit or object to its use. If you think we’re not doing this properly, you can complain to the Spanish data protection agency (aepd.es)."],
     ],
   },
@@ -755,6 +775,7 @@ const en: typeof es = {
     families: "Families",
     catalogue: "Catalogue",
     plots: "Summaries",
+    learning: "Results",
     accepted: "Has accepted",
     pending: "Hasn’t accepted yet",
     renew: "New link",
@@ -763,6 +784,15 @@ const en: typeof es = {
     confirmDelete: (name) => `Delete ${name} and all their data? This can’t be undone.`,
     noContact: "CONTACT_NAME and CONTACT_EMAIL are missing in Cloudflare. No links can be created until they are set.",
     noAi: "Without OPENAI_API_KEY, the AI features are hidden.",
+  },
+  learning: {
+    intro: "What happens to the daily books, for all families together. A hit is a book they want or liked; a miss, one they discarded or didn’t like. With few answers, the numbers move a lot.",
+    weeks: "By week",
+    week: (date: string) => `Week of ${date}`,
+    why: "By the reason for the recommendation",
+    kinds: { interest: "Their interests", like: "A book they liked", wanted: "A book they want", style: "What they tend to enjoy", author: "A favourite author", easyStart: "Easy in the other language", fresh: "For a change", known: "A familiar story", age: "Only their age" },
+    head: ["Offered", "Hits", "Misses"],
+    none: "No history yet. It starts with the next daily books.",
   },
   plots: {
     intro: "Mistakes families report in the summaries, without saying who. Those with most reports come first. Summaries a family wrote for itself are not shown here.",

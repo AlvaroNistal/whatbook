@@ -1,4 +1,4 @@
-import { Baby, BookCheck, Brain, Cake, CircleHelp, CircleX, Clock, Ellipsis, Eye, Globe, Heart, House, Languages, Meh, PenLine, Shapes, Shuffle, Smile, Star, ThumbsDown, ThumbsUp, type LucideIcon } from "lucide-react";
+import { Baby, BookCheck, Bookmark, Brain, Cake, CircleHelp, CircleX, Clock, Ellipsis, Eye, Globe, Heart, House, Languages, Meh, PenLine, Shapes, Shuffle, Smile, Star, ThumbsDown, ThumbsUp, type LucideIcon } from "lucide-react";
 import type { DismissReason, PlotProblem, Rating, Reason } from "@whatbook/shared";
 
 /** Every quick answer about a book. */
@@ -12,5 +12,5 @@ export const ANSWER_ICONS: Record<Answer, LucideIcon> = {
 
 /** Why a book was suggested. */
 export const REASON_ICONS: Record<Reason["kind"], LucideIcon> = {
-  interest: Star, like: Heart, style: Smile, author: PenLine, easyStart: Languages, fresh: Shuffle, known: Globe, age: Cake,
+  interest: Star, like: Heart, wanted: Bookmark, style: Smile, author: PenLine, easyStart: Languages, fresh: Shuffle, known: Globe, age: Cake,
 };

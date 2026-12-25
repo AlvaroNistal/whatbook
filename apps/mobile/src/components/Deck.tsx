@@ -1,5 +1,5 @@
 import { useEffect, useImperativeHandle, useRef, useState, type ReactNode, type Ref } from "react";
-import { AccessibilityInfo, Pressable, StyleSheet, useWindowDimensions, View } from "react-native";
+import { Pressable, StyleSheet, useWindowDimensions, View } from "react-native";
 import * as Haptics from "expo-haptics";
 import { GestureDetector, usePanGesture } from "react-native-gesture-handler";
 import Animated, { interpolate, useAnimatedStyle, useReducedMotion, useSharedValue, withSpring, withTiming } from "react-native-reanimated";
@@ -11,20 +11,22 @@ import { useApp } from "../session";
 import { color, shadow } from "../theme";
 import { Cover } from "./Cover";
 import { DnaLine } from "./Dna";
-import { ANSWER_ICONS, type Option } from "./icons";
+import type { Option } from "./icons";
+import { Question } from "./Question";
+import type { Answer } from "./Recommendations";
 import { Suggestion } from "./Suggestion";
 import { Why } from "./Why";
-import { Button, Chip, ErrorNote, Icon, Text } from "./ui";
+import { Button, ErrorNote, Icon, Text } from "./ui";
 
 type Way = "want" | "no" | "known";
-interface Decision { item: DeckItem; text: string; way: Way; undo: () => Promise<unknown> }
+interface Decision { item: DeckItem; text: string; undo: () => Promise<unknown> }
 /** How far a card must travel to count. A quick flick counts too. */
 const ENOUGH = 90;
 const FLICK = 800;
 const FLY_MS = 220;
 
 /** Today's five books, one at a time: swipe, or use the buttons. */
-export function Deck({ childId, name, items, works, child, reason, views, onMore }: {
+export function Deck({ childId, name, items, works, child, reason, views, onMore, onAnswer, undo }: {
   childId: string;
   name: string;
   items: DeckItem[];
@@ -34,12 +36,17 @@ export function Deck({ childId, name, items, works, child, reason, views, onMore
   /** The switch between cards and list. */
   views: ReactNode;
   onMore: () => void;
+  /** The last answer, to offer undoing it, or null when it could not be saved. */
+  onAnswer: (answer: Answer | null) => void;
+  /** Where that is offered. */
+  undo: ReactNode;
 }) {
   const { t } = useApp();
   /** The book whose card has been opened up. */
   const [opened, setOpened] = useState<string | null>(null);
   const still = useReducedMotion();
-  const [last, setLast] = useState<Decision | null>(null);
+  /** Just refused, while we ask why. */
+  const [refused, setRefused] = useState<Decision | null>(null);
   /** Tied to its book: the page may move on to another card while a question is open. */
   const [open, setAsking] = useState<{ workId: string; step: "have" | "opinion"; owned: boolean } | null>(null);
   const [error, setError] = useState<ApiError | null>(null);
@@ -60,6 +67,8 @@ export function Deck({ childId, name, items, works, child, reason, views, onMore
     });
   };
 
+  const tell = ({ item, text, undo }: Decision) => onAnswer({ text: `${find(item).edition.title} · ${text}`, undo });
+
   function decide(way: Way, text: string, action: () => Promise<unknown>, undo: () => Promise<unknown>) {
     if (!current || leaving.current) return;
     const item = current;
@@ -72,11 +81,15 @@ export function Deck({ childId, name, items, works, child, reason, views, onMore
     timer.current = setTimeout(() => {
       leaving.current = null;
       landed((n) => n + 1);
-      setLast({ item, way, text, undo });
-      AccessibilityInfo.announceForAccessibility(text);
+      const decision = { item, text, undo };
+      if (way === "no") setRefused(decision);
+      else tell(decision);
     }, ms);
     // A card that could not be saved comes back by itself.
-    send(action, () => setTimeout(() => setLast((l) => (l?.item === item ? null : l)), ms));
+    send(action, () => setTimeout(() => {
+      setRefused((r) => (r?.item === item ? null : r));
+      onAnswer(null);
+    }, ms));
   }
   const feedback = (workId: string, patch: FeedbackPatch) => api.setFeedback(childId, workId, patch);
   const want = () => current && decide("want", t.discover.savedNotice,
@@ -90,15 +103,12 @@ export function Deck({ childId, name, items, works, child, reason, views, onMore
       () => Promise.all([owned && own(false), rating && feedback(edition.workId, { rating: null })]));
   }
   const ask = () => current && !leaving.current && setAsking({ workId: current.workId, step: "have", owned: false });
-  function undo() {
-    const decision = last!;
-    setLast(null);
-    send(decision.undo, () => {});
-  }
-  function because(why: DismissReason) {
-    const { item } = last!;
-    setLast({ ...last!, way: "known", text: t.discover.learned[why] });
-    send(() => feedback(item.workId, { dismissed: true, dismissReason: why }), () => {});
+  /** It is already discarded: without a reason, we were only not told why. */
+  function because(why: DismissReason | null) {
+    const { item } = refused!;
+    setRefused(null);
+    tell(why ? { ...refused!, text: t.discover.learned[why] } : refused!);
+    if (why) send(() => feedback(item.workId, { dismissed: true, dismissReason: why }), () => {});
   }
 
   /** Letting go over the cover must not open the book. */
@@ -119,7 +129,7 @@ export function Deck({ childId, name, items, works, child, reason, views, onMore
         <Text kind="heading" accessibilityRole="text" accessibilityLanguage={edition.language} style={styles.centre}>{edition.title}</Text>
         <Text kind="muted" style={styles.centre}>{[work.author, t.bookLanguage[edition.language]].filter(Boolean).join(" · ")}</Text>
         <Why centred>{reason(item)}</Why>
-        {work.dna && <DnaLine dna={work.dna} centred />}
+        {work.dna && <DnaLine dna={work.dna} />}
       </Pressable>
     );
   };
@@ -135,10 +145,9 @@ export function Deck({ childId, name, items, works, child, reason, views, onMore
   }
 
   const count = items.filter((i) => i.decided).length;
-  const asked = asking && question(find(current).edition);
-  const reasons = last?.way === "no" && works.has(last.item.workId) ? whyNot(find(last.item)) : [];
   return (
     <View style={{ gap: 14 }}>
+      {undo}
       <View style={styles.head}>
         <View style={{ flex: 1, gap: 6 }}>
           <Text kind="title">{t.deck.title(name)}</Text>
@@ -162,15 +171,7 @@ export function Deck({ childId, name, items, works, child, reason, views, onMore
           </View>
         )}
       </View>
-      {asked ? (
-        <View style={{ gap: 12 }}>
-          <View style={styles.head}>
-            <Text kind="strong" style={{ flex: 1 }}>{asked.title}</Text>
-            <Pressable accessibilityRole="button" accessibilityLabel={t.form.cancel} hitSlop={12} onPress={() => setAsking(null)}><Icon name={{ ios: "xmark", android: "close", web: "close" }} /></Pressable>
-          </View>
-          <View style={styles.wrap}>{asked.options.map(([key, label, choose]) => <Chip key={key} icon={ANSWER_ICONS[key]} label={label} selected={false} onPress={choose} />)}</View>
-        </View>
-      ) : current && (
+      {current && (
         <View style={{ flexDirection: "row", gap: 8 }}>
           <Button column style={{ flex: 1 }} label={t.deck.no} icon={{ ios: "xmark", android: "close", web: "close" }} onPress={refuse} />
           <Button column style={{ flex: 1 }} label={t.discover.known} icon={{ ios: "checkmark", android: "check", web: "check" }} onPress={ask} />
@@ -181,19 +182,10 @@ export function Deck({ childId, name, items, works, child, reason, views, onMore
         <Suggestion item={current} works={[...works.values()]} readers={[child]} onClose={() => setOpened(null)} onWant={want} onRefuse={refuse} onKnow={ask} />
       )}
       <ErrorNote error={error} />
-      {last && !asking && works.has(last.item.workId) && (
-        <View style={{ gap: 8 }}>
-          <View style={styles.head}>
-            <Text kind="muted" style={{ flex: 1 }}><Text kind="muted" style={{ fontWeight: "700", color: color.ink }}>{find(last.item).edition.title}</Text> · {last.text}</Text>
-            <Button label={t.discover.undo} onPress={undo} />
-          </View>
-          {reasons.length > 0 && (
-            <>
-              <Text kind="muted">{t.discover.whyNot}</Text>
-              <View style={styles.wrap}>{reasons.map((r) => <Chip key={r} icon={ANSWER_ICONS[r]} label={t.discover.dismissReasons[r]} selected={false} onPress={() => because(r)} />)}</View>
-            </>
-          )}
-        </View>
+      {asking && <Question {...question(find(current).edition)} about={find(current).edition.title} cancel={t.form.cancel} onCancel={() => setAsking(null)} />}
+      {refused && works.has(refused.item.workId) && (
+        <Question title={t.discover.whyNot} about={find(refused.item).edition.title} cancel={t.phone.close} onCancel={() => because(null)}
+          options={[...whyNot(find(refused.item)), "other" as const].map((r) => [r, t.discover.dismissReasons[r], () => because(r)])} />
       )}
     </View>
   );
@@ -276,5 +268,4 @@ const styles = StyleSheet.create({
   centre: { textAlign: "center" },
   stamp: { position: "absolute", top: 24, borderWidth: 3, borderRadius: 12, paddingHorizontal: 12, paddingVertical: 3, backgroundColor: "#fff" },
   end: { minHeight: 300, alignItems: "center", justifyContent: "center", gap: 8 },
-  wrap: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
 });

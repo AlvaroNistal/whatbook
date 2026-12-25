@@ -7,6 +7,7 @@ import { createCatalogue } from "./catalogue.js";
 import { createChildStore } from "./children.js";
 import { createGifts } from "./gifts.js";
 import { migrate, type Database } from "./db.js";
+import { createLearning } from "./learning.js";
 import { createPlots } from "./plots.js";
 import { createWorkStore } from "./works.js";
 
@@ -40,6 +41,7 @@ export async function setup(extra: Extra = {}) {
     stores: (id) => ({ works: createWorkStore(db, id), children: createChildStore(db, id) }),
     catalogue: createCatalogue(db),
     gifts: createGifts(db),
+    learning: createLearning(db),
     plots: createPlots(db),
     lookup: async () => [],
     adminKey: ADMIN_KEY,

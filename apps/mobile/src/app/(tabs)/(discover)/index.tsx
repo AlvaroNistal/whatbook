@@ -61,6 +61,7 @@ export default function Discover() {
   /** Together, or with nothing for today, there is only the list. */
   const views = !together && (!deck || deck.length > 0) ? <Views list={list} onChange={show} /> : null;
   const asList = list || !views;
+  const undo = <Undo answer={answer} over={!asList} onDone={() => setAnswer(null)} onFail={setError} />;
   const saved = together ? [] : feedback.filter((f) => f.childId === childId && f.saved && byId.has(f.workId)).map((f) => byId.get(f.workId)!)
     // Once it is at home, it is no longer on the list of books to get.
     .filter((w) => !w.editions.some((e) => e.owned));
@@ -91,7 +92,7 @@ export default function Discover() {
       ) : !deck ? !unreachable && <Loading /> : (
         <Deck key={childId} childId={childId} child={child} name={child.nickname} items={deck} works={byId}
           reason={(item) => shortReason(item.because[0].reasons[0], t, locale, (id) => primaryEdition(byId.get(id)!).title)}
-          views={views} onMore={() => show(true)} />
+          views={views} onMore={() => show(true)} onAnswer={setAnswer} undo={undo} />
       )}
       {saved.length > 0 && <Text kind="heading" style={{ marginTop: 14 }}>{t.discover.savedList}</Text>}
       {saved.map((work) => {
@@ -114,7 +115,7 @@ export default function Discover() {
       })}
       {!together && <GiftList key={`gift-${childId}`} childId={childId} name={child.nickname} empty={!saved.length} />}
     </Page>
-    <Undo answer={answer} onDone={() => setAnswer(null)} onFail={setError} />
+    {asList && undo}
     </>
   );
 }
