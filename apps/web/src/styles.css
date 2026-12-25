@@ -576,3 +576,10 @@ html:has(.edit-bar) { scroll-padding-top: calc(76px + env(safe-area-inset-top));
 .read-aloud { display: inline-flex; align-items: center; gap: 7px; min-height: 44px; margin-top: 4px; font-size: 0.92rem; font-weight: 600; color: var(--accent); text-decoration: none; }
 .about-more { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0 16px; }
 .about-more .read-aloud { margin: 0; }
+.get { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 20px; }
+.get .button, .gifts .button { gap: 6px; padding: 6px 14px; font-size: 0.88rem; }
+.gifts .button { margin-top: 6px; }
+.gifts .button svg { flex: none; }
+.amazon-notice { margin: 10px 0 0; font-size: 0.78rem; line-height: 1.4; }
+/* On the narrowest phones, two buttons to a line. */
+@media (max-width: 360px) { .edition-actions > * { padding-inline: 8px; } }

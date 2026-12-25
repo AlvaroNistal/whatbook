@@ -109,6 +109,11 @@ Everything starts from the camera; the parent only confirms the list (`apps/web/
 
 Without a book at hand, parents search by title. If no catalogue has it, a title is enough; the rest can be edited on the book's page.
 
+## Amazon links
+
+"Comprar en Amazon" opens a search with the title and author. It appears, with the notice Amazon asks for, once `AMAZON_TAG` (web)
+or `AMAZON_APP_TAG` (phone, which Amazon approves separately) is set in `packages/shared/src/phrases.ts`.
+
 ## API
 
 Everything except `/api/health`, `/api/session` and `/api/admin` needs a logged-in family that has accepted.

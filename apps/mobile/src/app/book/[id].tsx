@@ -5,6 +5,7 @@ import { plotIn, primaryEdition, type Edition } from "@whatbook/shared";
 import { aiNote, dnaSentence } from "@whatbook/shared/src/phrases";
 import { toApiError, type ApiError } from "@whatbook/shared/src/client";
 import { api } from "../../api";
+import { Amazon, AmazonNotice } from "../../components/Amazon";
 import { Cover } from "../../components/Cover";
 import { Traits } from "../../components/Dna";
 import { Page } from "../../components/Page";
@@ -107,8 +108,10 @@ export default function Book() {
               <Text kind="muted" style={{ flex: 1 }}>{e.owned ? t.book.owned : t.book.notOwned}</Text>
               {!e.owned && <PublicLibrary work={work} edition={e} short />}
             </View>
+            {!e.owned && <View style={{ alignSelf: "flex-end" }}><Amazon work={work} edition={e} /></View>}
           </View>
         ))}
+        {work.editions.some((e) => !e.owned) && <AmazonNotice />}
       </Card>
     </Page>
   );

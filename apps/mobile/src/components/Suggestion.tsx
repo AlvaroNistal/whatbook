@@ -2,12 +2,14 @@ import { Modal, Platform, Pressable, ScrollView, View } from "react-native";
 import { useRouter } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { cautions, plotIn, primaryEdition, similarAtHome, type Child, type Recommendation, type Work } from "@whatbook/shared";
-import { aiNote, cautionText, dnaSentence, fullReason } from "@whatbook/shared/src/phrases";
+import { AMAZON_APP_TAG, aiNote, cautionText, dnaSentence, fullReason } from "@whatbook/shared/src/phrases";
 import { useApp } from "../session";
 import { color } from "../theme";
+import { Amazon, AmazonNotice } from "./Amazon";
 import { Cover } from "./Cover";
 import { Traits } from "./Dna";
 import { REASON_ICONS } from "./icons";
+import { PublicLibrary } from "./PublicLibrary";
 import { ReadAloud } from "./ReadAloud";
 import { Button, Icon, IconButton, Text } from "./ui";
 
@@ -100,6 +102,16 @@ export function Suggestion({ item, works, readers, onClose, onWant, onRefuse, on
                   );
                 })}
               </View>
+            </>
+          )}
+          {/* Never buying alone: borrowing it is free, and comes first. */}
+          {AMAZON_APP_TAG !== "" && !edition.owned && (
+            <>
+              <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 10, marginTop: 12 }}>
+                <PublicLibrary work={work} edition={edition} short />
+                <Amazon work={work} edition={edition} />
+              </View>
+              <AmazonNotice />
             </>
           )}
           <Pressable accessibilityRole="link" onPress={() => go(work.id)} style={{ flexDirection: "row", alignItems: "center", gap: 4, minHeight: 44, marginTop: 8 }}>

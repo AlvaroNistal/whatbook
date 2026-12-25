@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
+import { AMAZON_TAG } from "@whatbook/shared/src/phrases";
 import { api, ApiError } from "../api";
 import { Back } from "../components/Back";
 import { ErrorNote } from "../components/ErrorNote";
@@ -112,7 +113,7 @@ export function Privacy() {
       <h1>{t.privacy.title}</h1>
       <h2>{t.privacy.who}</h2>
       {contact ? <p>{contact.name}, <a href={`mailto:${contact.email}`}>{contact.email}</a></p> : <p>{t.privacy.noContact}</p>}
-      {t.privacy.sections.map(([heading, text]) => (
+      {[...t.privacy.sections, ...(AMAZON_TAG ? [t.amazon.privacy] : [])].map(([heading, text]) => (
         <div key={heading}>
           <h2>{heading}</h2>
           <p>{text}</p>

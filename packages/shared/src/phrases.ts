@@ -94,6 +94,21 @@ export function readAloudUrl(work: Work, edition: Edition): string {
   return `https://www.youtube.com/results?search_query=${encodeURIComponent(query)}`;
 }
 
+/**
+ * The affiliate tracking ids from afiliados.amazon.es, like "something-21". They are public: every link carries one.
+ * While one is empty, nothing about Amazon is shown there. Amazon approves phone apps separately,
+ * so that one stays empty until it has approved ours.
+ */
+export const AMAZON_TAG: string = "";
+export const AMAZON_APP_TAG: string = "";
+
+/** A search and not a product page: Amazon may not stock the edition our ISBN is of. Null without a tag. */
+export function amazonUrl(work: Pick<Work, "author">, edition: Pick<Edition, "title">, tag: string): string | null {
+  if (!tag) return null;
+  const query = [edition.title, work.author].filter(Boolean).join(" ");
+  return `https://www.amazon.es/s?k=${encodeURIComponent(query)}&i=stripbooks&tag=${encodeURIComponent(tag)}`;
+}
+
 /** A search in the public libraries of Andalusia, which needs no login. */
 export function publicLibraryUrl(work: Work, edition: Edition): string {
   const surname = words(work.author ?? "").split(" ").at(-1);

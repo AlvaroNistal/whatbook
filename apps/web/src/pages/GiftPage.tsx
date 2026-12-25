@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { Link, useLocation } from "react-router-dom";
 import { api, ApiError, type GiftView } from "../api";
+import { AmazonLink, AmazonNotice } from "../components/AmazonLink";
 import { Back } from "../components/Back";
 import { Cover } from "../components/Cover";
 import { ErrorNote } from "../components/ErrorNote";
@@ -45,10 +46,12 @@ export function GiftPage() {
               <h2 lang={b.language}>{b.title}</h2>
               <p className="muted">{[b.author, t.bookLanguage[b.language]].filter(Boolean).join(" · ")}</p>
               {b.isbn && <p className="isbn">ISBN {b.isbn}</p>}
+              <AmazonLink work={b} edition={b} />
             </div>
           </li>
         ))}
       </ul>
+      {list.books.length > 0 && <AmazonNotice />}
       <p className="muted small">{t.gift.about} <Link to="/privacidad">{t.privacy.title}</Link></p>
     </>
   );

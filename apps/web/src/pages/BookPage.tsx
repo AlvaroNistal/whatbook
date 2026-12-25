@@ -5,6 +5,7 @@ import { primaryEdition, type Edition, type Work } from "@whatbook/shared";
 import { toApiError, type ApiError } from "@whatbook/shared/src/client";
 import { api } from "../api";
 import { Story } from "../components/Story";
+import { AmazonLink, AmazonNotice } from "../components/AmazonLink";
 import { Back } from "../components/Back";
 import { Cover } from "../components/Cover";
 import { IconLink } from "../components/IconButton";
@@ -80,10 +81,12 @@ export function BookPage() {
                       <House size={16} aria-hidden="true" /> {e.owned ? t.book.owned : t.book.notOwned}
                     </button>
                     {!e.owned && <LibraryLink work={work} edition={e} short />}
+                    {!e.owned && <AmazonLink work={work} edition={e} />}
                   </div>
                 </li>
               ))}
             </ul>
+            {work.editions.some((e) => !e.owned) && <AmazonNotice />}
           </section>
         </div>
       </div>

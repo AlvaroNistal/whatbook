@@ -63,6 +63,13 @@ const es = {
   dnaSentence: (genre: string, about: string) => (about ? `${genre} sobre ${about}.` : `${genre}.`),
   allTraits: { show: "Ver todos los rasgos", hide: "Ver solo lo principal" },
   readAloud: { label: "Lectura en YouTube", for: (title: string) => `Buscar a alguien leyendo «${title}» en YouTube (abre otra página)` },
+  /** Only shown once there is an Amazon tag. The notice is the wording Amazon asks for. */
+  amazon: {
+    buy: "Comprar en Amazon",
+    buyFor: (title: string) => `Comprar en Amazon: «${title}» (abre otra página)`,
+    notice: "En calidad de Afiliado de Amazon, obtengo ingresos por las compras adscritas que cumplen los requisitos aplicables.",
+    privacy: ["Enlaces a Amazon", "Si tocáis «Comprar en Amazon», se abre su web con una búsqueda del título y el autor, y nada sobre vosotros ni sobre vuestros hijos. Amazon sabe que llegáis desde WhatBook, y podemos recibir una comisión si compráis. Las recomendaciones no dependen de ello."] as [string, string],
+  },
   traitWords: {
     humour: "Hace reír", adventure: "Mucha aventura", rhyme: "Con rimas", repetition: "Frases que se repiten", vocabulary: "Palabras nuevas",
     textDensity: "Bastante texto", complexity: "Historia elaborada", visual: "Dibujos que cuentan", intensity: "Emociones fuertes",
@@ -609,6 +616,12 @@ const en: typeof es = {
   dnaSentence: (genre, about) => (about ? `${genre} about ${about}.` : `${genre}.`),
   allTraits: { show: "See all traits", hide: "See only the main ones" },
   readAloud: { label: "Reading on YouTube", for: (title) => `Find someone reading “${title}” on YouTube (opens another page)` },
+  amazon: {
+    buy: "Buy on Amazon",
+    buyFor: (title) => `Buy on Amazon: “${title}” (opens another page)`,
+    notice: "As an Amazon Associate I earn from qualifying purchases.",
+    privacy: ["Links to Amazon", "If you tap “Buy on Amazon”, its website opens with a search for the title and author, and nothing about you or your children. Amazon knows you came from WhatBook, and we may earn a commission if you buy. The recommendations don’t depend on it."],
+  },
   traitWords: {
     humour: "Makes you laugh", adventure: "Full of adventure", rhyme: "Rhymes", repetition: "Repeated phrases", vocabulary: "New words",
     textDensity: "Quite a lot of text", complexity: "A layered story", visual: "Pictures tell the story", intensity: "Strong feelings",
