@@ -5,7 +5,7 @@ import { ApiError, type Api } from "@whatbook/shared/src/client.js";
 import { createStore } from "@whatbook/shared/src/store.js";
 
 const work = (id: string, title: string): Work => ({
-  id, author: "A", illustrator: null, originalLanguage: null, ageMin: 3, ageMax: 6, notes: null, dna: null,
+  id, author: "A", illustrator: null, originalLanguage: null, ageMin: 3, ageMax: 6, notes: null, dna: null, plot: null,
   editions: [{ id: `${id}-e`, workId: id, title, language: "es", publisher: null, translator: null, isbn: null, coverUrl: null, owned: false }],
 });
 const child = { id: "c", nickname: "Leo", birthYear: 2021, languages: { es: { exposure: "dominant", reading: "notYet" }, en: { exposure: "none", reading: "notYet" } }, interests: [], styles: [], favouriteWorkIds: ["b"], favouriteAuthors: [], notes: null } as unknown as Child;

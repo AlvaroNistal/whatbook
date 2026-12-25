@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { House, Pencil, Plus } from "lucide-react";
 import { useLocation, useParams } from "react-router-dom";
-import { primaryEdition, type Edition } from "@whatbook/shared";
+import { primaryEdition, type Edition, type Work } from "@whatbook/shared";
 import { toApiError, type ApiError } from "@whatbook/shared/src/client";
 import { api } from "../api";
 import { Back } from "../components/Back";
@@ -11,6 +11,8 @@ import { IconLink } from "../components/IconButton";
 import { LibraryLink } from "../components/LibraryLink";
 import { ErrorNote } from "../components/ErrorNote";
 import { Loading } from "../components/Loading";
+import { Plot } from "../components/Plot";
+import { useDescribe } from "../components/useDescribe";
 import { useFamily } from "../family";
 import { useI18n } from "../i18n";
 
@@ -57,7 +59,7 @@ export function BookPage() {
         </div>
 
         <div className="book-body">
-          <Dna work={work} />
+          <About key={work.id} work={work} />
           <section className="card">
             <div className="page-head">
               <h2>{t.book.editions}</h2>
@@ -86,6 +88,16 @@ export function BookPage() {
           </section>
         </div>
       </div>
+    </>
+  );
+}
+
+function About({ work }: { work: Work }) {
+  const ai = useDescribe(work);
+  return (
+    <>
+      <Plot work={work} ai={ai} />
+      <Dna work={work} ai={ai} />
     </>
   );
 }

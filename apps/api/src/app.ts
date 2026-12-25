@@ -142,9 +142,9 @@ export function createApp({ accounts, stores, catalogue, gifts, lookup, ai, admi
     });
     app.patch("/api/admin/catalogue/:id", async (c) => {
       const book = found(await catalogue.get(c.req.param("id")));
-      const { ageMin, ageMax, dna } = parseWorkInput(await readJson(c.req.raw), book);
+      const { ageMin, ageMax, dna, plot } = parseWorkInput(await readJson(c.req.raw), book);
       if (!dna) throw new ValidationError("required", "dna");
-      return c.json(found(await catalogue.correct(book.id, { ageMin, ageMax, dna: { ...dna, source: "estimate" } })));
+      return c.json(found(await catalogue.correct(book.id, { ageMin, ageMax, dna: { ...dna, source: "estimate" }, plot: plot && { ...plot, source: "estimate" } })));
     });
   }
 
@@ -241,15 +241,15 @@ export function createApp({ accounts, stores, catalogue, gifts, lookup, ai, admi
     const work = await findWork(c);
     return c.json(await c.var.works.update(work.id, parseWorkInput(await readJson(c.req.raw), work)));
   });
-  /** Drafts the Book DNA. A book that already has one is returned as it is. */
+  /** Drafts the Book DNA and the plot, whichever is missing. A book that has both is returned as it is. */
   app.post("/api/works/:id/dna", async (c) => {
     const work = await findWork(c);
-    if (work.dna) return c.json(work);
+    if (work.dna && work.plot) return c.json(work);
     if (!ai) throw new ValidationError("aiOff");
-    const dna = await ai.describe(work, c.var.family.id);
+    const { dna, plot } = await ai.describe(work, c.var.family.id);
     // A parent may have edited or deleted the book in the meantime; their version wins.
     const now = await findWork(c);
-    return c.json(now.dna ? now : await c.var.works.update(now.id, { ...now, dna }));
+    return c.json(await c.var.works.update(now.id, { ...now, dna: now.dna ?? dna, plot: now.plot ?? plot }));
   });
   app.delete("/api/works/:id", async (c) => {
     const { id } = await findWork(c);

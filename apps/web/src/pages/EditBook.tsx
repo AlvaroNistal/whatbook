@@ -40,13 +40,13 @@ export function EditBook({ part }: { part: "work" | "dna" | "edition" }) {
 }
 
 function EditWork({ work, onClose }: { work: Work; onClose: () => void }) {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const navigate = useNavigate();
-  const [draft, setDraft] = useState(workDraft(work));
+  const [draft, setDraft] = useState(workDraft(work, locale));
   return (
     <EditScreen heading={t.book.edit} onClose={onClose}
       onSubmit={async () => {
-        await api.updateWork(work.id, toWorkInput(draft));
+        await api.updateWork(work.id, toWorkInput(draft, work, locale));
         onClose();
       }}
       after={<Remove label={t.book.remove} question={t.book.confirmRemove(primaryEdition(work).title)} action={async () => {

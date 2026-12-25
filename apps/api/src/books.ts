@@ -1,10 +1,12 @@
 import { parseEditionInput, parseWorkInput, TRAITS, words, type BookDna, type Language, type Theme, type Topic } from "@whatbook/shared";
 import details from "./books.json" with { type: "json" };
+import plots from "./plots.json" with { type: "json" };
 import type { NewWork } from "./works.js";
 
 /*
  * Books proposed for the shared catalogue. Families see none of them until each one is approved on the administration page.
  * Titles, authors and illustrators are real books. Ages and Book DNA are editorial estimates, marked as such in the app.
+ * plots.json holds what each story is about: first title, author, Spanish and English.
  * books.json holds the ISBN and cover of an edition, only where a public catalogue had the same title by the same author.
  */
 
@@ -15,6 +17,8 @@ export type BookRow = [
   traits: string,
   format?: BookDna["format"],
 ];
+
+const PLOTS = new Map(plots.map(([title, , es, en]) => [title, { es, en, source: "estimate" }]));
 
 export function toWork([es, en, originalLanguage, author, illustrator, [ageMin, ageMax], genre, topics, themes, traits, format]: BookRow,
   edition: (title: string, language: Language) => object = () => ({})): NewWork {
@@ -29,6 +33,7 @@ export function toWork([es, en, originalLanguage, author, illustrator, [ageMin, 
         traits: Object.fromEntries(TRAITS.map((t, i) => [t, Number(traits[i])])),
         source: "estimate",
       },
+      plot: PLOTS.get((es ?? en)!),
     }),
     editions: ([["es", es], ["en", en]] as const)
       .filter((e): e is [Language, string] => e[1] !== null)

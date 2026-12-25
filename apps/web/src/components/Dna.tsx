@@ -1,38 +1,17 @@
-import { useEffect, useState } from "react";
 import { Pencil } from "lucide-react";
 import { Link } from "react-router-dom";
 import { FORMATS, GENRES, THEMES, TOPICS, TRAITS, type BookDna, type Work } from "@whatbook/shared";
 import { dnaSentence } from "@whatbook/shared/src/phrases";
-import { api, ApiError } from "../api";
 import { useI18n } from "../i18n";
 import { Choices, Pills } from "./Choices";
 import { IconLink } from "./IconButton";
 import { TRAIT_ICONS, TraitBars } from "./TraitBars";
+import type { Describing } from "./useDescribe";
 
-export function Dna({ work }: { work: Work }) {
+export function Dna({ work, ai }: { work: Work; ai: Describing }) {
   const { t, locale } = useI18n();
-  const [canDescribe, setCanDescribe] = useState(false);
-  const [describing, setDescribing] = useState(false);
-  const [error, setError] = useState<ApiError | null>(null);
   const dna = work.dna;
   const edit = `/biblioteca/${work.id}/adn`;
-
-  useEffect(() => {
-    api.features().then((f) => setCanDescribe(f.describe), () => {});
-  }, []);
-
-  /** Only ever runs when a parent taps the button: each new book costs a model call. */
-  async function describe() {
-    setError(null);
-    setDescribing(true);
-    try {
-      await api.describeWork(work.id);
-    } catch (err) {
-      setError(err instanceof ApiError ? err : new ApiError("server"));
-    } finally {
-      setDescribing(false);
-    }
-  }
 
   return (
     <section className="card dna">
@@ -50,12 +29,9 @@ export function Dna({ work }: { work: Work }) {
           <p className="muted small">{t.dna[dna.source]}</p>
         </>
       )}
-      {error && !dna && <p className="error" role="alert">{t.errors[error.code]}</p>}
       {!dna && <div className="actions">
-        {canDescribe && error?.code !== "aiUnknown" && (
-          <button className="primary" onClick={describe} disabled={describing}>{describing ? t.dna.describing : t.dna.describe}</button>
-        )}
-        <Link className="button" to={edit}>{canDescribe ? t.dna.byHand : t.dna.add}</Link>
+        {ai.able && <button onClick={ai.describe} disabled={ai.busy}>{ai.busy ? t.dna.describing : t.dna.describe}</button>}
+        <Link className="button" to={edit}>{ai.able ? t.dna.byHand : t.dna.add}</Link>
       </div>}
     </section>
   );

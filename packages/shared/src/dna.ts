@@ -21,6 +21,9 @@ export type Topic = (typeof TOPICS)[number];
 export type Theme = (typeof THEMES)[number];
 export type Trait = (typeof TRAITS)[number];
 
+/** Who wrote it: us, the language model or the family. */
+export const SOURCES = ["estimate", "ai", "parent"] as const;
+
 export interface BookDna {
   genre: (typeof GENRES)[number];
   format: (typeof FORMATS)[number];
@@ -28,7 +31,7 @@ export interface BookDna {
   themes: Theme[];
   traits: Record<Trait, number>;
   /** "estimate" is our editorial guess, "ai" a language model's; "parent" means someone in the family edited it. */
-  source: "estimate" | "ai" | "parent";
+  source: (typeof SOURCES)[number];
 }
 
 export function oneOf<T extends string>(value: unknown, allowed: readonly T[], field: string): T {
@@ -63,6 +66,6 @@ export function parseDna(body: unknown): BookDna {
         return [t, v];
       }),
     ) as Record<Trait, number>,
-    source: oneOf(b.source ?? "parent", ["estimate", "ai", "parent"] as const, "source"),
+    source: oneOf(b.source ?? "parent", SOURCES, "source"),
   };
 }

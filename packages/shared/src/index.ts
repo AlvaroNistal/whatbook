@@ -1,7 +1,7 @@
 /** Spanish comes first everywhere: it is the default and the first option. */
 export const LANGUAGES = ["es", "en"] as const;
 export type Language = (typeof LANGUAGES)[number];
-import { parseDna, type BookDna } from "./dna.js";
+import { oneOf, parseDna, SOURCES, type BookDna } from "./dna.js";
 import { optionalAge, optionalText, record, ValidationError } from "./validate.js";
 
 export * from "./child.js";
@@ -23,6 +23,13 @@ export interface Edition {
   owned: boolean;
 }
 
+/** What the story is about, in a few lines, without giving away the ending. */
+export interface Plot {
+  es: string | null;
+  en: string | null;
+  source: BookDna["source"];
+}
+
 /** The underlying story, independent of language or printing. */
 export interface Work {
   id: string;
@@ -34,6 +41,8 @@ export interface Work {
   notes: string | null;
   /** Null until someone describes the book. */
   dna: BookDna | null;
+  /** Null until someone writes it. */
+  plot: Plot | null;
   editions: Edition[];
 }
 
@@ -159,6 +168,20 @@ export function parseEditionInput(body: unknown, base?: EditionInput): EditionIn
   };
 }
 
+/** Null when it is empty in every language. */
+export function parsePlot(body: unknown): Plot | null {
+  const b = record(body);
+  const [es, en] = LANGUAGES.map((l) => optionalText(b[l], "plot", 1000));
+  return es || en ? { es, en, source: oneOf(b.source ?? "parent", SOURCES, "source") } : null;
+}
+
+/** The plot in the language of the app, or in the other one if that is all there is. */
+export function plotIn(work: Pick<Work, "plot">, language: Language): { text: string; language: Language } | null {
+  const other = language === "es" ? "en" : "es";
+  const found = [language, other].find((l) => work.plot?.[l as Language]) as Language | undefined;
+  return found ? { text: work.plot![found]!, language: found } : null;
+}
+
 /** Validates the language-independent fields of a work. */
 export function parseWorkInput(body: unknown, base?: WorkInput): WorkInput {
   const b: Record<string, unknown> = { ...base, ...record(body) };
@@ -177,6 +200,7 @@ export function parseWorkInput(body: unknown, base?: WorkInput): WorkInput {
     ageMax,
     notes: optionalText(b.notes, "notes", 2000),
     dna: b.dna === undefined || b.dna === null ? null : parseDna(b.dna),
+    plot: b.plot === undefined || b.plot === null ? null : parsePlot(b.plot),
   };
 }
 

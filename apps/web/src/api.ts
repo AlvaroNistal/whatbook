@@ -29,6 +29,6 @@ export const adminApi = (key: string) => {
     remove: (id: string) => send<void>(`families/${id}`, "DELETE"),
     catalogue: () => send<CatalogueBook[]>("catalogue"),
     decide: (id: string, status: CatalogueBook["status"]) => send<CatalogueBook>(`catalogue/${id}/status`, "PUT", { status }),
-    correct: (id: string, change: Pick<WorkInput, "ageMin" | "ageMax" | "dna">) => send<CatalogueBook>(`catalogue/${id}`, "PATCH", change),
+    correct: (id: string, change: Pick<WorkInput, "ageMin" | "ageMax" | "dna" | "plot">) => send<CatalogueBook>(`catalogue/${id}`, "PATCH", change),
   };
 };

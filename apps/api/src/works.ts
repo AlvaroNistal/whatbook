@@ -26,12 +26,13 @@ const toWork = (r: Row, editions: Edition[]): Work => ({
   ageMax: r.age_max as number | null,
   notes: r.notes as string | null,
   dna: r.dna ? JSON.parse(r.dna as string) : null,
+  plot: r.plot ? JSON.parse(r.plot as string) : null,
   editions,
 });
 
 /** One family's books. Every statement names the family, so an id from another family never matches. */
 export function createWorkStore(db: Database, familyId: string) {
-  const workValues = (w: WorkInput) => [w.author, w.illustrator, w.originalLanguage, w.ageMin, w.ageMax, w.notes, w.dna && JSON.stringify(w.dna)];
+  const workValues = (w: WorkInput) => [w.author, w.illustrator, w.originalLanguage, w.ageMin, w.ageMax, w.notes, w.dna && JSON.stringify(w.dna), w.plot && JSON.stringify(w.plot)];
   const editionValues = (e: EditionInput) => [e.title, e.language, e.publisher, e.translator, e.isbn, e.coverUrl, e.owned ? 1 : 0];
   const MINE = "work_id IN (SELECT id FROM works WHERE family_id = ?)";
 
@@ -79,8 +80,8 @@ export function createWorkStore(db: Database, familyId: string) {
       const editions = works.flatMap(({ id, w }) => w.editions.map((e, i) => [`${id}-${i}`, id, ...editionValues(e)]));
       const columns = (n: number) => Array.from({ length: n }, (_, i) => `value ->> ${i}`).join(", ");
       await db.batch([
-        db.prepare(`INSERT INTO works (id, family_id, author, illustrator, original_language, age_min, age_max, notes, dna, catalogue_id)
-                    SELECT ${columns(10)} FROM json_each(?) ${conflict}`)
+        db.prepare(`INSERT INTO works (id, family_id, author, illustrator, original_language, age_min, age_max, notes, dna, plot, catalogue_id)
+                    SELECT ${columns(11)} FROM json_each(?) ${conflict}`)
           .bind(JSON.stringify(works.map(({ id, w }) => [id, familyId, ...workValues(w), w.catalogueId ?? null]))),
         db.prepare(`INSERT INTO editions (id, work_id, title, language, publisher, translator, isbn, cover_url, owned)
                     SELECT ${columns(9)} FROM json_each(?) ${conflict}`).bind(JSON.stringify(editions)),
@@ -90,7 +91,7 @@ export function createWorkStore(db: Database, familyId: string) {
 
     async update(id: string, input: WorkInput): Promise<Work> {
       await db.prepare(
-        `UPDATE works SET author = ?, illustrator = ?, original_language = ?, age_min = ?, age_max = ?, notes = ?, dna = ?
+        `UPDATE works SET author = ?, illustrator = ?, original_language = ?, age_min = ?, age_max = ?, notes = ?, dna = ?, plot = ?
          WHERE id = ? AND family_id = ?`,
       ).bind(...workValues(input), id, familyId).run();
       return (await store.get(id))!;

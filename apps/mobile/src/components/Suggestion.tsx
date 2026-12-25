@@ -1,7 +1,7 @@
 import { Modal, Platform, Pressable, ScrollView, View } from "react-native";
 import { useRouter } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { cautions, primaryEdition, similarAtHome, type Child, type Recommendation, type Work } from "@whatbook/shared";
+import { cautions, plotIn, primaryEdition, similarAtHome, type Child, type Recommendation, type Work } from "@whatbook/shared";
 import { cautionText, dnaSentence, fullReason } from "@whatbook/shared/src/phrases";
 import { useApp } from "../session";
 import { color } from "../theme";
@@ -32,6 +32,7 @@ export function Suggestion({ item, works, readers, onClose, onWant, onRefuse, on
   const titleOf = (id: string) => primaryEdition(works.find((w) => w.id === id)!).title;
   const warnings = cautions(readers, work, edition);
   const similar = similarAtHome(work, works);
+  const plot = plotIn(work, locale);
   // The sheet lies above every page, so it goes before another page comes.
   const go = (id: string) => {
     onClose();
@@ -58,6 +59,7 @@ export function Suggestion({ item, works, readers, onClose, onWant, onRefuse, on
             <IconButton icon={{ ios: "xmark", android: "close", web: "close" }} label={t.phone.close} onPress={onClose} />
           </View>
 
+          {plot && <Text accessibilityLanguage={plot.language} style={{ marginTop: 4 }}>{plot.text}</Text>}
           <Text kind="heading" style={{ marginTop: 12 }}>{readers.length > 1 ? t.suggestion.whyAll : t.suggestion.why(readers[0].nickname)}</Text>
           {item.because.flatMap((b) => b.reasons.map((r) => (
             <View key={b.childId + r.kind} style={{ flexDirection: "row", gap: 9 }}>

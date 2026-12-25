@@ -1,10 +1,11 @@
-import { FORMATS, GENRES, parseDna, THEMES, TOPICS, TRAITS, ValidationError, words, type BookDna, type Trait, type Work } from "@whatbook/shared";
+import { FORMATS, GENRES, parseDna, parsePlot, THEMES, TOPICS, TRAITS, ValidationError, words, type BookDna, type Plot, type Trait, type Work } from "@whatbook/shared";
 import { hash } from "./accounts.js";
 import type { Database } from "./db.js";
 import { object, type Ask } from "./openai.js";
 
-/** Drafts a book's DNA with a language model. Every answer is kept, so a book is never paid for twice. */
-export type Describe = (work: Work, familyId: string) => Promise<BookDna>;
+export interface Description { dna: BookDna; plot: Plot | null }
+/** Drafts a book's DNA and plot with a language model. Every answer is kept, so a book is never paid for twice. */
+export type Describe = (work: Work, familyId: string) => Promise<Description>;
 
 const TRAIT_GUIDE: Record<Trait, string> = {
   humour: "how funny it is",
@@ -24,10 +25,13 @@ If you do not, set "known" to false; never guess from the title. The other field
 Give one to three topics and themes, only those central to the book; leave a list empty if none fits.
 Rate each trait 0 (none), 1 (a little), 2 (quite a lot) or 3 (a lot), compared with other picture books:
 ${TRAITS.map((t) => `- ${t}: ${TRAIT_GUIDE[t]}`).join("\n")}
+plot: what the book is about, for a parent deciding whether to read it: two short sentences in your own words, first in natural Spanish from Spain ("es"), then in English ("en").
+Tell only what you are sure happens, do not give away the ending, and do not praise the book. If it has no story, say what the child finds in it.
 genre "concept" means books about colours, numbers, feelings and the like. format "earlyReader" means made for children to read alone.`;
 
 const SCHEMA = object({
   known: { type: "boolean" },
+  plot: object({ es: { type: "string" }, en: { type: "string" } }),
   genre: { type: "string", enum: GENRES },
   format: { type: "string", enum: FORMATS },
   topics: { type: "array", items: { type: "string", enum: TOPICS } },
@@ -37,7 +41,7 @@ const SCHEMA = object({
 
 export function createDescribe(db: Database, model: Ask): Describe {
   /** Null means the model does not know the book. */
-  async function ask(input: string, familyId: string): Promise<BookDna | null> {
+  async function ask(input: string, familyId: string): Promise<Description | null> {
     const answer = await model({
       name: "book_dna",
       instructions: INSTRUCTIONS,
@@ -47,7 +51,7 @@ export function createDescribe(db: Database, model: Ask): Describe {
     }, familyId);
     if (!answer.known) return null;
     try {
-      return parseDna({ ...answer, source: "ai" });
+      return { dna: parseDna({ ...answer, source: "ai" }), plot: parsePlot({ ...(answer.plot as object), source: "ai" }) };
     } catch (err) {
       console.warn("book_dna gave an unusable answer:", err);
       throw new ValidationError("aiOff");
@@ -65,12 +69,13 @@ export function createDescribe(db: Database, model: Ask): Describe {
     const key = await hash(JSON.stringify([
       facts.titles.map((t) => `${t.language} ${words(t.title)}`).sort(), words(work.author ?? ""), words(work.illustrator ?? ""),
     ]));
-    const saved = await db.prepare("SELECT dna FROM ai_books WHERE key = ?").bind(key).first<{ dna: string | null }>();
+    const saved = await db.prepare("SELECT dna, plot FROM ai_books WHERE key = ?").bind(key).first<{ dna: string | null; plot: string | null }>();
     // A row with no DNA means we asked before and the model did not know the book.
-    let result: BookDna | null = saved?.dna ? JSON.parse(saved.dna) : null;
+    let result: Description | null = saved?.dna ? { dna: JSON.parse(saved.dna), plot: saved.plot && JSON.parse(saved.plot) } : null;
     if (!saved) {
       result = await ask(JSON.stringify(facts), familyId);
-      await db.prepare("INSERT OR REPLACE INTO ai_books (key, dna) VALUES (?, ?)").bind(key, result && JSON.stringify(result)).run();
+      await db.prepare("INSERT OR REPLACE INTO ai_books (key, dna, plot) VALUES (?, ?, ?)")
+        .bind(key, result && JSON.stringify(result.dna), result?.plot ? JSON.stringify(result.plot) : null).run();
     }
     if (!result) throw new ValidationError("aiUnknown");
     return result;

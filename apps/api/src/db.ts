@@ -1,8 +1,13 @@
 import type { D1Database } from "@cloudflare/workers-types";
 
 import covers from "./covers.json" with { type: "json" };
+import plots from "./plots.json" with { type: "json" };
 
 export type Database = D1Database;
+
+const WITH_PLOTS = `WITH found AS MATERIALIZED (SELECT value ->> 0 AS title, value ->> 1 AS author,
+    json_object('es', value ->> 2, 'en', value ->> 3, 'source', 'estimate') AS plot
+  FROM json_each('${JSON.stringify(plots).replaceAll("'", "''")}'))`;
 
 /** One entry per schema version, applied in order. Never edit an entry that has been deployed: add a new one. */
 const MIGRATIONS: string[][] = [
@@ -113,6 +118,17 @@ const MIGRATIONS: string[][] = [
          WHERE f.language = editions.language AND f.title = editions.title)
      WHERE cover_url IS NULL AND EXISTS (SELECT 1 FROM found f JOIN works w ON w.author = f.author
          WHERE w.id = editions.work_id AND f.language = editions.language AND f.title = editions.title)`,
+  ],
+  [
+    `ALTER TABLE works ADD COLUMN plot TEXT`,
+    `ALTER TABLE ai_books ADD COLUMN plot TEXT`,
+    // Answers saved without a plot; they are asked for again only if a parent wants them.
+    `DELETE FROM ai_books`,
+    // The books we already had get theirs, both in the catalogue and in each family's copy.
+    `${WITH_PLOTS} UPDATE catalogue SET data = json_set(data, '$.plot', json(f.plot)) FROM found f
+     WHERE data ->> '$.editions[0].title' = f.title AND data ->> 'author' = f.author`,
+    `${WITH_PLOTS} UPDATE works SET plot = f.plot FROM found f JOIN editions e ON e.title = f.title
+     WHERE e.work_id = works.id AND works.author = f.author`,
   ],
 ];
 

@@ -103,7 +103,7 @@ export function createAdding(api: ReturnType<typeof createApi>, newId: () => str
     if (!match?.workId) {
       await api.createWork({
         id: workId, author: match?.author ?? author, illustrator: null, originalLanguage: null,
-        ageMin: null, ageMax: null, notes: null, dna: null, edition,
+        ageMin: null, ageMax: null, notes: null, dna: null, plot: null, edition,
       });
       return;
     }

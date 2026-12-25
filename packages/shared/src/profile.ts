@@ -129,7 +129,7 @@ export async function finish(d: Draft, api: Pick<Api, "createWork">, onAdded: (w
   let favouriteWorkIds = d.favouriteWorkIds;
   for (const [i, book] of d.newBooks.entries()) {
     const work = await api.createWork({
-      id: book.id, author: book.author, illustrator: null, originalLanguage: null, ageMin: null, ageMax: null, notes: null, dna: null,
+      id: book.id, author: book.author, illustrator: null, originalLanguage: null, ageMin: null, ageMax: null, notes: null, dna: null, plot: null,
       edition: { title: book.title, language: book.language ?? "es", publisher: null, translator: null, isbn: null, coverUrl: null, owned: false },
     });
     favouriteWorkIds = [...favouriteWorkIds, work.id];

@@ -555,3 +555,8 @@ html:has(.sheet[open]) { overflow: hidden; }
 .edit fieldset { margin-top: 20px; }
 .slider.trait { display: grid; grid-template-columns: 22px 1fr auto; gap: 0 10px; align-items: center; margin-bottom: 8px; font-size: 1rem; }
 .slider.trait input { grid-column: 1 / -1; margin: 0; }
+.plot h2 { margin: 4px 0 6px; }
+.plot p { margin: 6px 0; }
+.sheet-plot { margin: 14px 0 0; }
+.sheet-head .icon { align-self: start; }
+.rec > *, .rec p { min-width: 0; overflow-wrap: anywhere; }

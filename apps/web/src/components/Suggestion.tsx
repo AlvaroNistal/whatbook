@@ -1,7 +1,7 @@
 import { useLayoutEffect, useRef } from "react";
 import { Bookmark, Check, ChevronRight, X } from "lucide-react";
 import { Link } from "react-router-dom";
-import { cautions, primaryEdition, similarAtHome, type Child, type Recommendation, type Work } from "@whatbook/shared";
+import { cautions, plotIn, primaryEdition, similarAtHome, type Child, type Recommendation, type Work } from "@whatbook/shared";
 import { cautionText, dnaSentence, fullReason } from "@whatbook/shared/src/phrases";
 import { useI18n } from "../i18n";
 import { Cover } from "./Cover";
@@ -38,6 +38,7 @@ export function Suggestion({ item, works, readers, from, onClose, onWant, onRefu
   const titleOf = (id: string) => primaryEdition(works.find((w) => w.id === id)!).title;
   const warnings = cautions(readers, work, edition);
   const similar = similarAtHome(work, works);
+  const plot = plotIn(work, locale);
   /** Closed first, so that a question asked by the answer can take the focus afterwards. */
   const answer = (then: () => void) => () => {
     ref.current!.close();
@@ -60,6 +61,7 @@ export function Suggestion({ item, works, readers, from, onClose, onWant, onRefu
           <IconButton icon={X} label={t.phone.close} onClick={onClose} />
         </div>
 
+        {plot && <p className="sheet-plot" lang={plot.language}>{plot.text}</p>}
         <h3>{readers.length > 1 ? t.suggestion.whyAll : t.suggestion.why(readers[0].nickname)}</h3>
         <ul className="points">
           {item.because.flatMap((b) => b.reasons.map((r) => {

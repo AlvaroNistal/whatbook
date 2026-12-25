@@ -1,4 +1,4 @@
-import { titleWords, words, type BookDna } from "@whatbook/shared";
+import { titleWords, words, type BookDna, type Plot } from "@whatbook/shared";
 import { hash } from "./accounts.js";
 import { BOOKS } from "./books.js";
 import type { Database } from "./db.js";
@@ -41,7 +41,7 @@ export function createCatalogue(db: Database, proposals = BOOKS) {
       if (status !== "approved") {
         // Families that have done something with it keep it; from the rest it goes.
         statements.push(db.prepare(
-          `DELETE FROM works WHERE catalogue_id = ? AND notes IS NULL AND coalesce(dna ->> 'source', '') <> 'parent'
+          `DELETE FROM works WHERE catalogue_id = ? AND notes IS NULL AND coalesce(dna ->> 'source', '') <> 'parent' AND coalesce(plot ->> 'source', '') <> 'parent'
              AND NOT EXISTS (SELECT 1 FROM feedback f WHERE f.work_id = works.id)
              AND NOT EXISTS (SELECT 1 FROM editions e WHERE e.work_id = works.id AND e.owned = 1)
              AND NOT EXISTS (SELECT 1 FROM children c WHERE c.family_id = works.family_id AND instr(c.data, works.id) > 0)`,
@@ -51,8 +51,8 @@ export function createCatalogue(db: Database, proposals = BOOKS) {
       return store.get(id);
     },
 
-    /** Corrects the ages and description before approving. Null if it is already approved: families have their copy. */
-    async correct(id: string, change: { ageMin: number | null; ageMax: number | null; dna: BookDna }): Promise<CatalogueBook | null> {
+    /** Corrects the ages, plot and description before approving. Null if it is already approved: families have their copy. */
+    async correct(id: string, change: { ageMin: number | null; ageMax: number | null; dna: BookDna; plot: Plot | null }): Promise<CatalogueBook | null> {
       const book = await store.get(id);
       if (!book) return null;
       const { id: _id, status: _status, ...work } = book;

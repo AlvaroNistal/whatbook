@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import type { BookDna } from "@whatbook/shared";
+import { LANGUAGES, type BookDna } from "@whatbook/shared";
 import { adminApi, ApiError, type CatalogueBook } from "../api";
 import { useI18n } from "../i18n";
 import { Pills } from "./Choices";
@@ -76,6 +76,7 @@ function Entry({ book, admin, onChange }: { book: CatalogueBook; admin: Admin; o
         <p className="muted">{[book.author, book.illustrator !== book.author && book.illustrator].filter(Boolean).join(" · ")}</p>
         {book.editions.map((e) => <p key={e.title + e.language} className="muted">{t.bookLanguage[e.language]}: {e.title}</p>)}
         <p>{t.book.ages(book.ageMin, book.ageMax)} · {t.genres[dna.genre]} · {t.formats[dna.format]}</p>
+        {book.plot ? LANGUAGES.map((l) => <p key={l} lang={l}>{book.plot![l]}</p>) : <p className="muted">{t.plot.none}</p>}
         <Pills items={[...dna.topics.map((v) => t.topics[v]), ...dna.themes.map((v) => t.themes[v])]} />
         <details>
           <summary>{t.dna.title}</summary>
@@ -101,14 +102,16 @@ function Correct({ book, admin, onDone, onCancel }: { book: CatalogueBook; admin
   const { t } = useI18n();
   const [dna, setDna] = useState<BookDna>(book.dna!);
   const [ages, setAges] = useState([book.ageMin, book.ageMax].map((a) => a?.toString() ?? ""));
+  const [plot, setPlot] = useState({ es: book.plot?.es ?? "", en: book.plot?.en ?? "" });
   const age = (v: string) => (v === "" ? null : Number(v));
   return (
     <FormCard heading={book.editions[0].title} onCancel={onCancel}
-      onSubmit={async () => onDone(await admin.correct(book.id, { ageMin: age(ages[0]), ageMax: age(ages[1]), dna }))}>
+      onSubmit={async () => onDone(await admin.correct(book.id, { ageMin: age(ages[0]), ageMax: age(ages[1]), dna, plot: { ...plot, source: "estimate" } }))}>
       <div className="row">
         <label>{t.form.ageMin}<input name="ageMin" type="number" min={0} max={18} value={ages[0]} onChange={(e) => setAges([e.target.value, ages[1]])} /></label>
         <label>{t.form.ageMax}<input name="ageMax" type="number" min={0} max={18} value={ages[1]} onChange={(e) => setAges([ages[0], e.target.value])} /></label>
       </div>
+      {LANGUAGES.map((l) => <label key={l}>{t.plot.title} ({t.bookLanguage[l]})<textarea name={`plot-${l}`} lang={l} rows={4} maxLength={1000} value={plot[l]} onChange={(e) => setPlot({ ...plot, [l]: e.target.value })} /></label>)}
       <DnaFields value={dna} onChange={setDna} />
     </FormCard>
   );

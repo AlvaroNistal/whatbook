@@ -8,7 +8,7 @@ import { setup as start } from "./testing.js";
 const unused = async () => { throw new Error("unused"); };
 
 const answer = (extra: object = {}) => ({
-  known: true, genre: "story", format: "readAloud", topics: ["animals"], themes: ["identity"],
+  known: true, plot: { es: "Un elefante de colores.", en: "A patchwork elephant." }, genre: "story", format: "readAloud", topics: ["animals"], themes: ["identity"],
   traits: Object.fromEntries(TRAITS.map((t) => [t, 1])), ...extra,
 });
 const reply = (body: object) => Response.json({
@@ -45,6 +45,7 @@ test("describes a book once and reuses the answer for every family", async () =>
   assert.equal(status, 200);
   assert.equal(body.dna.source, "ai");
   assert.deepEqual((await works.get(work.id))!.dna!.themes, ["identity"]);
+  assert.deepEqual(body.plot, { es: "Un elefante de colores.", en: "A patchwork elephant.", source: "ai" });
 
   await describe(work);
   const other = await as("Dos");
@@ -64,7 +65,9 @@ test("never overwrites a description a parent wrote meanwhile", async () => {
   await new Promise((r) => setTimeout(r, 100));
   await works.update(work.id, { ...work, dna: { ...(answer() as any), genre: "concept", source: "parent" } });
   release();
-  assert.equal((await pending).body.dna.source, "parent");
+  const { body } = await pending;
+  assert.equal(body.dna.source, "parent");
+  assert.equal(body.plot.source, "ai", "what was still missing is filled in");
 });
 
 test("does not invent unknown books, and remembers that they are unknown", async () => {

@@ -98,12 +98,12 @@ function Options<T extends string>({ label, options, name, chosen, onPick }: { l
 }
 
 function EditWork({ work, onClose }: { work: Work; onClose: () => void }) {
-  const { t } = useApp();
+  const { t, locale } = useApp();
   const router = useRouter();
-  const [draft, setDraft] = useState(workDraft(work));
+  const [draft, setDraft] = useState(workDraft(work, locale));
   const set = (patch: Partial<typeof draft>) => setDraft((d) => ({ ...d, ...patch }));
   return (
-    <EditScreen heading={t.book.edit} onClose={onClose} onSave={() => api.updateWork(work.id, toWorkInput(draft))}
+    <EditScreen heading={t.book.edit} onClose={onClose} onSave={() => api.updateWork(work.id, toWorkInput(draft, work, locale))}
       remove={{ label: t.book.remove, question: t.book.confirmRemove(primaryEdition(work).title), action: () => api.deleteWork(work.id), then: () => router.dismissTo("/library") }}>
       <Field label={t.form.author} value={draft.author} onChangeText={(author) => set({ author })} autoCapitalize="words" />
       <Field label={t.form.illustrator} value={draft.illustrator} onChangeText={(illustrator) => set({ illustrator })} autoCapitalize="words" />
@@ -112,6 +112,7 @@ function EditWork({ work, onClose }: { work: Work; onClose: () => void }) {
         <Field half label={t.form.ageMin} value={draft.ageMin} onChangeText={(v) => set({ ageMin: v.replace(/\D/g, "") })} keyboardType="number-pad" maxLength={2} />
         <Field half label={t.form.ageMax} value={draft.ageMax} onChangeText={(v) => set({ ageMax: v.replace(/\D/g, "") })} keyboardType="number-pad" maxLength={2} />
       </View>
+      <Field label={t.plot.title} value={draft.plot} onChangeText={(plot) => set({ plot })} multiline autoCorrect maxLength={1000} style={{ minHeight: 130, textAlignVertical: "top" }} />
       <Field label={t.form.notes} value={draft.notes} onChangeText={(notes) => set({ notes })} multiline autoCorrect maxLength={2000} style={{ minHeight: 110, textAlignVertical: "top" }} />
     </EditScreen>
   );

@@ -75,6 +75,10 @@ export function WorkFields({ value, onChange }: { value: WorkDraft; onChange: (v
         </label>
       </div>
       <label>
+        {t.plot.title}
+        <textarea name="plot" value={value.plot} onChange={(e) => set({ plot: e.target.value })} rows={4} maxLength={1000} />
+      </label>
+      <label>
         {t.form.notes}
         <textarea name="notes" value={value.notes} onChange={(e) => set({ notes: e.target.value })} rows={3} maxLength={2000} />
       </label>

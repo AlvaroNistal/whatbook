@@ -19,6 +19,8 @@ export interface WorkDraft {
   ageMin: string;
   ageMax: string;
   notes: string;
+  /** In the language of the app. */
+  plot: string;
 }
 
 export const editionDraft = (e?: EditionInput): EditionDraft => ({
@@ -30,13 +32,14 @@ export const editionDraft = (e?: EditionInput): EditionDraft => ({
   coverUrl: e?.coverUrl ?? null,
   owned: e?.owned ?? true,
 });
-export const workDraft = (w?: WorkInput): WorkDraft => ({
-  author: w?.author ?? "",
-  illustrator: w?.illustrator ?? "",
-  originalLanguage: w?.originalLanguage ?? "",
-  ageMin: w?.ageMin?.toString() ?? "",
-  ageMax: w?.ageMax?.toString() ?? "",
-  notes: w?.notes ?? "",
+export const workDraft = (w: WorkInput, locale: Language): WorkDraft => ({
+  author: w.author ?? "",
+  illustrator: w.illustrator ?? "",
+  originalLanguage: w.originalLanguage ?? "",
+  ageMin: w.ageMin?.toString() ?? "",
+  ageMax: w.ageMax?.toString() ?? "",
+  notes: w.notes ?? "",
+  plot: w.plot?.[locale] ?? "",
 });
 
 export const toEditionInput = (d: EditionDraft): EditionInput => ({
@@ -46,13 +49,15 @@ export const toEditionInput = (d: EditionDraft): EditionInput => ({
   isbn: d.isbn || null,
 });
 /** Without the Book DNA, which has its own form: leaving it out keeps it as it is. */
-export const toWorkInput = (d: WorkDraft): Omit<WorkInput, "dna"> => ({
+export const toWorkInput = (d: WorkDraft, w: WorkInput, locale: Language): Omit<WorkInput, "dna"> => ({
   author: d.author || null,
   illustrator: d.illustrator || null,
   originalLanguage: d.originalLanguage || null,
   ageMin: d.ageMin === "" ? null : Number(d.ageMin),
   ageMax: d.ageMax === "" ? null : Number(d.ageMax),
   notes: d.notes || null,
+  // Untouched, it stays as it was, and so does who wrote it.
+  plot: d.plot.trim() === (w.plot?.[locale] ?? "") ? w.plot : { es: null, en: null, ...w.plot, [locale]: d.plot, source: "parent" },
 });
 
 export const BLANK_DNA: BookDna = {

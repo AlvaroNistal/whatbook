@@ -1,7 +1,7 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Switch, View } from "react-native";
 import { useLocalSearchParams, useRouter } from "expo-router";
-import { primaryEdition, type Edition } from "@whatbook/shared";
+import { plotIn, primaryEdition, type Edition } from "@whatbook/shared";
 import { dnaSentence } from "@whatbook/shared/src/phrases";
 import { toApiError, type ApiError } from "@whatbook/shared/src/client";
 import { api } from "../../api";
@@ -21,6 +21,11 @@ export default function Book() {
   const { family, checked, error: unreachable, refresh } = useFamily();
   const work = family?.works.find((w) => w.id === id);
   const [error, setError] = useState<ApiError | null>(null);
+  const [canDescribe, setCanDescribe] = useState(false);
+  const [describing, setDescribing] = useState(false);
+  useEffect(() => {
+    api.features().then((f) => setCanDescribe(f.describe), () => {});
+  }, []);
 
   if (!work) return <Page>{checked ? <Text>{t.library.notFound}</Text> : unreachable ? <ErrorNote error={unreachable} onRetry={refresh} /> : <Loading />}</Page>;
   const main = primaryEdition(work);
@@ -30,6 +35,15 @@ export default function Book() {
     setError(null);
     api.updateEdition(id, edition.id, { ...edition, owned }).catch((err) => setError(toApiError(err)));
   };
+
+  /** Fills in the plot and the Book DNA. Only when a parent taps the button: each new book costs a call. */
+  const describe = () => {
+    setError(null);
+    setDescribing(true);
+    api.describeWork(id).catch((err) => setError(toApiError(err))).finally(() => setDescribing(false));
+  };
+  const askable = canDescribe && error?.code !== "aiUnknown";
+  const plot = plotIn(work, locale);
 
   const edit = (part: string) => router.push(`/edit/${id}/${part}`);
   const pencil = { ios: "pencil", android: "edit", web: "edit" } as const;
@@ -50,6 +64,21 @@ export default function Book() {
       <ErrorNote error={error ?? unreachable} />
       {work.notes && <Text>{work.notes}</Text>}
       <Card style={{ gap: 8 }}>
+        <Text kind="heading">{t.plot.title}</Text>
+        {plot ? (
+          <>
+            <Text accessibilityLanguage={plot.language}>{plot.text}</Text>
+            <Text kind="muted">{t.plot[work.plot!.source]}</Text>
+          </>
+        ) : (
+          <>
+            <Text kind="muted">{t.plot.none}</Text>
+            {askable && <Button primary label={t.plot.write} busy={describing} onPress={describe} />}
+            <Button label={t.plot.byHand} onPress={() => edit("work")} />
+          </>
+        )}
+      </Card>
+      <Card style={{ gap: 8 }}>
         <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
           <Text kind="heading" style={{ flex: 1 }}>{t.dna.title}</Text>
           {work.dna && <IconButton icon={pencil} label={`${t.dna.edit}: ${t.dna.title}`} onPress={() => edit("dna")} />}
@@ -66,7 +95,8 @@ export default function Book() {
         ) : (
           <>
             <Text kind="muted">{t.dna.none}</Text>
-            <Button label={t.dna.add} onPress={() => edit("dna")} />
+            {askable && <Button label={t.dna.describe} busy={describing} onPress={describe} />}
+            <Button label={askable ? t.dna.byHand : t.dna.add} onPress={() => edit("dna")} />
           </>
         )}
       </Card>

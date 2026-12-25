@@ -234,7 +234,7 @@ const es = {
     noAi: "Sin OPENAI_API_KEY, las funciones de IA están ocultas.",
   },
   catalogue: {
-    intro: "Las familias solo ven los libros aprobados. Las edades y la descripción son estimaciones: corregidlas antes de aprobar.",
+    intro: "Las familias solo ven los libros aprobados. Las edades, el resumen y la descripción son estimaciones: corregidlas antes de aprobar.",
     pending: "Por revisar",
     approved: "Aprobados",
     rejected: "Descartados",
@@ -254,6 +254,16 @@ const es = {
   genres: { story: "Cuento", rhymingStory: "Cuento en rima", nonfiction: "Para aprender", concept: "Conceptos" },
   genreNouns: { story: "Un cuento", rhymingStory: "Un cuento en rima", nonfiction: "Un libro para aprender", concept: "Un libro ilustrado" },
   formats: { readAloud: "Para leer en voz alta", interactive: "Para participar", earlyReader: "Primeras lecturas" },
+  plot: {
+    title: "De qué trata",
+    estimate: "Resumen nuestro. Si algo no es así, corregidlo.",
+    ai: "Resumen escrito con IA. Si algo no es así, corregidlo.",
+    parent: "Editado por vuestra familia.",
+    none: "Todavía no tenemos el resumen de este libro.",
+    write: "Escribirlo con IA",
+    writing: "Escribiendo…",
+    byHand: "Escribirlo a mano",
+  },
   dna: {
     title: "ADN del libro",
     estimate: "Estimación nuestra. Corregid lo que no encaje.",
@@ -740,7 +750,7 @@ const en: typeof es = {
     noAi: "Without OPENAI_API_KEY, the AI features are hidden.",
   },
   catalogue: {
-    intro: "Families only see approved books. Ages and descriptions are estimates: correct them before approving.",
+    intro: "Families only see approved books. Ages, summaries and descriptions are estimates: correct them before approving.",
     pending: "To review",
     approved: "Approved",
     rejected: "Turned down",
@@ -760,6 +770,16 @@ const en: typeof es = {
   genres: { story: "Story", rhymingStory: "Rhyming story", nonfiction: "Non-fiction", concept: "Concepts" },
   genreNouns: { story: "A story", rhymingStory: "A rhyming story", nonfiction: "A fact book", concept: "A picture book" },
   formats: { readAloud: "Read aloud", interactive: "Join in", earlyReader: "Early reader" },
+  plot: {
+    title: "What it’s about",
+    estimate: "Our summary. If something is wrong, correct it.",
+    ai: "Summary written with AI. If something is wrong, correct it.",
+    parent: "Edited by your family.",
+    none: "We don’t have a summary of this book yet.",
+    write: "Write it with AI",
+    writing: "Writing…",
+    byHand: "Write it by hand",
+  },
   dna: {
     title: "Book DNA",
     estimate: "Our estimate. Correct anything that doesn’t fit.",
