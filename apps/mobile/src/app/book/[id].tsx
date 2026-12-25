@@ -1,7 +1,7 @@
-import { useCallback, useState } from "react";
+import { useState } from "react";
 import { Switch, View } from "react-native";
 import { useLocalSearchParams } from "expo-router";
-import { primaryEdition, type Edition, type Work } from "@whatbook/shared";
+import { primaryEdition, type Edition } from "@whatbook/shared";
 import { toApiError, type ApiError } from "@whatbook/shared/src/client";
 import { api } from "../../api";
 import { Cover } from "../../components/Cover";
@@ -9,33 +9,25 @@ import { DnaLine, TraitBars } from "../../components/Dna";
 import { Page } from "../../components/Page";
 import { PublicLibrary } from "../../components/PublicLibrary";
 import { Card, ErrorNote, Loading, Text } from "../../components/ui";
-import { useFresh } from "../../fresh";
+import { useFamily } from "../../fresh";
 import { useApp } from "../../session";
 import { color } from "../../theme";
 
 export default function Book() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { t } = useApp();
-  const [work, setWork] = useState<Work | null>(null);
+  const { family, checked, error: unreachable, refresh } = useFamily();
+  const work = family?.works.find((w) => w.id === id);
   const [error, setError] = useState<ApiError | null>(null);
-  const load = useCallback(() => void api.getWork(id).then((w) => (setWork(w), setError(null)), (err) => setError(toApiError(err))), [id]);
-  useFresh(load);
 
-  if (!work) return <Page>{error?.code === "notFound" ? <Text>{t.library.notFound}</Text> : error ? <ErrorNote error={error} onRetry={load} /> : <Loading />}</Page>;
+  if (!work) return <Page>{checked ? <Text>{t.library.notFound}</Text> : unreachable ? <ErrorNote error={unreachable} onRetry={refresh} /> : <Loading />}</Page>;
   const main = primaryEdition(work);
 
   /** The switch moves at once, and goes back if it could not be saved. */
-  async function own(edition: Edition, owned: boolean) {
-    const change = (value: boolean) => setWork((w) => w && { ...w, editions: w.editions.map((e) => (e.id === edition.id ? { ...e, owned: value } : e)) });
-    change(owned);
+  const own = (edition: Edition, owned: boolean) => {
     setError(null);
-    try {
-      await api.updateEdition(work!.id, edition.id, { ...edition, owned });
-    } catch (err) {
-      change(!owned);
-      setError(toApiError(err));
-    }
-  }
+    api.updateEdition(id, edition.id, { ...edition, owned }).catch((err) => setError(toApiError(err)));
+  };
 
   return (
     <Page>

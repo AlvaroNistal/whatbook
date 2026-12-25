@@ -1,5 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from "react";
-import { adding, api, ApiError, type Session } from "./api";
+import { adding, api, ApiError, store, type Session } from "./api";
 
 interface Value {
   session: Session | null;
@@ -15,8 +15,11 @@ export function SessionProvider({ account, children }: { account: boolean; child
   const [session, setSession] = useState<Session | null>(null);
   const [error, setError] = useState<ApiError | null>(null);
 
-  // Another family must not find the books this one was adding.
-  useEffect(() => adding.clear, [session?.family?.id]);
+  // Another family must not find anything of this one.
+  useEffect(() => () => {
+    adding.clear();
+    store.clear();
+  }, [session?.family?.id]);
 
   const refresh = useCallback(async () => {
     try {

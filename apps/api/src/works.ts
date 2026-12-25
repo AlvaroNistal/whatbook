@@ -1,4 +1,4 @@
-import { primaryEdition, words, type Edition, type EditionInput, type NewWorkInput, type Work, type WorkInput } from "@whatbook/shared";
+import { primaryEdition, searchWorks, type Edition, type EditionInput, type NewWorkInput, type Work, type WorkInput } from "@whatbook/shared";
 import type { Database } from "./db.js";
 
 type Row = Record<string, string | number | null>;
@@ -49,18 +49,8 @@ export function createWorkStore(db: Database, familyId: string) {
         else byWork.set(e.workId, [e]);
       }
       const all = works.results.filter((r) => byWork.has(r.id as string)).map((r) => toWork(r, byWork.get(r.id as string)!));
-      const q = words(query ?? "");
-      const digits = (query ?? "").replace(/[\s-]/g, "");
-      const isbn = /^\d{4,}/.test(digits) ? digits : null;
-      if (query?.trim() && !q) return [];
-      const matches = q
-        ? all.filter((w) =>
-            [w.author, w.illustrator, ...w.editions.map((e) => e.title)].some((v) => v && words(v).includes(q)) ||
-            (isbn && w.editions.some((e) => e.isbn?.includes(isbn))),
-          )
-        : all;
       const { compare } = new Intl.Collator("es");
-      return matches.sort((a, b) => compare(primaryEdition(a).title, primaryEdition(b).title));
+      return searchWorks(all, query ?? "").sort((a, b) => compare(primaryEdition(a).title, primaryEdition(b).title));
     },
 
     async get(id: string): Promise<Work | null> {

@@ -1,12 +1,12 @@
-import { useCallback, useEffect, useState } from "react";
+import { useState } from "react";
 import { randomUUID } from "expo-crypto";
 import { useLocalSearchParams, useRouter } from "expo-router";
-import type { Child, ChildInput, Work } from "@whatbook/shared";
-import { toApiError, type ApiError } from "@whatbook/shared/src/client";
+import type { ChildInput } from "@whatbook/shared";
 import { api } from "../../api";
 import { Page } from "../../components/Page";
 import { ProfileBuilder } from "../../components/ProfileBuilder";
-import { Button, ErrorNote, Loading } from "../../components/ui";
+import { Button, ErrorNote, Loading, Text } from "../../components/ui";
+import { useFamily } from "../../fresh";
 import { useApp } from "../../session";
 
 /** Creates a profile ("new") or edits one. */
@@ -16,17 +16,19 @@ export default function Profile() {
   const router = useRouter();
   /** Sending the same id again never creates a second one, so trying again is safe. */
   const [newId] = useState(() => randomUUID());
-  const [data, setData] = useState<{ child?: Child; works: Work[] } | null>(null);
-  const [error, setError] = useState<ApiError | null>(null);
-  const load = useCallback(() => {
-    setError(null);
-    Promise.all([id === "new" ? undefined : api.getChild(id), api.listWorks("")]).then(([child, works]) => setData({ child, works }), (err) => setError(toApiError(err)));
-  }, [id]);
-  useEffect(load, [load]);
+  const { family, checked, error, refresh } = useFamily();
+  const child = family?.children.find((c) => c.id === id);
 
-  if (!data) return <Page bare>{error ? <><ErrorNote error={error} onRetry={load} /><Button label={t.build.back} onPress={() => router.back()} /></> : <Loading />}</Page>;
+  if (!family || (id !== "new" && !child)) {
+    return (
+      <Page bare>
+        {checked ? <Text>{t.family.notFound}</Text> : error ? <ErrorNote error={error} onRetry={refresh} /> : <Loading />}
+        {(checked || error) && <Button label={t.build.back} onPress={() => router.back()} />}
+      </Page>
+    );
+  }
   const save = async (input: ChildInput) => {
-    if (data.child) {
+    if (child) {
       await api.updateChild(id, input);
       return router.back();
     }
@@ -34,5 +36,5 @@ export default function Profile() {
     // Straight to their first books.
     router.dismissTo({ pathname: "/", params: { child: saved.id } });
   };
-  return <ProfileBuilder {...data} onSave={save} onCancel={() => router.back()} />;
+  return <ProfileBuilder child={child} works={family.works} onSave={save} onCancel={() => router.back()} />;
 }

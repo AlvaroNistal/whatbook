@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { ageOf, LANGUAGES, primaryEdition, summarizeFavourites } from "@whatbook/shared";
 import { api, ApiError } from "../api";
@@ -9,28 +9,15 @@ import { History } from "../components/History";
 import { ProfileBuilder } from "../components/ProfileBuilder";
 import { Settings } from "../components/Settings";
 import { ErrorNote } from "../components/ErrorNote";
+import { Loading } from "../components/Loading";
+import { useFamily } from "../family";
 import { useI18n } from "../i18n";
 import { YourData } from "./Access";
 
-function useLoad<T>(load: () => Promise<T>, key: string) {
-  const [data, setData] = useState<T | null>(null);
-  const [error, setError] = useState<ApiError | null>(null);
-  useEffect(() => {
-    let cancelled = false;
-    load().then(
-      (value) => !cancelled && setData(value),
-      (err: ApiError) => !cancelled && setError(err),
-    );
-    return () => {
-      cancelled = true;
-    };
-  }, [key]);
-  return { data, setData, error, setError };
-}
-
 export function Family() {
   const { t } = useI18n();
-  const { data: children, error } = useLoad(api.listChildren, "family");
+  const { family, error } = useFamily();
+  const children = family?.children;
   return (
     <>
       <div className="page-head">
@@ -39,7 +26,7 @@ export function Family() {
       </div>
       <ErrorNote error={error} />
       {!children ? (
-        !error && <p className="muted">{t.loading}</p>
+        !error && <Loading />
       ) : children.length === 0 ? (
         <p className="empty">{t.family.empty}</p>
       ) : (
@@ -67,12 +54,11 @@ export function Family() {
 export function NewChild() {
   const [newId] = useState(() => crypto.randomUUID());
   const navigate = useNavigate();
-  const { data: works, error } = useLoad(() => api.listWorks(""), "new-child");
-  const { t } = useI18n();
-  if (!works) return <p className={error ? "error" : "muted"}>{error ? t.errors[error.code] : t.loading}</p>;
+  const { family, error } = useFamily();
+  if (!family) return error ? <ErrorNote error={error} /> : <Loading />;
   return (
     <ProfileBuilder
-      works={works}
+      works={family.works}
       onCancel={() => navigate("/familia")}
       onSave={async (input) => {
         const saved = await api.createChild({ ...input, id: newId });
@@ -87,17 +73,16 @@ export function ChildPage() {
   const { id = "" } = useParams();
   const { t } = useI18n();
   const navigate = useNavigate();
-  const { data, setData, error, setError } = useLoad(
-    () => Promise.all([api.getChild(id), api.listWorks("")]),
-    id,
-  );
+  const { family, checked, error: unreachable } = useFamily();
+  const child = family?.children.find((c) => c.id === id);
+  const [error, setError] = useState<ApiError | null>(null);
   const [editing, setEditing] = useState(false);
 
   const back = <Back to="/familia">{t.family.back}</Back>;
-  if (!data) {
-    return <>{back}<p className={error ? "error" : "muted"}>{!error ? t.loading : error.code === "notFound" ? t.family.notFound : t.errors[error.code]}</p></>;
+  if (!child) {
+    return <>{back}{checked ? <p className="error" role="alert">{t.family.notFound}</p> : unreachable ? <ErrorNote error={unreachable} /> : <Loading />}</>;
   }
-  const [child, works] = data;
+  const { works, feedback } = family!;
 
   if (editing) {
     return (
@@ -106,9 +91,7 @@ export function ChildPage() {
         works={works}
         onCancel={() => setEditing(false)}
         onSave={async (input) => {
-          const saved = await api.updateChild(child.id, input);
-          // New favourites may have added books.
-          setData([saved, await api.listWorks("").catch(() => works)]);
+          await api.updateChild(child.id, input);
           setEditing(false);
         }}
       />
@@ -132,7 +115,7 @@ export function ChildPage() {
         <button onClick={() => setEditing(true)}>{t.family.edit}</button>
       </div>
       <p className="muted">{t.family.age(ageOf(child))}</p>
-      <ErrorNote error={error} />
+      <ErrorNote error={error ?? unreachable} />
 
       <h2>{t.family.languages}</h2>
       <div className="row">
@@ -186,7 +169,7 @@ export function ChildPage() {
       {child.favouriteAuthors.length > 0 && <><h2>{t.family.authors}</h2><p>{child.favouriteAuthors.join(", ")}</p></>}
       {child.notes && <><h2>{t.family.notes}</h2><p className="notes">{child.notes}</p></>}
 
-      <History childId={child.id} works={works} />
+      <History childId={child.id} works={works} feedback={feedback} />
 
       <div className="danger-zone">
         <button className="danger" onClick={() => {

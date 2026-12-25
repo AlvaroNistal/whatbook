@@ -1,34 +1,22 @@
-import { useEffect, useState } from "react";
+import { useMemo, useState } from "react";
 import { Camera } from "lucide-react";
 import { Link } from "react-router-dom";
-import { LANGUAGES, primaryEdition, type Language, type Work } from "@whatbook/shared";
-import { api, ApiError } from "../api";
+import { LANGUAGES, primaryEdition, searchWorks, type Language } from "@whatbook/shared";
 import { Cover } from "../components/Cover";
 import { ErrorNote } from "../components/ErrorNote";
+import { Loading } from "../components/Loading";
+import { useFamily } from "../family";
 import { useI18n } from "../i18n";
 
 export function Library() {
   const { t } = useI18n();
-  const [works, setWorks] = useState<Work[] | null>(null);
+  const { family, error } = useFamily();
   const [query, setQuery] = useState("");
   const [language, setLanguage] = useState<Language | "all" | "missing">("all");
-  const [error, setError] = useState<ApiError | null>(null);
 
-  useEffect(() => {
-    let cancelled = false;
-    const timer = setTimeout(() => {
-      api.listWorks(query).then(
-        (data) => !cancelled && (setWorks(data), setError(null)),
-        (err: ApiError) => !cancelled && setError(err),
-      );
-    }, 150);
-    return () => {
-      cancelled = true;
-      clearTimeout(timer);
-    };
-  }, [query]);
-
-  const visible = works?.filter((w) => {
+  // The whole library is already here, so searching never waits for the network.
+  const found = useMemo(() => family && searchWorks(family.works, query), [family, query]);
+  const visible = found?.filter((w) => {
     if (language === "missing") return !w.editions.some((e) => e.owned);
     return w.editions.some((e) => e.owned && (language === "all" || e.language === language));
   });
@@ -50,7 +38,7 @@ export function Library() {
       </div>
       <ErrorNote error={error} />
       {!visible ? (
-        !error && <p className="muted">{t.loading}</p>
+        !error && <Loading />
       ) : visible.length === 0 ? (
         <p className="empty">{query || language !== "all" ? t.library.noMatches : t.library.empty}</p>
       ) : (

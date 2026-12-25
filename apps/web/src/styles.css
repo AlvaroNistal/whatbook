@@ -69,9 +69,9 @@ label.check input { width: 20px; height: 20px; }
 .back { display: inline-block; padding: 8px 0; color: var(--muted); }
 .book-head { display: grid; grid-template-columns: 220px minmax(0, 1fr); gap: 32px; align-items: start; margin-top: 12px; }
 .byline { font-size: 1.1rem; margin-top: -8px; }
-dl { display: grid; grid-template-columns: auto 1fr; gap: 2px 12px; font-size: 0.9rem; }
+dl { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 2px 12px; font-size: 0.9rem; }
 dt { color: var(--muted); }
-dd { margin: 0; }
+dd { margin: 0; overflow-wrap: anywhere; }
 .notes { white-space: pre-wrap; }
 .editions { list-style: none; padding: 0; }
 .editions li { display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 10px; }
@@ -141,7 +141,9 @@ fieldset .chips { margin: 0; }
 .wanted { gap: 8px; display: flex; width: 100%; max-width: 420px; margin: 0 auto 10px; }
 
 .cover.photo { padding: 0; background: none; }
-.cover.photo img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.cover.photo { position: relative; }
+.cover.photo img { position: relative; width: 100%; height: 100%; object-fit: contain; display: block; }
+.cover.photo .cover-blur { position: absolute; inset: 0; object-fit: cover; filter: blur(14px); transform: scale(1.2); }
 .lookup { max-width: 560px; }
 .lookup label { font-weight: 600; margin-bottom: 6px; }
 .lookup-row { display: flex; gap: 8px; }
@@ -476,3 +478,6 @@ button:not(:disabled):active, .button:active, .people a:active, .grid a:active {
 .chips.who button[aria-pressed="true"] i { background: #fff; }
 button, .button { max-width: 100%; overflow-wrap: anywhere; }
 .cam-shelf { overflow: hidden; }
+
+/* Waits: short ones show nothing. */
+.loading { animation: appear 0.2s 0.3s backwards; }

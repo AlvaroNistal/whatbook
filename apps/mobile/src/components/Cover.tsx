@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { View } from "react-native";
+import { StyleSheet, View } from "react-native";
 import { Image } from "expo-image";
 import { serif, shadow } from "../theme";
 import { Text } from "./ui";
@@ -11,7 +11,12 @@ export function Cover({ edition, author, width }: { edition: { title: string; co
   const [broken, setBroken] = useState<string | null>(null);
   const box = { width, height: width * 1.25, borderRadius: Math.min(12, width / 9), overflow: "hidden" as const };
   if (edition.coverUrl && broken !== edition.coverUrl) {
-    return <View style={[box, shadow, { backgroundColor: "#fff" }]}><Image source={edition.coverUrl} style={{ flex: 1 }} contentFit="contain" transition={150} accessible={false} onError={() => setBroken(edition.coverUrl)} /></View>;
+    return <View style={[box, shadow, { backgroundColor: "#fff" }]}>
+      {/* Covers come in every shape: the whole one is shown, over a blur of itself. */}
+      <Image source={edition.coverUrl} style={StyleSheet.absoluteFill} contentFit="cover" blurRadius={18} accessible={false} />
+      <Image source={edition.coverUrl} style={{ flex: 1 }} contentFit="contain" transition={150} accessible={false} onError={() => setBroken(edition.coverUrl)}
+      // A catalogue without the picture may answer with an empty dot.
+      onLoad={(e) => e.source.width < 10 && setBroken(edition.coverUrl)} /></View>;
   }
   const hash = [...edition.title].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 0);
   return (

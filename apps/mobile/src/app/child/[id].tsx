@@ -1,39 +1,27 @@
-import { useCallback, useRef, useState, type ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { Alert, Platform, Pressable, ScrollView, View } from "react-native";
 import { useLocalSearchParams, useRouter } from "expo-router";
-import { ageOf, LANGUAGES, primaryEdition, RATINGS, summarizeFavourites, type Child, type Feedback, type Rating, type Work } from "@whatbook/shared";
+import { ageOf, LANGUAGES, primaryEdition, RATINGS, summarizeFavourites, type Rating } from "@whatbook/shared";
 import { toApiError, type ApiError } from "@whatbook/shared/src/client";
 import { api } from "../../api";
 import { Cover } from "../../components/Cover";
 import { Page } from "../../components/Page";
 import { Button, Card, Chip, ErrorNote, Loading, Pill, Text } from "../../components/ui";
-import { useFresh } from "../../fresh";
+import { useFamily } from "../../fresh";
 import { useApp } from "../../session";
 
 export default function ChildPage() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { t } = useApp();
   const router = useRouter();
-  const [data, setData] = useState<{ child: Child; works: Work[]; rated: Feedback[] } | null>(null);
+  const { family, checked, error: unreachable, refresh } = useFamily();
   const [error, setError] = useState<ApiError | null>(null);
   /** The rated book whose rating is being changed. */
   const [changing, setChanging] = useState<string | null>(null);
-  const latest = useRef(0);
-  const load = useCallback(async () => {
-    const mine = ++latest.current;
-    try {
-      const [child, works, feedback] = await Promise.all([api.getChild(id), api.listWorks(""), api.listFeedback()]);
-      if (mine !== latest.current) return;
-      setData({ child, works, rated: feedback.filter((f) => f.childId === id && f.rating && works.some((w) => w.id === f.workId)) });
-      setError(null);
-    } catch (err) {
-      if (mine === latest.current) setError(toApiError(err));
-    }
-  }, [id]);
-  useFresh(load);
-
-  if (!data) return <Page>{!error ? <Loading /> : error.code === "notFound" ? <Text>{t.family.notFound}</Text> : <ErrorNote error={error} onRetry={load} />}</Page>;
-  const { child, works, rated } = data;
+  const child = family?.children.find((c) => c.id === id);
+  if (!child) return <Page>{checked ? <Text>{t.family.notFound}</Text> : unreachable ? <ErrorNote error={unreachable} onRetry={refresh} /> : <Loading />}</Page>;
+  const { works } = family!;
+  const rated = family!.feedback.filter((f) => f.childId === id && f.rating);
   const favourites = works.filter((w) => child.favouriteWorkIds.includes(w.id));
   const undescribed = favourites.filter((w) => !w.dna);
   const summary = summarizeFavourites(favourites.map((w) => w.dna));
@@ -50,7 +38,7 @@ export default function ChildPage() {
         </View>
         <Button icon={{ ios: "pencil", android: "edit", web: "edit" }} label={t.family.edit} onPress={() => router.push(`/profile/${id}`)} />
       </View>
-      <ErrorNote error={error} />
+      <ErrorNote error={error ?? unreachable} />
 
       <Part title={t.family.languages}>
         {LANGUAGES.map((l) => (
@@ -89,7 +77,8 @@ export default function ChildPage() {
             const { title } = primaryEdition(works.find((w) => w.id === f.workId)!);
             const rate = (rating: Rating | null) => {
               setChanging(null);
-              void api.setFeedback(id, f.workId, { rating }).then(load, (err) => setError(toApiError(err)));
+              setError(null);
+              api.setFeedback(id, f.workId, { rating }).catch((err) => setError(toApiError(err)));
             };
             return (
               <Card key={f.workId} style={{ gap: 10 }}>

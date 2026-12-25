@@ -1,27 +1,22 @@
-import { useCallback, useState } from "react";
 import { Pressable, View } from "react-native";
 import { useRouter } from "expo-router";
-import { ageOf, LANGUAGES, type Child } from "@whatbook/shared";
-import { toApiError, type ApiError } from "@whatbook/shared/src/client";
-import { api } from "../../../api";
+import { ageOf, LANGUAGES } from "@whatbook/shared";
 import { Page } from "../../../components/Page";
 import { Button, Card, Chip, ErrorNote, Loading, Pill, Text } from "../../../components/ui";
 import { YourData } from "../../../components/YourData";
-import { useFresh } from "../../../fresh";
+import { useFamily } from "../../../fresh";
 import { useApp } from "../../../session";
 import { color } from "../../../theme";
 
 export default function Family() {
   const { t, locale, setLocale } = useApp();
   const router = useRouter();
-  const [children, setChildren] = useState<Child[] | null>(null);
-  const [error, setError] = useState<ApiError | null>(null);
-  const load = useCallback(() => void api.listChildren().then((c) => (setChildren(c), setError(null)), (err) => setError(toApiError(err))), []);
-  useFresh(load);
+  const { family, error, refresh } = useFamily();
+  const children = family?.children;
 
   return (
     <Page>
-      <ErrorNote error={error} onRetry={load} />
+      <ErrorNote error={error} onRetry={refresh} />
       {!children && !error && <Loading />}
       {children?.map((child) => (
         <Pressable key={child.id} accessibilityRole="link" onPress={() => router.push(`/child/${child.id}`)}><Card style={{ flexDirection: "row", gap: 14 }}>

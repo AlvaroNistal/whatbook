@@ -3,7 +3,7 @@ import { LANGUAGES, type Language } from "@whatbook/shared";
 import { toApiError, type ApiError, type Session } from "@whatbook/shared/src/client";
 import { MESSAGES, type Messages } from "@whatbook/shared/src/messages";
 import { drafts } from "./drafts";
-import { adding, api, onSessionEnd, setToken } from "./api";
+import { adding, api, onSessionEnd, setToken, store } from "./api";
 import { storage } from "./storage";
 
 interface Value {
@@ -31,6 +31,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
   useEffect(() => () => {
     adding.clear();
     drafts.clear();
+    store.clear();
   }, [session?.family?.id]);
 
   const refresh = useCallback(async () => {

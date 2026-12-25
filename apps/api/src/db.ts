@@ -1,5 +1,7 @@
 import type { D1Database } from "@cloudflare/workers-types";
 
+import covers from "./covers.json" with { type: "json" };
+
 export type Database = D1Database;
 
 /** One entry per schema version, applied in order. Never edit an entry that has been deployed: add a new one. */
@@ -102,6 +104,15 @@ const MIGRATIONS: string[][] = [
       child_id TEXT PRIMARY KEY REFERENCES children (id) ON DELETE CASCADE,
       token    TEXT NOT NULL UNIQUE
     )`,
+  ],
+  [
+    // The starting books used to come without covers. Only those of families who already had them; new ones get them with the book.
+    `WITH found AS (SELECT value ->> 0 AS language, value ->> 1 AS title, value ->> 2 AS author, value ->> 3 AS cover
+       FROM json_each('${JSON.stringify(covers).replaceAll("'", "''")}'))
+     UPDATE editions SET cover_url = (SELECT 'https://covers.openlibrary.org/b/id/' || cover || '-L.jpg' FROM found f
+         WHERE f.language = editions.language AND f.title = editions.title)
+     WHERE cover_url IS NULL AND EXISTS (SELECT 1 FROM found f JOIN works w ON w.author = f.author
+         WHERE w.id = editions.work_id AND f.language = editions.language AND f.title = editions.title)`,
   ],
 ];
 

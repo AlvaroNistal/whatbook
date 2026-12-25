@@ -16,7 +16,7 @@ const BLANK: BookDna = {
   source: "parent",
 };
 
-export function Dna({ work, onSaved }: { work: Work; onSaved: (w: Work) => void }) {
+export function Dna({ work }: { work: Work }) {
   const { t } = useI18n();
   const [draft, setDraft] = useState<BookDna | null>(null);
   const [canDescribe, setCanDescribe] = useState(false);
@@ -33,7 +33,7 @@ export function Dna({ work, onSaved }: { work: Work; onSaved: (w: Work) => void 
     setError(null);
     setDescribing(true);
     try {
-      onSaved(await api.describeWork(work.id));
+      await api.describeWork(work.id);
     } catch (err) {
       setError(err instanceof ApiError ? err : new ApiError("server"));
     } finally {
@@ -47,7 +47,7 @@ export function Dna({ work, onSaved }: { work: Work; onSaved: (w: Work) => void 
         heading={t.dna.title}
         onCancel={() => setDraft(null)}
         onSubmit={async () => {
-          onSaved(await api.updateWork(work.id, { ...toWorkInput(workDraft(work)), dna: { ...draft, source: "parent" } }));
+          await api.updateWork(work.id, { ...toWorkInput(workDraft(work)), dna: { ...draft, source: "parent" } });
           setDraft(null);
         }}
       >

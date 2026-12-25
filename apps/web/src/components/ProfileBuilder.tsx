@@ -30,7 +30,7 @@ const STEP_ICONS: Record<Step, LucideIcon> = {
   name: Smile, age: Cake, listens: Languages, reads: BookOpen, interests: Sparkles, styles: WandSparkles, books: BookHeart, more: MessageCircle,
 };
 /** Creates or edits a profile: by talking, one question at a time, or both. */
-export function ProfileBuilder({ child, works: library, onSave, onCancel }: {
+export function ProfileBuilder({ child, works, onSave, onCancel }: {
   child?: Child;
   works: Work[];
   onSave: (input: ChildInput) => Promise<void>;
@@ -44,9 +44,6 @@ export function ProfileBuilder({ child, works: library, onSave, onCancel }: {
   /** Null until the server says. */
   const [canTalk, setCanTalk] = useState<boolean | null>(null);
   const [view, setView] = useState<"start" | "talk" | "summary" | Step>(child || kept ? "summary" : "start");
-  /** Favourites added to the library while saving. */
-  const [created, setCreated] = useState<Work[]>([]);
-  const works = [...library, ...created];
   /** Walking through every question, rather than fixing one from the summary. */
   const [touring, setTouring] = useState(false);
   const [messages, setMessages] = useState<string[]>([]);
@@ -81,10 +78,7 @@ export function ProfileBuilder({ child, works: library, onSave, onCancel }: {
     setSaving(true);
     setError(null);
     try {
-      const finished = await finish(draft, api, (work, change) => {
-        setCreated((c) => [...c, work]);
-        set(change);
-      });
+      const finished = await finish(draft, api, (_, change) => set(change));
       await onSave(finished);
       writeDraft(draftId, null);
     } catch (err) {

@@ -1,6 +1,7 @@
 import type { EditionInput, WorkInput } from "@whatbook/shared";
 import { createAdding } from "@whatbook/shared/src/adding";
 import { createApi, createRequest } from "@whatbook/shared/src/client";
+import { createStore } from "@whatbook/shared/src/store";
 
 export { ApiError, type GiftView, type Session } from "@whatbook/shared/src/client";
 
@@ -10,7 +11,8 @@ export interface AdminView {
 }
 
 const request = createRequest({ onSessionEnd: () => window.dispatchEvent(new Event("whatbook:session")) });
-export const api = createApi(request);
+export const store = createStore(createApi(request));
+export const { api } = store;
 export const adding = createAdding(api, () => crypto.randomUUID());
 
 /** A book of the shared catalogue; families see it once it is approved. */

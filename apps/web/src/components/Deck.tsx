@@ -2,7 +2,8 @@ import { useRef, useState, type PointerEvent } from "react";
 import { Bookmark, Check, Undo2, X } from "lucide-react";
 import { Link } from "react-router-dom";
 import { RATINGS, type DeckItem, type DismissReason, type Edition, type Rating, type Recommendation, type Work } from "@whatbook/shared";
-import { api, ApiError } from "../api";
+import { toApiError, type ApiError } from "@whatbook/shared/src/client";
+import { api } from "../api";
 import { useI18n } from "../i18n";
 import { Cover } from "./Cover";
 import { DnaLine } from "./DnaLine";
@@ -22,43 +23,37 @@ const STARTED = 8;
 const FLY_MS = 220;
 
 /** Today's five books, one at a time: swipe, or use the buttons. */
-export function Deck({ childId, name, items, works, from, reason, onChange, onMore }: {
+export function Deck({ childId, name, items, works, from, reason, onMore }: {
   childId: string;
   name: string;
   items: DeckItem[];
   works: Map<string, Work>;
   from: string;
   reason: (item: Recommendation) => string;
-  /** Something was saved, so the rest of the page is out of date. */
-  onChange: () => void;
   onMore: () => void;
 }) {
   const { t } = useI18n();
-  /** Decided here; the server hears about it in the background, so the next card never waits. */
-  const [gone, setGone] = useState<string[]>([]);
   const [last, setLast] = useState<Decision | null>(null);
   /** Tied to its book: the page may move on to another card while a question is open. */
   const [open, setAsking] = useState<{ workId: string; step: "have" | "opinion"; owned: boolean } | null>(null);
-  const [leaving, setLeaving] = useState<Way | null>(null);
+  /** Already decided, and on its way out: it stays on top until it has gone. */
+  const [leaving, setLeaving] = useState<{ item: DeckItem; way: Way } | null>(null);
   const [drag, setDrag] = useState<number | null>(null);
   const [error, setError] = useState<ApiError | null>(null);
   const start = useRef<{ x: number; id: number } | null>(null);
   const swiped = useRef(false);
-  /** One at a time and in order, so that an undo can never overtake what it undoes. */
-  const queue = useRef<Promise<unknown>>(Promise.resolve());
 
-  const left = items.filter((i) => !i.decided && !gone.includes(i.workId));
+  const left = items.map((i) => (i.workId === leaving?.item.workId ? leaving.item : i)).filter((i) => !i.decided);
   const [current, next] = left;
   const total = items.length;
   const asking = open?.workId === current?.workId ? open : null;
 
   const send = (action: () => Promise<unknown>, failed: () => void) => {
-    queue.current = queue.current.then(action).then(onChange, (err) => {
-      setError(err instanceof ApiError ? err : new ApiError("server"));
+    action().catch((err) => {
+      setError(toApiError(err));
       failed();
     });
   };
-  const back = (id: string) => setGone((g) => g.filter((x) => x !== id));
 
   function decide(way: Way, text: string, action: () => Promise<unknown>, undo: () => Promise<unknown>) {
     if (!current || leaving) return;
@@ -66,17 +61,13 @@ export function Deck({ childId, name, items, works, from, reason, onChange, onMo
     setError(null);
     setAsking(null);
     setDrag(null);
-    setLeaving(way);
+    setLeaving({ item, way });
     setTimeout(() => {
-      setGone((g) => [...g, item.workId]);
       setLeaving(null);
       setLast({ item, way, text, undo });
     }, FLY_MS);
-    // A card that could not be saved comes back.
-    send(action, () => setTimeout(() => {
-      back(item.workId);
-      setLast((l) => (l?.item === item ? null : l));
-    }, FLY_MS));
+    // A card that could not be saved comes back by itself.
+    send(action, () => setTimeout(() => setLast((l) => (l?.item === item ? null : l)), FLY_MS));
   }
   const feedback = (workId: string, patch: Parameters<typeof api.setFeedback>[2]) => api.setFeedback(childId, workId, patch);
   const want = () => decide("want", t.discover.savedNotice,
@@ -86,20 +77,13 @@ export function Deck({ childId, name, items, works, from, reason, onChange, onMo
   function know(edition: Edition, owned: boolean, rating: Rating | null) {
     const own = (value: boolean) => api.updateEdition(edition.workId, edition.id, { ...edition, owned: value });
     decide("known", rating ? t.discover.noted(name, t.ratings[rating]) : t.discover.addedHome,
-      async () => {
-        if (owned) await own(true);
-        if (rating) await feedback(edition.workId, { rating });
-      },
-      async () => {
-        if (owned) await own(false);
-        if (rating) await feedback(edition.workId, { rating: null });
-      });
+      () => Promise.all([owned && own(true), rating && feedback(edition.workId, { rating })]),
+      () => Promise.all([owned && own(false), rating && feedback(edition.workId, { rating: null })]));
   }
   function undo() {
     const decision = last!;
     setLast(null);
-    back(decision.item.workId);
-    send(decision.undo, () => setGone((g) => [...g, decision.item.workId]));
+    send(decision.undo, () => {});
   }
   function because(why: DismissReason) {
     const { item } = last!;
@@ -160,7 +144,7 @@ export function Deck({ childId, name, items, works, from, reason, onChange, onMo
     const { work, edition } = find(item);
     const by = top ? drag ?? 0 : 0;
     return (
-      <article key={item.workId} className={["deck-card", top ? "front" : "behind", top && leaving ? `go-${leaving}` : "", top && drag !== null ? "dragging" : ""].join(" ")}
+      <article key={item.workId} className={["deck-card", top ? "front" : "behind", top && leaving ? `go-${leaving.way}` : "", top && drag !== null ? "dragging" : ""].join(" ")}
         // Out of reach until it is on top. This version of React only knows "inert" as plain text.
         {...(top ? {} : { inert: "" })}
         style={by ? { transform: `translateX(${by}px) rotate(${by / 22}deg)` } : undefined} {...(top ? pointer : {})}>
@@ -177,7 +161,7 @@ export function Deck({ childId, name, items, works, from, reason, onChange, onMo
     );
   };
 
-  const count = items.filter((i) => gone.includes(i.workId) || i.decided).length;
+  const count = items.filter((i) => i.decided).length;
   if (!total) return null;
   return (
     <section className="deck" aria-label={t.deck.title(name)}>
@@ -210,7 +194,7 @@ export function Deck({ childId, name, items, works, from, reason, onChange, onMo
         ))}
       <ErrorNote error={error} />
       <div className="deck-last" role="status">
-        {last && !asking && (
+        {last && !asking && works.has(last.item.workId) && (
           <>
             <span><strong>{find(last.item).edition.title}</strong> · {last.text}</span>
             <button onClick={undo}><Undo2 size={16} aria-hidden="true" /> {t.discover.undo}</button>

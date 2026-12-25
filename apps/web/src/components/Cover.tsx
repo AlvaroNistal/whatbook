@@ -8,7 +8,11 @@ export function Cover({ edition, author }: { edition: { title: string; coverUrl:
   if (edition.coverUrl && broken !== edition.coverUrl) {
     return (
       <div className="cover photo">
-        <img src={edition.coverUrl} alt="" loading="lazy" onError={() => setBroken(edition.coverUrl)} />
+        {/* Covers come in every shape: the whole one is shown, over a blur of itself. */}
+        <img className="cover-blur" src={edition.coverUrl} alt="" loading="lazy" />
+        <img src={edition.coverUrl} alt="" loading="lazy" onError={() => setBroken(edition.coverUrl)}
+          // A catalogue without the picture may answer with an empty dot.
+          onLoad={(e) => e.currentTarget.naturalWidth < 10 && setBroken(edition.coverUrl)} />
       </div>
     );
   }

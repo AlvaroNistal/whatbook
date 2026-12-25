@@ -54,7 +54,7 @@ const CHECK: IconName = { ios: "checkmark", android: "check", web: "check" };
 const tick = () => void Haptics.selectionAsync().catch(() => {});
 
 /** Creates or edits a profile: by talking, one question at a time, or both. */
-export function ProfileBuilder({ child, works: library, onSave, onCancel }: {
+export function ProfileBuilder({ child, works, onSave, onCancel }: {
   child?: Child;
   works: Work[];
   onSave: (input: ChildInput) => Promise<void>;
@@ -68,9 +68,6 @@ export function ProfileBuilder({ child, works: library, onSave, onCancel }: {
   /** Null until the server says. */
   const [canTalk, setCanTalk] = useState<boolean | null>(null);
   const [view, setView] = useState<"start" | "talk" | "summary" | Step>(child || kept ? "summary" : "start");
-  /** Favourites added to the library while saving. */
-  const [created, setCreated] = useState<Work[]>([]);
-  const works = [...library, ...created];
   /** Walking through every question, rather than fixing one from the summary. */
   const [touring, setTouring] = useState(false);
   const [messages, setMessages] = useState<string[]>([]);
@@ -120,10 +117,7 @@ export function ProfileBuilder({ child, works: library, onSave, onCancel }: {
     setSaving(true);
     setError(null);
     try {
-      await onSave(await finish(draft, api, (work, change) => {
-        setCreated((c) => [...c, work]);
-        set(change);
-      }));
+      await onSave(await finish(draft, api, (_, change) => set(change)));
       drafts.delete(draftId);
     } catch (err) {
       setError(toApiError(err));

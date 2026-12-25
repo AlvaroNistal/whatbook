@@ -1,11 +1,13 @@
 import { birthYearFor, parseChildInput, type BookDna, type Language, type Theme, type Topic } from "@whatbook/shared";
 import { toWork } from "./books.js";
+import covers from "./covers.json" with { type: "json" };
 import type { ChildStore } from "./children.js";
 import type { NewWork, WorkStore } from "./works.js";
 
 /*
  * The starting list of books. Titles, authors and illustrators are real books. ISBNs, publishers and
- * translators are left empty because they have not been checked against a catalogue.
+ * translators are left empty because they have not been checked against a catalogue. covers.json has the cover of an
+ * edition in Open Library with the same title, language and author, where there is one.
  * Ages and Book DNA are editorial estimates, marked as such in the app.
  */
 
@@ -49,10 +51,15 @@ const BOOKS: SampleBook[] = [
   [null, "There’s No Place Like Space!", "en", "Tish Rabe", "Aristides Ruiz", [4, 8], "en", "nonfiction", ["space", "science"], ["curiosity"], "213123220"],
 ];
 
+const coverOf = (title: string, language: Language) => {
+  const id = covers.find((c) => c[0] === language && c[1] === title)?.[3];
+  return id ? `https://covers.openlibrary.org/b/id/${id}-L.jpg` : null;
+};
+
 /** The books in the list, with or without the sample family's ownership. */
 const books = (withOwners: boolean): NewWork[] =>
   BOOKS.map(([es, en, original, author, illustrator, ages, shelf, ...rest]) =>
-    toWork([es, en, original, author, illustrator, ages, ...rest], (_, language) => ({ owned: withOwners && (shelf === "both" || shelf === language) })));
+    toWork([es, en, original, author, illustrator, ages, ...rest], (title, language) => ({ coverUrl: coverOf(title, language), owned: withOwners && (shelf === "both" || shelf === language) })));
 
 /** What every new family starts with: suggestions to discover, none of them marked as at home. */
 export const starterBooks = () => books(false);

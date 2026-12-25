@@ -1,36 +1,28 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Bookmark, Check, X } from "lucide-react";
 import { Link, useSearchParams } from "react-router-dom";
 import {
   ageOf, primaryEdition, RATINGS,
-  type Child, type DeckItem, type DismissReason, type Edition, type Feedback, type FeedbackPatch, type Rating, type Reason, type Recommendation, type Section, type Work,
+  type DismissReason, type Edition, type FeedbackPatch, type Rating, type Reason, type Recommendation,
 } from "@whatbook/shared";
 import { joinList, shortReason } from "@whatbook/shared/src/phrases";
-import { api, ApiError } from "../api";
+import { toApiError, type ApiError } from "@whatbook/shared/src/client";
+import { feedFor } from "@whatbook/shared/src/store";
+import { api, store } from "../api";
 import { Cover } from "../components/Cover";
 import { Deck, whyNot } from "../components/Deck";
 import { ErrorNote } from "../components/ErrorNote";
 import { GiftList } from "../components/GiftList";
 import { LibraryLink } from "../components/LibraryLink";
 import { Question } from "../components/Question";
+import { Loading } from "../components/Loading";
+import { useFamily } from "../family";
 import { useI18n } from "../i18n";
-
-interface Data {
-  children: Child[];
-  works: Work[];
-  feedback: Feedback[];
-  sections: Section[];
-  /** Today's books; none when looking for everyone at once. */
-  deck: DeckItem[];
-  /** The child these sections are for; null means all of them together. */
-  childId: string | null;
-}
 
 export function Discover() {
   const { t, locale } = useI18n();
   const [params, setParams] = useSearchParams();
   const wanted = params.get("para");
-  const [data, setData] = useState<Data | null>(null);
   const [error, setError] = useState<ApiError | null>(null);
   /** The card showing a quick question instead of its buttons. "owned" is the answer to the first one. */
   const [asking, setAsking] = useState<{ workId: string; step: "whyNot" | "have" | "opinion"; owned?: boolean } | null>(null);
@@ -39,35 +31,11 @@ export function Discover() {
   const showAll = (on: boolean) => setParams({ ...(wanted ? { para: wanted } : {}), ...(on ? { todo: "1" } : {}) }, { replace: true, preventScrollReset: true });
   const [notice, setNotice] = useState<{ text: string; undo: () => Promise<unknown> } | null>(null);
 
-  const latest = useRef(0);
-  const load = useCallback(async () => {
-    // Only the last request counts: an earlier child's answer may arrive later.
-    const mine = ++latest.current;
-    try {
-      const [children, works, feedback] = await Promise.all([api.listChildren(), api.listWorks(""), api.listFeedback()]);
-      const childId = wanted === "juntos" && children.length > 1 ? null : (children.find((c) => c.id === wanted) ?? children[0])?.id;
-      const [sections, deck] = await Promise.all([childId === undefined ? [] : api.feed(childId), childId ? api.today(childId) : []]);
-      if (mine !== latest.current) return;
-      // A book added or deleted from another phone in between may be missing from one of the answers.
-      const known = new Set(works.map((w) => w.id));
-      const whole = (r: Recommendation) => known.has(r.workId) && r.because.every((b) => b.reasons.every((x) => x.kind !== "like" || known.has(x.workId)));
-      setData({
-        children, works, feedback, childId: childId ?? null, deck: deck.filter(whole),
-        sections: sections.map((s) => ({ ...s, items: s.items.filter(whole) })).filter((s) => s.items.length),
-      });
-      setError(null);
-    } catch (err) {
-      if (mine === latest.current) setError(err instanceof ApiError ? err : new ApiError("server"));
-    }
-  }, [wanted]);
-
-  useEffect(() => {
-    load();
-    // Phones keep pages open for days, and there are new books every morning.
-    const back = () => document.visibilityState === "visible" && load();
-    document.addEventListener("visibilitychange", back);
-    return () => document.removeEventListener("visibilitychange", back);
-  }, [load]);
+  const { family, error: unreachable } = useFamily({ decks: true });
+  const child = family && (family.children.find((c) => c.id === wanted) ?? family.children[0]);
+  /** Null for all of them together. */
+  const childId = wanted === "juntos" && family && family.children.length > 1 ? null : child?.id ?? null;
+  const sections = useMemo(() => (family ? feedFor(family, childId) : []), [family, childId]);
 
   useEffect(() => {
     if (!notice) return;
@@ -75,9 +43,12 @@ export function Discover() {
     return () => clearTimeout(timer);
   }, [notice]);
 
-  const errorLine = error && <ErrorNote error={error} />;
-  if (!data) return errorLine || <p className="muted">{t.loading}</p>;
-  const { children, works, feedback, sections, deck, childId } = data;
+  const shown = error ?? unreachable;
+  const errorLine = shown && <ErrorNote error={shown} />;
+  if (!family) return errorLine || <Loading />;
+  const { children, works, feedback } = family;
+  /** Null until today's books arrive. */
+  const deck = childId ? store.deck(family, childId) : [];
 
   if (!children.length) {
     return (
@@ -114,23 +85,22 @@ export function Discover() {
     }
   }
 
-  async function act(action: () => Promise<unknown>) {
-    try {
-      await action();
-      await load();
-      return true;
-    } catch (err) {
-      setError(err instanceof ApiError ? err : new ApiError("server"));
+  const act = (action: () => Promise<unknown>) => {
+    setError(null);
+    return action().then(() => true, (err) => {
+      setError(toApiError(err));
       return false;
-    }
-  }
+    });
+  };
   const mark = (workId: string, patch: FeedbackPatch) =>
     act(() => setAll(workId, patch));
 
-  /** Applies an answer from a card and offers to undo it. */
+  /** Applies an answer from a card at once and offers to undo it. If it cannot be saved, the card comes back. */
   async function answer(action: () => Promise<unknown>, text: string, undo: () => Promise<unknown>) {
     setAsking(null);
-    if (await act(action)) setNotice({ text, undo });
+    const offer = { text, undo };
+    setNotice(offer);
+    if (!(await act(action))) setNotice((n) => (n === offer ? null : n));
   }
   const setAll = (workId: string, patch: FeedbackPatch) =>
     Promise.all(targets.map((id) => api.setFeedback(id, workId, patch)));
@@ -145,15 +115,9 @@ export function Discover() {
     const own = (value: boolean) => api.updateEdition(edition.workId, edition.id, { ...edition, owned: value });
     const newlyOwned = owned && !edition.owned;
     return answer(
-      async () => {
-        if (newlyOwned) await own(true);
-        if (rating) await setAll(edition.workId, { rating });
-      },
+      () => Promise.all([newlyOwned && own(true), rating && setAll(edition.workId, { rating })]),
       rating && childId ? t.discover.noted(nameOf(childId), t.ratings[rating]) : t.discover.addedHome,
-      async () => {
-        if (newlyOwned) await own(false);
-        if (rating) await setAll(edition.workId, { rating: null });
-      },
+      () => Promise.all([newlyOwned && own(false), rating && setAll(edition.workId, { rating: null })]),
     );
   };
 
@@ -273,10 +237,9 @@ export function Discover() {
         )}
       </div>
       {errorLine}
-      {childId && (
-        <Deck key={childId} childId={childId} name={nameOf(childId)} works={workById} from={here.from} onChange={load}
-          // The day's books and the list of works arrive separately, and one may have just been deleted.
-          items={deck.filter((d) => workById.get(d.workId)?.editions.some((e) => e.id === d.editionId))}
+      {!deck && !unreachable && <Loading />}
+      {childId && deck && (
+        <Deck key={childId} childId={childId} name={nameOf(childId)} works={workById} from={here.from} items={deck}
           reason={(item) => shortReason(item.because[0].reasons[0], t, locale, titleOf)}
           onMore={() => showAll(true)} />
       )}
@@ -285,13 +248,13 @@ export function Discover() {
           <Bookmark size={16} aria-hidden="true" /> {t.discover.savedList} ({saved.length})
         </button>
       )}
-      {deck.length > 0 && sections.length > 0 && (
+      {(deck?.length ?? 0) > 0 && sections.length > 0 && (
         <button className="more" aria-expanded={all} onClick={() => showAll(!all)}>{all ? t.deck.less : t.deck.more}</button>
       )}
       {sections.length === 0 && (
         <p className="empty">{childId && ageOf(children.find((c) => c.id === childId)!) > 8 ? t.discover.tooOld : t.discover.empty}</p>
       )}
-      {(all || !deck.length) && sections.map((section) => (
+      {(all || (deck ? !deck.length : unreachable)) && sections.map((section) => (
         <section key={section.key}>
           <h2>{t.discover.sections[section.key]}</h2>
           <ul className="recs">{section.items.map(card)}</ul>

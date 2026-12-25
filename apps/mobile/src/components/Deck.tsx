@@ -22,63 +22,54 @@ const FLICK = 800;
 const FLY_MS = 220;
 
 /** Today's five books, one at a time: swipe, or use the buttons. */
-export function Deck({ childId, name, items, works, reason, onChange }: {
+export function Deck({ childId, name, items, works, reason }: {
   childId: string;
   name: string;
   items: DeckItem[];
   works: Map<string, Work>;
   reason: (item: Recommendation) => string;
-  /** Something was saved, so the rest of the page is out of date. */
-  onChange: () => void;
 }) {
   const { t } = useApp();
   const router = useRouter();
   const still = useReducedMotion();
-  /** Decided here; the server hears about it in the background, so the next card never waits. */
-  const [gone, setGone] = useState<string[]>([]);
   const [last, setLast] = useState<Decision | null>(null);
   /** Tied to its book: the page may move on to another card while a question is open. */
   const [open, setAsking] = useState<{ workId: string; step: "have" | "opinion"; owned: boolean } | null>(null);
   const [error, setError] = useState<ApiError | null>(null);
-  /** The card on its way out. No other can be decided meanwhile. */
-  const leaving = useRef<string | null>(null);
+  /** Already decided, and on its way out: it stays on top until it has gone, and no other can be decided meanwhile. */
+  const leaving = useRef<DeckItem | null>(null);
+  const [, landed] = useState(0);
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
-  /** One at a time and in order, so that an undo can never overtake what it undoes. */
-  const queue = useRef<Promise<unknown>>(Promise.resolve());
   const card = useRef<Flight>(null);
   useEffect(() => () => clearTimeout(timer.current), []);
 
-  const [current, next] = items.filter((i) => !i.decided && !gone.includes(i.workId));
+  const [current, next] = items.map((i) => (i.workId === leaving.current?.workId ? leaving.current : i)).filter((i) => !i.decided);
   const asking = open?.workId === current?.workId ? open : null;
 
   const send = (action: () => Promise<unknown>, failed: () => void) => {
-    queue.current = queue.current.then(action).then(onChange, (err) => {
+    action().catch((err) => {
       setError(toApiError(err));
       failed();
     });
   };
-  const back = (id: string) => setGone((g) => g.filter((other) => other !== id));
 
   function decide(way: Way, text: string, action: () => Promise<unknown>, undo: () => Promise<unknown>) {
     if (!current || leaving.current) return;
     const item = current;
     const ms = still ? 0 : FLY_MS;
-    leaving.current = item.workId;
+    leaving.current = item;
     setError(null);
     setAsking(null);
     card.current?.fly(way, ms);
     Haptics.impactAsync(way === "want" ? Haptics.ImpactFeedbackStyle.Medium : Haptics.ImpactFeedbackStyle.Light).catch(() => {});
     timer.current = setTimeout(() => {
       leaving.current = null;
-      setGone((g) => [...g, item.workId]);
+      landed((n) => n + 1);
       setLast({ item, way, text, undo });
       AccessibilityInfo.announceForAccessibility(text);
     }, ms);
-    // A card that could not be saved comes back.
-    send(action, () => setTimeout(() => {
-      back(item.workId);
-      setLast((l) => (l?.item === item ? null : l));
-    }, ms));
+    // A card that could not be saved comes back by itself.
+    send(action, () => setTimeout(() => setLast((l) => (l?.item === item ? null : l)), ms));
   }
   const feedback = (workId: string, patch: FeedbackPatch) => api.setFeedback(childId, workId, patch);
   const want = () => current && decide("want", t.discover.savedNotice,
@@ -88,20 +79,13 @@ export function Deck({ childId, name, items, works, reason, onChange }: {
   function know(edition: Edition, owned: boolean, rating: Rating | null) {
     const own = (value: boolean) => api.updateEdition(edition.workId, edition.id, { ...edition, owned: value });
     decide("known", rating ? t.discover.noted(name, t.ratings[rating]) : t.discover.addedHome,
-      async () => {
-        if (owned) await own(true);
-        if (rating) await feedback(edition.workId, { rating });
-      },
-      async () => {
-        if (owned) await own(false);
-        if (rating) await feedback(edition.workId, { rating: null });
-      });
+      () => Promise.all([owned && own(true), rating && feedback(edition.workId, { rating })]),
+      () => Promise.all([owned && own(false), rating && feedback(edition.workId, { rating: null })]));
   }
   function undo() {
     const decision = last!;
     setLast(null);
-    back(decision.item.workId);
-    send(decision.undo, () => setGone((g) => [...g, decision.item.workId]));
+    send(decision.undo, () => {});
   }
   function because(why: DismissReason) {
     const { item } = last!;
@@ -142,9 +126,9 @@ export function Deck({ childId, name, items, works, reason, onChange }: {
     return { title: t.discover.opinion(name), options };
   }
 
-  const count = items.filter((i) => gone.includes(i.workId) || i.decided).length;
+  const count = items.filter((i) => i.decided).length;
   const asked = asking && question(find(current).edition);
-  const reasons = last?.way === "no" ? why(find(last.item)) : [];
+  const reasons = last?.way === "no" && works.has(last.item.workId) ? why(find(last.item)) : [];
   return (
     <View style={{ gap: 14 }}>
       <View style={styles.head}>
@@ -182,7 +166,7 @@ export function Deck({ childId, name, items, works, reason, onChange }: {
         </View>
       )}
       <ErrorNote error={error} />
-      {last && !asking && (
+      {last && !asking && works.has(last.item.workId) && (
         <View style={{ gap: 8 }}>
           <View style={styles.head}>
             <Text kind="muted" style={{ flex: 1 }}><Text kind="muted" style={{ fontWeight: "700", color: color.ink }}>{find(last.item).edition.title}</Text> · {last.text}</Text>

@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
 import { primaryEdition, type Edition, type Work } from "@whatbook/shared";
 import { api, ApiError } from "../api";
@@ -8,6 +8,8 @@ import { editionDraft, EditionFields, FormCard, toEditionInput, toWorkInput, wor
 import { Dna } from "../components/Dna";
 import { LibraryLink } from "../components/LibraryLink";
 import { ErrorNote } from "../components/ErrorNote";
+import { Loading } from "../components/Loading";
+import { useFamily } from "../family";
 import { useI18n } from "../i18n";
 
 type Editing = { kind: "work" } | { kind: "edition"; edition?: Edition } | null;
@@ -16,26 +18,19 @@ export function BookPage() {
   const { id = "" } = useParams();
   const { t } = useI18n();
   const navigate = useNavigate();
-  const [work, setWork] = useState<Work | null>(null);
+  const { family, checked, error: unreachable } = useFamily();
+  const work = family?.works.find((w) => w.id === id);
   const [error, setError] = useState<ApiError | null>(null);
   const [editing, setEditing] = useState<Editing>(null);
 
-  useEffect(() => {
-    api.getWork(id).then(setWork, setError);
-  }, [id]);
-
   const from: string | undefined = useLocation().state?.from;
   const back = <Back to={from ?? "/biblioteca"}>{from ? t.discover.back : t.library.back}</Back>;
-  if (error && !work) {
-    return <>{back}<p className="error" role="alert">{error.code === "notFound" ? t.library.notFound : t.errors[error.code]}</p></>;
+  if (!work) {
+    return <>{back}{checked ? <p className="error" role="alert">{t.library.notFound}</p> : unreachable ? <ErrorNote error={unreachable} /> : <Loading />}</>;
   }
-  if (!work) return <p className="muted">{t.loading}</p>;
 
   const main = primaryEdition(work);
-  const done = (updated: Work) => {
-    setWork(updated);
-    setEditing(null);
-  };
+  const done = () => setEditing(null);
 
   return (
     <>
@@ -55,11 +50,11 @@ export function BookPage() {
         </div>
       </div>
 
-      <ErrorNote error={error} />
+      <ErrorNote error={error ?? unreachable} />
 
       {editing?.kind === "work" && <EditWork work={work} onDone={done} onCancel={() => setEditing(null)} />}
 
-      <Dna work={work} onSaved={setWork} />
+      <Dna work={work} />
 
       <h2>{t.book.editions}</h2>
       <ul className="editions">
@@ -101,17 +96,20 @@ export function BookPage() {
   );
 }
 
-function EditWork({ work, onDone, onCancel }: { work: Work; onDone: (w: Work) => void; onCancel: () => void }) {
+function EditWork({ work, onDone, onCancel }: { work: Work; onDone: () => void; onCancel: () => void }) {
   const { t } = useI18n();
   const [draft, setDraft] = useState(workDraft(work));
   return (
-    <FormCard heading={t.book.edit} onCancel={onCancel} onSubmit={async () => onDone(await api.updateWork(work.id, toWorkInput(draft)))}>
+    <FormCard heading={t.book.edit} onCancel={onCancel} onSubmit={async () => {
+      await api.updateWork(work.id, toWorkInput(draft));
+      onDone();
+    }}>
       <WorkFields value={draft} onChange={setDraft} />
     </FormCard>
   );
 }
 
-function EditEdition({ work, edition, onDone, onCancel }: { work: Work; edition?: Edition; onDone: (w: Work) => void; onCancel: () => void }) {
+function EditEdition({ work, edition, onDone, onCancel }: { work: Work; edition?: Edition; onDone: () => void; onCancel: () => void }) {
   const { t } = useI18n();
   const [draft, setDraft] = useState(editionDraft(edition));
   return (
@@ -120,7 +118,8 @@ function EditEdition({ work, edition, onDone, onCancel }: { work: Work; edition?
       onCancel={onCancel}
       onSubmit={async () => {
         const input = toEditionInput(draft);
-        onDone(edition ? await api.updateEdition(work.id, edition.id, input) : await api.addEdition(work.id, input));
+        await (edition ? api.updateEdition(work.id, edition.id, input) : api.addEdition(work.id, input));
+        onDone();
       }}
     >
       <EditionFields value={draft} onChange={setDraft} />

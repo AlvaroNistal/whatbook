@@ -63,6 +63,19 @@ export interface ScannedBook {
 }
 
 /** Letters and numbers only, so that accents, capitals, hyphens and curly quotes never get in the way. */
+/** Books whose title, author or illustrator has every word, or whose ISBN has the digits. */
+export function searchWorks(works: Work[], query: string): Work[] {
+  if (!query.trim()) return works;
+  const wanted = words(query).split(" ").filter(Boolean);
+  const digits = query.replace(/[\s-]/g, "");
+  const isbn = /^\d{4,}/.test(digits) ? digits : null;
+  if (!wanted.length) return [];
+  return works.filter((w) => {
+    const text = words([w.author, w.illustrator, ...w.editions.map((e) => e.title)].filter(Boolean).join(" "));
+    return wanted.every((part) => text.includes(part)) || (isbn !== null && w.editions.some((e) => e.isbn?.includes(isbn)));
+  });
+}
+
 export const words = (s: string) => fold(s).replace(/[^\p{L}\p{N}]+/gu, " ").trim();
 
 /** Parents and spines often drop the first article. */
