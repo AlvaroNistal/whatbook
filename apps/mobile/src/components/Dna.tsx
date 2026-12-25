@@ -36,18 +36,26 @@ export function TraitCircles({ dna, small = false }: { dna: BookDna; small?: boo
 }
 
 /** The main ones, and all of them for whoever wants to know more. */
-export function Traits({ dna, children }: { dna: BookDna; /** Shown with the rest. */ children?: ReactNode }) {
+export function Traits({ dna, beside, children }: {
+  dna: BookDna;
+  /** Next to the button that shows them all. */
+  beside?: ReactNode;
+  /** Shown with the rest. */
+  children?: ReactNode;
+}) {
   const { t } = useApp();
   const [all, setAll] = useState(false);
   const label = all ? t.allTraits.hide : t.allTraits.show;
   return (
     <>
       <TraitCircles dna={dna} />
-      <Pressable accessibilityRole="button" accessibilityLabel={label} accessibilityState={{ expanded: all }} onPress={() => setAll(!all)} style={{ minHeight: 44, justifyContent: "center", alignSelf: "flex-start" }}>
-        <Text kind="muted" style={{ textDecorationLine: "underline" }}>{label}</Text>
-      </Pressable>
+      <View style={{ flexDirection: "row", flexWrap: "wrap", alignItems: "center", justifyContent: "space-between", columnGap: 16 }}>
+        <Pressable accessibilityRole="button" accessibilityLabel={label} accessibilityState={{ expanded: all }} onPress={() => setAll(!all)} style={{ minHeight: 44, justifyContent: "center" }}>
+          <Text kind="muted" style={{ textDecorationLine: "underline" }}>{label}</Text>
+        </Pressable>
+        {beside}
+      </View>
       {all && <><View><TraitBars traits={dna.traits} /></View>{children}</>}
-      {(all || dna.source === "ai") && <Text kind="muted">{t.dna[dna.source]}</Text>}
     </>
   );
 }

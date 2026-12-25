@@ -515,9 +515,9 @@ html:has(.sheet[open], .question[open]) { overflow: hidden; }
 .book-head .notes { grid-column: 1 / -1; margin-top: 10px; }
 .book-body { display: grid; gap: 16px; min-width: 0; }
 .book section { margin: 0; padding: 14px 16px; min-width: 0; }
-.dna > p { margin: 6px 0; }
-.dna .bars { max-width: none; margin: 8px 0 12px; }
-.dna .bars li { padding: 5px 0; }
+.about > p { margin: 6px 0; }
+.about .bars { max-width: none; margin: 8px 0 12px; }
+.about .bars li { padding: 5px 0; }
 .book-editions { list-style: none; margin: 0; padding: 0; }
 .book-editions li { display: grid; grid-template-columns: minmax(0, 1fr) 44px; gap: 8px 12px; padding: 12px 0; border-top: 1px solid var(--line); }
 .book-editions li:first-child { margin-top: 8px; }
@@ -541,8 +541,7 @@ html:has(.edit-bar) { scroll-padding-top: calc(76px + env(safe-area-inset-top));
 .edit fieldset { margin-top: 20px; }
 .slider.trait { display: grid; grid-template-columns: 22px 1fr auto; gap: 0 10px; align-items: center; margin-bottom: 8px; font-size: 1rem; }
 .slider.trait input { grid-column: 1 / -1; margin: 0; }
-.plot h2 { margin: 4px 0 6px; }
-.plot p { margin: 6px 0; }
+.about h2 { margin: 4px 0 6px; }
 .sheet-plot { margin: 14px 0 0; }
 .sheet-head .icon { align-self: start; }
 .rec > *, .rec p { min-width: 0; overflow-wrap: anywhere; }
@@ -575,3 +574,5 @@ html:has(.edit-bar) { scroll-padding-top: calc(76px + env(safe-area-inset-top));
 .deck-card .circles { margin: 12px auto 0; }
 .deck-card .circles i { width: 52px; height: 52px; }
 .read-aloud { display: inline-flex; align-items: center; gap: 7px; min-height: 44px; margin-top: 4px; font-size: 0.92rem; font-weight: 600; color: var(--accent); text-decoration: none; }
+.about-more { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0 16px; }
+.about-more .read-aloud { margin: 0; }

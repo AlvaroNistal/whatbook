@@ -82,6 +82,12 @@ export function fullReason(reason: Reason, name: string, t: Messages, locale: La
 
 const CATALOGUE = "https://www.juntadeandalucia.es/cultura/absys/abnopac/abnetcl.cgi";
 
+/** What of a book's description was made with AI, if anything. */
+export function aiNote({ plot, dna }: Work, t: Messages): string | null {
+  if (plot?.source === "ai") return dna?.source === "ai" ? t.plot.allAi : t.plot.ai;
+  return dna?.source === "ai" ? t.dna.ai : null;
+}
+
 /** Someone reading it aloud, to judge it by eye and ear. A search and not a video: we have not seen any of them. */
 export function readAloudUrl(work: Work, edition: Edition): string {
   const query = [edition.title, work.author, edition.language === "es" ? "cuento leído" : "read aloud"].filter(Boolean).join(" ");

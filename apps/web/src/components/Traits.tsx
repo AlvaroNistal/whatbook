@@ -19,15 +19,23 @@ export function TraitCircles({ dna }: { dna: BookDna }) {
 }
 
 /** The main ones, and all of them for whoever wants to know more. */
-export function Traits({ dna, children }: { dna: BookDna; /** Shown with the rest. */ children?: ReactNode }) {
+export function Traits({ dna, beside, children }: {
+  dna: BookDna;
+  /** Next to the button that shows them all. */
+  beside?: ReactNode;
+  /** Shown with the rest. */
+  children?: ReactNode;
+}) {
   const { t } = useI18n();
   const [all, setAll] = useState(false);
   return (
     <>
       <TraitCircles dna={dna} />
-      <button type="button" className="quiet" aria-expanded={all} onClick={() => setAll(!all)}>{all ? t.allTraits.hide : t.allTraits.show}</button>
+      <div className="about-more">
+        <button type="button" className="quiet" aria-expanded={all} onClick={() => setAll(!all)}>{all ? t.allTraits.hide : t.allTraits.show}</button>
+        {beside}
+      </div>
       {all && <><TraitBars traits={dna.traits} />{children}</>}
-      {(all || dna.source === "ai") && <p className="muted small">{t.dna[dna.source]}</p>}
     </>
   );
 }

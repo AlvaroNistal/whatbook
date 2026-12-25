@@ -4,14 +4,13 @@ import { useLocation, useParams } from "react-router-dom";
 import { primaryEdition, type Edition, type Work } from "@whatbook/shared";
 import { toApiError, type ApiError } from "@whatbook/shared/src/client";
 import { api } from "../api";
+import { Story } from "../components/Story";
 import { Back } from "../components/Back";
 import { Cover } from "../components/Cover";
-import { Dna } from "../components/Dna";
 import { IconLink } from "../components/IconButton";
 import { LibraryLink } from "../components/LibraryLink";
 import { ErrorNote } from "../components/ErrorNote";
 import { Loading } from "../components/Loading";
-import { Plot } from "../components/Plot";
 import { useDescribe } from "../components/useDescribe";
 import { useFamily } from "../family";
 import { useI18n } from "../i18n";
@@ -96,8 +95,7 @@ function About({ work }: { work: Work }) {
   const ai = useDescribe(work);
   return (
     <>
-      <Plot work={work} ai={ai} />
-      <Dna work={work} ai={ai} />
+      <Story work={work} ai={ai} />
     </>
   );
 }

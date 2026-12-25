@@ -1,42 +1,7 @@
-import { Pencil } from "lucide-react";
-import { Link } from "react-router-dom";
-import { FORMATS, GENRES, THEMES, TOPICS, TRAITS, type BookDna, type Work } from "@whatbook/shared";
-import { dnaSentence } from "@whatbook/shared/src/phrases";
+import { FORMATS, GENRES, THEMES, TOPICS, TRAITS, type BookDna } from "@whatbook/shared";
 import { useI18n } from "../i18n";
-import { Choices, Pills } from "./Choices";
-import { IconLink } from "./IconButton";
+import { Choices } from "./Choices";
 import { TRAIT_ICONS } from "./TraitBars";
-import { Traits } from "./Traits";
-import type { Describing } from "./useDescribe";
-
-export function Dna({ work, ai }: { work: Work; ai: Describing }) {
-  const { t, locale } = useI18n();
-  const dna = work.dna;
-  const edit = `/biblioteca/${work.id}/adn`;
-
-  return (
-    <section className="card dna">
-      <div className="page-head">
-        <h2>{t.dna.title}</h2>
-        <IconLink icon={Pencil} label={`${t.dna.edit}: ${t.dna.title}`} to={edit} />
-      </div>
-      {!dna ? (
-        <p className="muted">{t.dna.none}</p>
-      ) : (
-        <>
-          <p>{dnaSentence(dna, t, locale)}</p>
-          <Traits dna={dna}>
-            <Pills items={[t.genres[dna.genre], t.formats[dna.format], ...dna.topics.map((v) => t.topics[v]), ...dna.themes.map((v) => t.themes[v])]} />
-          </Traits>
-        </>
-      )}
-      {!dna && <div className="actions">
-        {ai.able && <button onClick={ai.describe} disabled={ai.busy}>{ai.busy ? t.dna.describing : t.dna.describe}</button>}
-        {!ai.able && <Link className="button" to={edit}>{t.dna.add}</Link>}
-      </div>}
-    </section>
-  );
-}
 
 export function DnaFields({ value, onChange }: { value: BookDna; onChange: (v: BookDna) => void }) {
   const { t } = useI18n();

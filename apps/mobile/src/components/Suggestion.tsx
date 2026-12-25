@@ -2,7 +2,7 @@ import { Modal, Platform, Pressable, ScrollView, View } from "react-native";
 import { useRouter } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { cautions, plotIn, primaryEdition, similarAtHome, type Child, type Recommendation, type Work } from "@whatbook/shared";
-import { cautionText, dnaSentence, fullReason } from "@whatbook/shared/src/phrases";
+import { aiNote, cautionText, dnaSentence, fullReason } from "@whatbook/shared/src/phrases";
 import { useApp } from "../session";
 import { color } from "../theme";
 import { Cover } from "./Cover";
@@ -34,6 +34,7 @@ export function Suggestion({ item, works, readers, onClose, onWant, onRefuse, on
   const warnings = cautions(readers, work, edition);
   const similar = similarAtHome(work, works);
   const plot = plotIn(work, locale);
+  const note = aiNote(work, t);
   // The sheet lies above every page, so it goes before another page comes.
   const go = (id: string) => {
     onClose();
@@ -83,6 +84,7 @@ export function Suggestion({ item, works, readers, onClose, onWant, onRefuse, on
           <Text kind="heading" style={{ marginTop: 12 }}>{t.suggestion.about}</Text>
           <Text>{dnaSentence(work.dna!, t, locale)}</Text>
           <Traits dna={work.dna!} />
+          {note && <Text kind="muted">{note}</Text>}
 
           {similar.length > 0 && (
             <>

@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { Switch, View } from "react-native";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { plotIn, primaryEdition, type Edition } from "@whatbook/shared";
-import { dnaSentence } from "@whatbook/shared/src/phrases";
+import { aiNote, dnaSentence } from "@whatbook/shared/src/phrases";
 import { toApiError, type ApiError } from "@whatbook/shared/src/client";
 import { api } from "../../api";
 import { Cover } from "../../components/Cover";
@@ -45,6 +45,9 @@ export default function Book() {
   };
   const askable = canDescribe && error?.code !== "aiUnknown";
   const plot = plotIn(work, locale);
+  const { dna } = work;
+  const note = aiNote(work, t);
+  const readAloud = <ReadAloud work={work} edition={main} />;
 
   const edit = (part: string) => router.push(`/edit/${id}/${part}`);
   const pencil = { ios: "pencil", android: "edit", web: "edit" } as const;
@@ -66,39 +69,24 @@ export default function Book() {
       {work.notes && <Text>{work.notes}</Text>}
       <Card style={{ gap: 8 }}>
         <Text kind="heading">{t.plot.title}</Text>
-        {plot ? (
-          <>
-            <Text accessibilityLanguage={plot.language}>{plot.text}</Text>
-            {work.plot!.source === "ai" && <Text kind="muted">{t.plot.ai}</Text>}
-          </>
-        ) : (
-          <>
-            <Text kind="muted">{t.plot.none}</Text>
-            {askable && <Button primary label={t.plot.write} busy={describing} onPress={describe} />}
-            {!askable && <Button label={t.plot.byHand} onPress={() => edit("work")} />}
-          </>
-        )}
-        <ReadAloud work={work} edition={primaryEdition(work)} />
-      </Card>
-      <Card style={{ gap: 8 }}>
-        <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
-          <Text kind="heading" style={{ flex: 1 }}>{t.dna.title}</Text>
-          <IconButton icon={pencil} label={`${t.dna.edit}: ${t.dna.title}`} onPress={() => edit("dna")} />
-        </View>
-        {work.dna ? (
-          <>
-            <Text>{dnaSentence(work.dna, t, locale)}</Text>
-            <Traits dna={work.dna}><View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
-              {[t.genres[work.dna.genre], t.formats[work.dna.format], ...work.dna.topics.map((v) => t.topics[v]), ...work.dna.themes.map((v) => t.themes[v])].map((v) => <Pill key={v}>{v}</Pill>)}
-            </View></Traits>
-          </>
-        ) : (
-          <>
-            <Text kind="muted">{t.dna.none}</Text>
-            {askable && <Button label={t.dna.describe} busy={describing} onPress={describe} />}
-            {!askable && <Button label={t.dna.add} onPress={() => edit("dna")} />}
-          </>
-        )}
+        {plot && <Text accessibilityLanguage={plot.language}>{plot.text}</Text>}
+        {/* The summary already says this, and better. */}
+        {!plot && dna && <Text>{dnaSentence(dna, t, locale)}</Text>}
+        {!plot && <Text kind="muted">{t.plot.none}</Text>}
+        {dna ? (
+          <Traits dna={dna} beside={readAloud}>
+            <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
+              {[t.genres[dna.genre], t.formats[dna.format], ...dna.topics.map((v) => t.topics[v]), ...dna.themes.map((v) => t.themes[v])].map((v) => <Pill key={v}>{v}</Pill>)}
+            </View>
+            {dna.source !== "ai" && <Text kind="muted">{t.dna[dna.source]}</Text>}
+            <Button label={t.dna.edit} onPress={() => edit("dna")} />
+          </Traits>
+        ) : readAloud}
+        {note && <Text kind="muted">{note}</Text>}
+        {/* One tap fills in whatever is missing. */}
+        {(!plot || !dna) && askable && <Button primary label={plot ? t.dna.describe : t.plot.write} busy={describing} onPress={describe} />}
+        {!plot && !askable && <Button label={t.plot.byHand} onPress={() => edit("work")} />}
+        {!dna && !askable && <Button label={t.dna.add} onPress={() => edit("dna")} />}
       </Card>
       <Card>
         <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
