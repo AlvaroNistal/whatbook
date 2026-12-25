@@ -45,6 +45,7 @@ function Screens() {
         <Stack.Screen name="book/[id]" />
         <Stack.Screen name="child/[id]" />
         <Stack.Screen name="profile/[id]" options={{ headerShown: false, gestureEnabled: false }} />
+        <Stack.Screen name="edit/[id]/[part]" options={{ headerShown: false }} />
         <Stack.Screen name="camera" options={{ presentation: "fullScreenModal", headerShown: false, gestureEnabled: false, contentStyle: { backgroundColor: "#141312" } }} />
       </Stack.Protected>
       <Stack.Protected guard={!!family && !family.consented} redirectTo={home}>

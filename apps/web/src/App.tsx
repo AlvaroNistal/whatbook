@@ -8,6 +8,7 @@ import { SessionProvider, useSession } from "./session";
 import { Consent, Enter, Privacy, Welcome } from "./pages/Access";
 import { Admin } from "./pages/Admin";
 import { BookPage } from "./pages/BookPage";
+import { EditBook } from "./pages/EditBook";
 import { ComingSoon } from "./pages/ComingSoon";
 import { Discover } from "./pages/Discover";
 import { ChildPage, Family, NewChild } from "./pages/Family";
@@ -94,8 +95,8 @@ function Shell() {
     ["/familia", t.nav.family, Users],
     ["/biblioteca/nuevo", t.nav.add, Camera],
   ] as const;
-  // Creating a profile is one task from start to finish, with its own way out.
-  const tabs = inside && pathname !== "/familia/nuevo";
+  // Creating a profile or editing a book is one task from start to finish, with its own way out.
+  const tabs = inside && pathname !== "/familia/nuevo" && !/^\/biblioteca\/[^/]+\/./.test(pathname);
   return (
     <div className={`app${inside ? " inside" : ""}${tabs ? " tabs" : ""}`}>
       <header className="top">
@@ -144,6 +145,9 @@ function Pages() {
       <Route path="/biblioteca" element={<Library />} />
       <Route path="/biblioteca/nuevo" element={<AddBooks />} />
       <Route path="/biblioteca/:id" element={<BookPage />} />
+      <Route path="/biblioteca/:id/editar" element={<EditBook part="work" />} />
+      <Route path="/biblioteca/:id/adn" element={<EditBook part="dna" />} />
+      <Route path="/biblioteca/:id/ediciones/:edition" element={<EditBook part="edition" />} />
       <Route path="/familia" element={<Family />} />
       <Route path="/familia/nuevo" element={<NewChild />} />
       <Route path="/familia/:id" element={<ChildPage />} />

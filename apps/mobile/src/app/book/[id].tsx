@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Switch, View } from "react-native";
-import { useLocalSearchParams } from "expo-router";
+import { useLocalSearchParams, useRouter } from "expo-router";
 import { primaryEdition, type Edition } from "@whatbook/shared";
 import { dnaSentence } from "@whatbook/shared/src/phrases";
 import { toApiError, type ApiError } from "@whatbook/shared/src/client";
@@ -9,7 +9,7 @@ import { Cover } from "../../components/Cover";
 import { TraitBars } from "../../components/Dna";
 import { Page } from "../../components/Page";
 import { PublicLibrary } from "../../components/PublicLibrary";
-import { Card, ErrorNote, Loading, Pill, Text } from "../../components/ui";
+import { Button, Card, ErrorNote, IconButton, Loading, Pill, Text } from "../../components/ui";
 import { useFamily } from "../../fresh";
 import { useApp } from "../../session";
 import { color } from "../../theme";
@@ -17,6 +17,7 @@ import { color } from "../../theme";
 export default function Book() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { t, locale } = useApp();
+  const router = useRouter();
   const { family, checked, error: unreachable, refresh } = useFamily();
   const work = family?.works.find((w) => w.id === id);
   const [error, setError] = useState<ApiError | null>(null);
@@ -30,45 +31,67 @@ export default function Book() {
     api.updateEdition(id, edition.id, { ...edition, owned }).catch((err) => setError(toApiError(err)));
   };
 
+  const edit = (part: string) => router.push(`/edit/${id}/${part}`);
+  const pencil = { ios: "pencil", android: "edit", web: "edit" } as const;
+
   return (
     <Page>
-      <View style={{ alignItems: "center", gap: 14 }}>
-        <Cover edition={main} author={work.author} width={190} />
-        <Text kind="title" accessibilityLanguage={main.language} style={{ textAlign: "center" }}>{main.title}</Text>
-        <Text kind="muted" style={{ textAlign: "center" }}>
-          {[work.author, work.illustrator && work.illustrator !== work.author && `${t.book.illustrator}: ${work.illustrator}`].filter(Boolean).join(" · ")}
-        </Text>
-        {(work.ageMin !== null || work.ageMax !== null) && <Text>{t.book.ages(work.ageMin, work.ageMax)}</Text>}
+      <View style={{ flexDirection: "row", alignItems: "center", gap: 16 }}>
+        <Cover edition={main} author={work.author} width={116} />
+        <View style={{ flex: 1, gap: 3 }}>
+          <Text kind="title" accessibilityLanguage={main.language}>{main.title}</Text>
+          {work.author && <Text kind="strong">{work.author}</Text>}
+          {work.illustrator && work.illustrator !== work.author && <Text kind="muted">{t.book.illustrator}: {work.illustrator}</Text>}
+          {(work.ageMin !== null || work.ageMax !== null) && <Text kind="muted">{t.book.ages(work.ageMin, work.ageMax)}</Text>}
+          {work.originalLanguage && <Text kind="muted">{t.book.originalLanguage}: {t.bookLanguage[work.originalLanguage].toLowerCase()}</Text>}
+        </View>
+        <View style={{ alignSelf: "flex-start" }}><IconButton icon={pencil} label={t.book.edit} onPress={() => edit("work")} /></View>
       </View>
-      <ErrorNote error={error} />
+      <ErrorNote error={error ?? unreachable} />
       {work.notes && <Text>{work.notes}</Text>}
-      <Text kind="heading">{t.dna.title}</Text>
-      {work.dna ? (
-        <>
-          <Text>{dnaSentence(work.dna, t, locale)}</Text>
-          <Card><TraitBars traits={work.dna.traits} /></Card>
-          <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
-            {[t.genres[work.dna.genre], t.formats[work.dna.format], ...work.dna.topics.map((v) => t.topics[v]), ...work.dna.themes.map((v) => t.themes[v])].map((v) => <Pill key={v}>{v}</Pill>)}
-          </View>
-          <Text kind="muted">{t.dna[work.dna.source]}</Text>
-        </>
-      ) : <Text kind="muted">{t.dna.none}</Text>}
-      <Text kind="heading">{t.book.editions}</Text>
-      {work.editions.map((e) => (
-        <Card key={e.id} style={{ gap: 12 }}>
-          <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
-            <View style={{ flex: 1 }}>
-              <Text kind="strong">{e.title}</Text>
-              <Text kind="muted">{[t.bookLanguage[e.language], e.publisher, e.isbn && `ISBN ${e.isbn}`].filter(Boolean).join(" · ")}</Text>
+      <Card style={{ gap: 8 }}>
+        <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
+          <Text kind="heading" style={{ flex: 1 }}>{t.dna.title}</Text>
+          {work.dna && <IconButton icon={pencil} label={`${t.dna.edit}: ${t.dna.title}`} onPress={() => edit("dna")} />}
+        </View>
+        {work.dna ? (
+          <>
+            <Text>{dnaSentence(work.dna, t, locale)}</Text>
+            <View><TraitBars traits={work.dna.traits} /></View>
+            <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
+              {[t.genres[work.dna.genre], t.formats[work.dna.format], ...work.dna.topics.map((v) => t.topics[v]), ...work.dna.themes.map((v) => t.themes[v])].map((v) => <Pill key={v}>{v}</Pill>)}
             </View>
-            <View style={{ alignItems: "center", gap: 2 }}>
+            <Text kind="muted">{t.dna[work.dna.source]}</Text>
+          </>
+        ) : (
+          <>
+            <Text kind="muted">{t.dna.none}</Text>
+            <Button label={t.dna.add} onPress={() => edit("dna")} />
+          </>
+        )}
+      </Card>
+      <Card>
+        <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
+          <Text kind="heading" style={{ flex: 1 }}>{t.book.editions}</Text>
+          <IconButton icon={{ ios: "plus", android: "add", web: "add" }} label={t.book.addEdition} onPress={() => edit("new")} />
+        </View>
+        {work.editions.map((e) => (
+          <View key={e.id} style={{ gap: 10, marginTop: 8, paddingTop: 12, borderTopWidth: 1, borderTopColor: color.line }}>
+            <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
+              <View style={{ flex: 1 }}>
+                <Text kind="strong" accessibilityLanguage={e.language}>{e.title}</Text>
+                <Text kind="muted">{[t.bookLanguage[e.language], e.publisher, e.translator && `${t.book.translator}: ${e.translator}`, e.isbn && `ISBN ${e.isbn}`].filter(Boolean).join(" · ")}</Text>
+              </View>
+              <IconButton icon={pencil} label={`${t.book.editEdition}: ${e.title}`} onPress={() => edit(e.id)} />
+            </View>
+            <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
               <Switch accessibilityLabel={`${t.book.owned}: ${e.title}`} value={e.owned} onValueChange={(v) => own(e, v)} trackColor={{ true: color.accent }} />
-              <Text kind="small">{t.book.owned}</Text>
+              <Text kind="muted" style={{ flex: 1 }}>{e.owned ? t.book.owned : t.book.notOwned}</Text>
+              {!e.owned && <PublicLibrary work={work} edition={e} short />}
             </View>
           </View>
-          {!e.owned && <PublicLibrary work={work} edition={e} />}
-        </Card>
-      ))}
+        ))}
+      </Card>
     </Page>
   );
 }

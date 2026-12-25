@@ -1,30 +1,21 @@
 import { useEffect, useState } from "react";
 import { Pencil } from "lucide-react";
+import { Link } from "react-router-dom";
 import { FORMATS, GENRES, THEMES, TOPICS, TRAITS, type BookDna, type Work } from "@whatbook/shared";
 import { dnaSentence } from "@whatbook/shared/src/phrases";
 import { api, ApiError } from "../api";
 import { useI18n } from "../i18n";
 import { Choices, Pills } from "./Choices";
-import { FormCard, toWorkInput, workDraft } from "./Forms";
-import { IconButton } from "./IconButton";
-import { TraitBars } from "./TraitBars";
-
-const BLANK: BookDna = {
-  genre: "story",
-  format: "readAloud",
-  topics: [],
-  themes: [],
-  traits: Object.fromEntries(TRAITS.map((t) => [t, 0])) as BookDna["traits"],
-  source: "parent",
-};
+import { IconLink } from "./IconButton";
+import { TRAIT_ICONS, TraitBars } from "./TraitBars";
 
 export function Dna({ work }: { work: Work }) {
   const { t, locale } = useI18n();
-  const [draft, setDraft] = useState<BookDna | null>(null);
   const [canDescribe, setCanDescribe] = useState(false);
   const [describing, setDescribing] = useState(false);
   const [error, setError] = useState<ApiError | null>(null);
   const dna = work.dna;
+  const edit = `/biblioteca/${work.id}/adn`;
 
   useEffect(() => {
     api.features().then((f) => setCanDescribe(f.describe), () => {});
@@ -43,26 +34,11 @@ export function Dna({ work }: { work: Work }) {
     }
   }
 
-  if (draft) {
-    return (
-      <FormCard
-        heading={t.dna.title}
-        onCancel={() => setDraft(null)}
-        onSubmit={async () => {
-          await api.updateWork(work.id, { ...toWorkInput(workDraft(work)), dna: { ...draft, source: "parent" } });
-          setDraft(null);
-        }}
-      >
-        <DnaFields value={draft} onChange={setDraft} />
-      </FormCard>
-    );
-  }
-
   return (
-    <section>
+    <section className="card dna">
       <div className="page-head">
         <h2>{t.dna.title}</h2>
-        {dna && <IconButton icon={Pencil} label={`${t.dna.edit}: ${t.dna.title}`} onClick={() => setDraft(dna)} />}
+        {dna && <IconLink icon={Pencil} label={`${t.dna.edit}: ${t.dna.title}`} to={edit} />}
       </div>
       {!dna ? (
         <p className="muted">{t.dna.none}</p>
@@ -79,7 +55,7 @@ export function Dna({ work }: { work: Work }) {
         {canDescribe && error?.code !== "aiUnknown" && (
           <button className="primary" onClick={describe} disabled={describing}>{describing ? t.dna.describing : t.dna.describe}</button>
         )}
-        <button onClick={() => setDraft(BLANK)} disabled={describing}>{canDescribe ? t.dna.byHand : t.dna.add}</button>
+        <Link className="button" to={edit}>{canDescribe ? t.dna.byHand : t.dna.add}</Link>
       </div>}
     </section>
   );
@@ -106,16 +82,22 @@ export function DnaFields({ value, onChange }: { value: BookDna; onChange: (v: B
       </div>
       <Choices legend={t.dna.topics} options={TOPICS} label={(v) => t.topics[v]} value={value.topics} onChange={(topics) => set({ topics })} />
       <Choices legend={t.dna.themes} options={THEMES} label={(v) => t.themes[v]} value={value.themes} onChange={(themes) => set({ themes })} />
-      <div className="row">
-        {TRAITS.map((trait) => (
-          <label key={trait}>
-            {t.traits[trait]}
-            <select name={trait} value={value.traits[trait]} onChange={(e) => set({ traits: { ...value.traits, [trait]: Number(e.target.value) } })}>
-              {t.levels.map((level, i) => <option key={i} value={i}>{level}</option>)}
-            </select>
-          </label>
-        ))}
-      </div>
+      <fieldset>
+        <legend>{t.dna.traits}</legend>
+        {TRAITS.map((trait) => {
+          const Icon = TRAIT_ICONS[trait];
+          const level = value.traits[trait];
+          return (
+            <label key={trait} className="slider trait">
+              <Icon size={22} strokeWidth={1.75} aria-hidden="true" />
+              <span>{t.traitsShort[trait]}</span>
+              <span className="muted">{t.levels[level]}</span>
+              <input name={trait} type="range" min={0} max={3} step={1} value={level} aria-label={t.traits[trait]} aria-valuetext={t.levels[level]}
+                onChange={(e) => set({ traits: { ...value.traits, [trait]: Number(e.target.value) } })} />
+            </label>
+          );
+        })}
+      </fieldset>
     </>
   );
 }

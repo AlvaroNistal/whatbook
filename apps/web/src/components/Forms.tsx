@@ -1,61 +1,11 @@
 import { useState, type FormEvent, type ReactNode } from "react";
-import { LANGUAGES, type EditionInput, type Language, type WorkInput } from "@whatbook/shared";
+import { X } from "lucide-react";
+import { LANGUAGES, type Language } from "@whatbook/shared";
+import type { EditionDraft, WorkDraft } from "@whatbook/shared/src/drafts";
 import { ApiError } from "../api";
 import { ErrorNote } from "./ErrorNote";
+import { IconButton } from "./IconButton";
 import { useI18n } from "../i18n";
-
-export interface EditionDraft {
-  title: string;
-  language: Language;
-  publisher: string;
-  translator: string;
-  isbn: string;
-  /** Comes from the catalogue; not typed by hand. */
-  coverUrl: string | null;
-  owned: boolean;
-}
-export interface WorkDraft {
-  author: string;
-  illustrator: string;
-  originalLanguage: Language | "";
-  ageMin: string;
-  ageMax: string;
-  notes: string;
-}
-
-export const editionDraft = (e?: EditionInput): EditionDraft => ({
-  title: e?.title ?? "",
-  language: e?.language ?? "es",
-  publisher: e?.publisher ?? "",
-  translator: e?.translator ?? "",
-  isbn: e?.isbn ?? "",
-  coverUrl: e?.coverUrl ?? null,
-  owned: e?.owned ?? true,
-});
-export const workDraft = (w?: WorkInput): WorkDraft => ({
-  author: w?.author ?? "",
-  illustrator: w?.illustrator ?? "",
-  originalLanguage: w?.originalLanguage ?? "",
-  ageMin: w?.ageMin?.toString() ?? "",
-  ageMax: w?.ageMax?.toString() ?? "",
-  notes: w?.notes ?? "",
-});
-
-export const toEditionInput = (d: EditionDraft): EditionInput => ({
-  ...d,
-  publisher: d.publisher || null,
-  translator: d.translator || null,
-  isbn: d.isbn || null,
-});
-/** Without the Book DNA, which has its own form: leaving it out keeps it as it is. */
-export const toWorkInput = (d: WorkDraft): Omit<WorkInput, "dna"> => ({
-  author: d.author || null,
-  illustrator: d.illustrator || null,
-  originalLanguage: d.originalLanguage || null,
-  ageMin: d.ageMin === "" ? null : Number(d.ageMin),
-  ageMax: d.ageMax === "" ? null : Number(d.ageMax),
-  notes: d.notes || null,
-});
 
 export function EditionFields({ value, onChange }: { value: EditionDraft; onChange: (v: EditionDraft) => void }) {
   const { t } = useI18n();
@@ -132,25 +82,46 @@ export function WorkFields({ value, onChange }: { value: WorkDraft; onChange: (v
   );
 }
 
-/** Shared form shell: submit state and translated errors. */
-export function FormCard(props: { heading: string; onSubmit: () => Promise<void>; onCancel: () => void; children: ReactNode }) {
-  const { t } = useI18n();
+function useSubmit(action: () => Promise<void>) {
   const [error, setError] = useState<ApiError | null>(null);
   const [saving, setSaving] = useState(false);
-
   async function submit(e: FormEvent) {
     e.preventDefault();
     setError(null);
     setSaving(true);
     try {
-      await props.onSubmit();
+      await action();
     } catch (err) {
       setError(err instanceof ApiError ? err : new ApiError("server"));
     } finally {
       setSaving(false);
     }
   }
+  return { error, saving, submit };
+}
 
+/** Editing something is a screen of its own: close, title and save stay at the top. */
+export function EditScreen(props: { heading: string; onSubmit: () => Promise<void>; onClose: () => void; children: ReactNode; /** What else can be done with it, like deleting it. */ after?: ReactNode }) {
+  const { t } = useI18n();
+  const { error, saving, submit } = useSubmit(props.onSubmit);
+  return (
+    <form className="edit" onSubmit={submit}>
+      <div className="edit-bar">
+        <IconButton icon={X} label={t.form.cancel} onClick={props.onClose} disabled={saving} />
+        <h1>{props.heading}</h1>
+        <button type="submit" className="primary" disabled={saving}>{saving ? t.form.saving : t.form.save}</button>
+      </div>
+      <ErrorNote error={error} />
+      {props.children}
+      {props.after}
+    </form>
+  );
+}
+
+/** A form inside a page, for the catalogue. */
+export function FormCard(props: { heading: string; onSubmit: () => Promise<void>; onCancel: () => void; children: ReactNode }) {
+  const { t } = useI18n();
+  const { error, saving, submit } = useSubmit(props.onSubmit);
   return (
     <form className="card form" onSubmit={submit}>
       <h2>{props.heading}</h2>
