@@ -79,7 +79,7 @@ export interface ScannedBook {
 
 /** Letters and numbers only, so that accents, capitals, hyphens and curly quotes never get in the way. */
 /** Books whose title, author or illustrator has every word, or whose ISBN has the digits. */
-export function searchWorks(works: Work[], query: string): Work[] {
+export function searchWorks<T extends Pick<Work, "author" | "illustrator"> & { editions: Pick<Edition, "title" | "isbn">[] }>(works: T[], query: string): T[] {
   if (!query.trim()) return works;
   const wanted = words(query).split(" ").filter(Boolean);
   const digits = query.replace(/[\s-]/g, "");

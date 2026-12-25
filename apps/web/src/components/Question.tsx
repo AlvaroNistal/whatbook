@@ -8,7 +8,7 @@ export type Option = [Answer, string, () => void];
 /** A question answered with one tap, in the middle of the screen wherever the page is. */
 export function Question({ title, about, options, cancel, onCancel }: {
   title: string;
-  /** The book it is about: its card may be gone. */
+  /** The book it is about, whose card may be gone, or what the answer means. */
   about?: string;
   options: Option[];
   cancel: string;
