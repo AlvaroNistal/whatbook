@@ -48,6 +48,8 @@ function useScroll() {
     previous.current = pathname;
     const target = type === "POP" ? places.get(key) ?? 0 : 0;
     let frame = 0;
+    // Something opened over the same page: this is where the page was.
+    if (!moved) places.set(key, window.scrollY);
     if (moved) {
       window.scrollTo(0, 0);
       const until = performance.now() + 1500;

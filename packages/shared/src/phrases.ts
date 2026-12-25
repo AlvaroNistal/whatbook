@@ -1,7 +1,7 @@
 import { words, type Edition, type Language, type Work } from "./index.js";
 import { TRAITS, type BookDna, type Trait } from "./dna.js";
 import type { Messages } from "./messages.js";
-import type { Reason } from "./recommend.js";
+import type { Caution, Reason } from "./recommend.js";
 
 /** "a, b y c". Phones' JavaScript lacks the standard way to do this. */
 export function joinList(items: string[], locale: Language): string {
@@ -43,6 +43,18 @@ export function shortReason(reason: Reason, t: Messages, locale: Language, title
         ...reason.topics.map((v) => t.topics[v]),
         ...reason.traits.map((v) => t.traits[v]),
       ]));
+  }
+}
+
+export function cautionText(caution: Caution, t: Messages, nameOf: (childId: string) => string): string {
+  const c = t.suggestion.cautions;
+  switch (caution.kind) {
+    case "intense": return c.intense;
+    case "longText": return c.longText;
+    case "complex": return c.complex;
+    case "tooYoung": return c.tooYoung(nameOf(caution.childId), caution.from);
+    case "tooOld": return c.tooOld(nameOf(caution.childId), caution.to);
+    case "hardWords": return c.hardWords(nameOf(caution.childId), t.bookLanguage[caution.language]);
   }
 }
 

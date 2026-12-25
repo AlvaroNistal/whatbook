@@ -1,11 +1,11 @@
 import { useEffect, useMemo, useState } from "react";
-import { Bookmark, Check, GalleryHorizontalEnd, List, RotateCcw, X } from "lucide-react";
-import { Link, useSearchParams } from "react-router-dom";
+import { Bookmark, Check, ChevronRight, GalleryHorizontalEnd, List, RotateCcw, X } from "lucide-react";
+import { Link, useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import {
   ageOf, primaryEdition, RATINGS,
   type DismissReason, type Edition, type FeedbackPatch, type Rating, type Recommendation,
 } from "@whatbook/shared";
-import { fullReason, shortReason } from "@whatbook/shared/src/phrases";
+import { shortReason } from "@whatbook/shared/src/phrases";
 import { toApiError, type ApiError } from "@whatbook/shared/src/client";
 import { feedFor } from "@whatbook/shared/src/store";
 import { api, store } from "../api";
@@ -15,7 +15,8 @@ import { ErrorNote } from "../components/ErrorNote";
 import { IconButton } from "../components/IconButton";
 import { GiftList } from "../components/GiftList";
 import { LibraryLink } from "../components/LibraryLink";
-import { Question } from "../components/Question";
+import { Question, type Option } from "../components/Question";
+import { Suggestion } from "../components/Suggestion";
 import { Loading } from "../components/Loading";
 import { useFamily } from "../family";
 import { useI18n } from "../i18n";
@@ -32,6 +33,8 @@ const preferred = () => {
 export function Discover() {
   const { t, locale } = useI18n();
   const [params, setParams] = useSearchParams();
+  const location = useLocation();
+  const navigate = useNavigate();
   const wanted = params.get("para");
   const [error, setError] = useState<ApiError | null>(null);
   /** The card showing a quick question instead of its buttons. "owned" is the answer to the first one. */
@@ -81,6 +84,30 @@ export function Discover() {
   const titleOf = (id: string) => primaryEdition(workById.get(id)!).title;
   const nameOf = (id: string) => children.find((c) => c.id === id)!.nickname;
   const here = { from: `/?${params}` };
+  /** One recommendation opened up has its own place in the address, so the phone's back gesture closes it. */
+  const opened = params.get("libro");
+  const more = (workId: string) => {
+    const search = new URLSearchParams(params);
+    search.set("libro", workId);
+    return { to: { search: `?${search}` }, state: { opened: true } };
+  };
+  const close = () => {
+    if (location.state?.opened) return navigate(-1);
+    const rest = new URLSearchParams(params);
+    rest.delete("libro");
+    setParams(rest, { replace: true });
+  };
+  const suggestion = (item: Recommendation | undefined, answers: { want: () => void; no: () => void; known?: () => void }) => {
+    if (!item?.because.length) return null;
+    const then = (action: () => void) => () => {
+      close();
+      action();
+    };
+    return (
+      <Suggestion key={item.workId} item={item} works={works} readers={children.filter((c) => targets.includes(c.id))} from={here.from} onClose={close}
+        onWant={then(answers.want)} onRefuse={then(answers.no)} onKnow={answers.known && then(answers.known)} />
+    );
+  };
   const targets = childId ? [childId] : children.map((c) => c.id);
 
   const act = (action: () => Promise<unknown>) => {
@@ -102,6 +129,8 @@ export function Discover() {
   }
   const setAll = (workId: string, patch: FeedbackPatch) =>
     Promise.all(targets.map((id) => api.setFeedback(id, workId, patch)));
+  const want = (workId: string) =>
+    answer(() => setAll(workId, { saved: true }), t.discover.savedNotice, () => setAll(workId, { saved: false }));
   const dismiss = (workId: string, dismissReason: DismissReason) =>
     answer(
       () => setAll(workId, { dismissed: true, dismissReason }),
@@ -127,20 +156,20 @@ export function Discover() {
   const saved = marked("saved").filter((id) => !workById.get(id)!.editions.some((e) => e.owned));
   const dismissed = marked("dismissed");
 
-  function question(edition: Edition): { title: string; options: [string, () => void][] } {
+  function question(edition: Edition): { title: string; options: Option[] } {
     const { workId, step, owned = false } = asking!;
     if (step === "whyNot") {
       const reasons: DismissReason[] = [...whyNot({ work: workById.get(workId)!, edition }), "other"];
-      return { title: t.discover.whyNot, options: reasons.map((r) => [t.discover.dismissReasons[r], () => dismiss(workId, r)]) };
+      return { title: t.discover.whyNot, options: reasons.map((r) => [r, t.discover.dismissReasons[r], () => dismiss(workId, r)]) };
     }
     if (step === "have") {
       // An opinion belongs to one child, so the shared view only records owning.
-      if (!childId) return { title: t.discover.haveIt, options: [[t.discover.yesHome, () => know(edition, true, null)]] };
+      if (!childId) return { title: t.discover.haveIt, options: [["yesHome", t.discover.yesHome, () => know(edition, true, null)]] };
       const next = (value: boolean) => () => setAsking({ workId, step: "opinion", owned: value });
-      return { title: t.discover.haveIt, options: [[t.discover.yesHome, next(true)], [t.discover.notHome, next(false)]] };
+      return { title: t.discover.haveIt, options: [["yesHome", t.discover.yesHome, next(true)], ["notHome", t.discover.notHome, next(false)]] };
     }
-    const options: [string, () => void][] = RATINGS.map((r) => [t.ratings[r], () => know(edition, owned, r)]);
-    if (owned && !edition.owned) options.push([t.discover.unread, () => know(edition, true, null)]);
+    const options: Option[] = RATINGS.map((r) => [r, t.ratings[r], () => know(edition, owned, r)]);
+    if (owned && !edition.owned) options.push(["unread", t.discover.unread, () => know(edition, true, null)]);
     return { title: t.discover.opinion(nameOf(childId!)), options };
   }
 
@@ -151,13 +180,13 @@ export function Discover() {
     const other = work.editions.find((e) => e.owned && e.language !== edition.language);
     return (
       <li key={work.id} className="card rec">
-        <Link to={`/biblioteca/${work.id}`} state={here} className="rec-cover" tabIndex={-1} aria-hidden="true">
+        <Link {...more(work.id)} className="rec-cover" tabIndex={-1} aria-hidden="true">
           <Cover edition={edition} author={work.author} />
         </Link>
         <div className="rec-body">
           {/* Only the two ends of the scale are worth a label. */}
           {item.label !== "explore" && <span className={`label ${item.label}`}>{t.discover.labels[item.label]}</span>}
-          <h3><Link to={`/biblioteca/${work.id}`} state={here} lang={edition.language}>{edition.title}</Link></h3>
+          <h3><Link {...more(work.id)} lang={edition.language}>{edition.title}</Link></h3>
           <p className="muted">
             {[work.author, t.bookLanguage[edition.language]].filter(Boolean).join(" · ")}
             {(edition.owned || other) && (
@@ -167,15 +196,11 @@ export function Discover() {
           {item.because.map((b) => (
             <p key={b.childId} className="why">
               {item.because.length > 1 && <strong>{nameOf(b.childId)}: </strong>}
-              {shortReason(b.reasons[0], t, locale, titleOf)}
+              <Link {...more(work.id)} aria-label={`${shortReason(b.reasons[0], t, locale, titleOf)}. ${t.suggestion.open(edition.title)}`}>
+                {shortReason(b.reasons[0], t, locale, titleOf)}<ChevronRight size={17} aria-hidden="true" />
+              </Link>
             </p>
           ))}
-          {item.because.some((b) => b.reasons.length > 1) && (
-            <details>
-              <summary>{t.discover.why}</summary>
-              {item.because.map((b) => b.reasons.map((r) => <p key={b.childId + r.kind}>{fullReason(r, nameOf(b.childId), t, locale, titleOf)}</p>))}
-            </details>
-          )}
         </div>
         {asking?.workId === work.id ? (
           <Question key={asking.step} {...question(edition)} cancel={t.form.cancel} onCancel={() => setAsking(null)} />
@@ -189,11 +214,7 @@ export function Discover() {
                 <Check size={16} aria-hidden="true" /> {t.discover.known}
               </button>
             )}
-            <button onClick={() => answer(
-              () => setAll(work.id, { saved: true }),
-              t.discover.savedNotice,
-              () => setAll(work.id, { saved: false }),
-            )}>
+            <button onClick={() => want(work.id)}>
               <Bookmark size={16} aria-hidden="true" /> {t.discover.save}
             </button>
           </div>
@@ -232,6 +253,15 @@ export function Discover() {
     </div>
   );
   const asList = list || !views;
+  const openInList = (workId: string) => {
+    const item = sections.flatMap((s) => s.items).find((i) => i.workId === workId);
+    const edition = item && workById.get(workId)!.editions.find((e) => e.id === item.editionId)!;
+    return suggestion(item, {
+      want: () => want(workId),
+      no: () => setAsking({ workId, step: "whyNot" }),
+      known: childId || !edition?.owned ? () => setAsking({ workId, step: edition?.owned ? "opinion" : "have", owned: edition?.owned }) : undefined,
+    });
+  };
 
   return (
     <>
@@ -248,9 +278,10 @@ export function Discover() {
       {childId && asList && <div className="deck-head"><h1>{t.deck.listTitle(nameOf(childId))}</h1>{views}</div>}
       {!asList && !deck && !unreachable && <Loading />}
       {childId && deck && !asList && (
-        <Deck key={childId} childId={childId} name={nameOf(childId)} works={workById} from={here.from} items={deck}
+        <Deck key={childId} childId={childId} name={nameOf(childId)} works={workById} items={deck}
           reason={(item) => shortReason(item.because[0].reasons[0], t, locale, titleOf)}
-          views={views} onMore={() => show("lista")} />
+          views={views} onMore={() => show("lista")} more={more}
+          opened={(answers) => opened && suggestion(deck.find((i) => i.workId === opened && !i.decided && i === deck.find((d) => !d.decided)), answers)} />
       )}
       {saved.length > 0 && (
         <button className="wanted" onClick={() => document.getElementById("wanted")?.scrollIntoView()}>
@@ -266,6 +297,7 @@ export function Discover() {
           <ul className="recs">{section.items.map(card)}</ul>
         </section>
       ))}
+      {asList && opened && openInList(opened)}
       {shelf(t.discover.savedList, saved, t.discover.unsave, { saved: false })}
       {childId && <GiftList key={`gift-${childId}`} childId={childId} name={nameOf(childId)} empty={!saved.length} />}
       <p className="muted small">{t.sample}</p>

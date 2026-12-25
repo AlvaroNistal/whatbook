@@ -124,8 +124,6 @@ fieldset .chips { margin: 0; }
 .track i { height: 12px; border-radius: 3px; background: var(--line); }
 .track i.on { background: var(--accent); }
 
-.rec details { font-size: 0.88rem; color: var(--muted); }
-.rec summary { cursor: pointer; padding: 6px 0; }
 .rec p.why { margin: 6px 0 2px; }
 
 .rec .actions, .question { grid-column: 1 / -1; }
@@ -493,8 +491,38 @@ button, .button { max-width: 100%; overflow-wrap: anywhere; }
 @media (pointer: coarse) { .views button { min-height: 44px; } }
 button.icon { flex: none; width: 44px; min-height: 44px; padding: 0; border-radius: 50%; }
 .page-head > h1, .page-head > h2 { flex: 1; min-width: 0; }
-.rec .why:not(details *) { color: var(--accent); font-weight: 600; }
+.rec .why { color: var(--accent); font-weight: 600; }
 .notice button { flex: none; white-space: nowrap; }
 .danger-zone button { gap: 8px; }
 .page-head > h2 { margin-block: 0; }
 section > .page-head { margin-top: 28px; }
+.why a { display: inline-flex; align-items: center; gap: 2px; max-width: 100%; color: inherit; text-decoration: none; padding: 5px 0; margin: -5px 0; }
+.why a svg { flex: none; }
+
+/* A recommendation opened up: from the bottom on a phone, in the middle on a wide screen. */
+html:has(.sheet[open]) { overflow: hidden; }
+.sheet { width: 100%; max-width: 560px; max-height: 92dvh; margin: auto auto 0; padding: 0; border: 0; border-radius: 32px 32px 0 0; background: var(--paper); color: var(--ink); overflow: auto; overscroll-behavior: contain; animation: sheet-up 0.28s cubic-bezier(0.2, 0.8, 0.3, 1); }
+.sheet::backdrop { background: rgb(30 20 15 / 0.38); animation: appear 0.2s ease-out; }
+@media (min-width: 701px) { .sheet { margin: auto; border-radius: 32px; max-height: 88dvh; } }
+@keyframes sheet-up { from { transform: translateY(40%); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .sheet, .sheet::backdrop { animation: none; } }
+.sheet-body { padding: 20px 20px 4px; }
+.sheet-head { display: grid; grid-template-columns: 92px minmax(0, 1fr) 44px; gap: 14px; align-items: start; }
+.sheet-head h2 { margin: 2px 0 6px; font-size: 1.3rem; line-height: 1.2; }
+.sheet-head p { margin: 2px 0; font-size: 0.92rem; }
+.sheet .cover { padding: 9px; } .sheet .cover.photo { padding: 0; }
+.sheet .cover-title { font-size: 0.8rem; } .sheet .cover-author { font-size: 0.6rem; }
+.sheet h3 { margin: 24px 0 8px; font-family: var(--title); font-size: 1.1rem; font-weight: 700; }
+.sheet .bars { max-width: none; margin: 10px 0; }
+.points { list-style: none; margin: 0; padding: 0; display: grid; gap: 9px; }
+.points li { display: grid; grid-template-columns: 20px minmax(0, 1fr); gap: 9px; align-items: start; overflow-wrap: anywhere; }
+.points svg { margin-top: 3px; color: #2c6b46; }
+.points i { width: 8px; height: 8px; margin: 9px 0 0 5px; border-radius: 50%; background: var(--accent); }
+.alike { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 104px)); gap: 12px; }
+.alike a { display: grid; gap: 6px; font-size: 0.82rem; line-height: 1.3; text-decoration: none; overflow-wrap: anywhere; }
+.sheet-full { display: inline-flex; align-items: center; gap: 4px; min-height: 44px; margin-top: 16px; font-weight: 600; text-decoration: none; color: var(--accent); }
+.sheet .deck-buttons { bottom: 0; grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); margin: 0; padding: 10px 16px calc(12px + env(safe-area-inset-bottom)); background: var(--paper); box-shadow: 0 -10px 14px var(--paper); }
+.sheet .deck-buttons button:not(.primary) { background: var(--card); }
+.sheet h3 + p { margin-top: 0; }
+.question .chips button, .deck-last .chips button { gap: 7px; }
+.question .chips svg, .deck-last .chips svg { flex: none; color: var(--accent); }

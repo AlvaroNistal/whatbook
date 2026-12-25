@@ -1,5 +1,5 @@
 import { ageOf, yearNow, type Child } from "./child.js";
-import { oneOf, TRAITS, type Theme, type Topic, type Trait } from "./dna.js";
+import { oneOf, TRAITS, type BookDna, type Theme, type Topic, type Trait } from "./dna.js";
 import { words, type Edition, type Language, type Work } from "./index.js";
 import { record, ValidationError } from "./validate.js";
 
@@ -139,6 +139,53 @@ function favouriteAuthor({ authors }: Known, work: Work): string | null {
   }) ?? null;
 }
 
+/** What two books share. Themes say more about a story than its topics do. */
+function common(a: BookDna, b: BookDna) {
+  const topics = a.topics.filter((t) => b.topics.includes(t));
+  const themes = a.themes.filter((t) => b.themes.includes(t));
+  const traits = TRAITS.filter((t) => ["humour", "adventure", "rhyme", "repetition"].includes(t) && a.traits[t] >= 2 && b.traits[t] >= 2);
+  return { topics, themes, traits, overlap: topics.length + themes.length * 2 + traits.length };
+}
+
+/** Books at home that resemble this one, closest first. They must share a subject: being funny is not enough. */
+export function similarAtHome(work: Work, works: Work[], most = 3): Work[] {
+  if (!work.dna) return [];
+  return works
+    .filter((w) => w.id !== work.id && w.dna && w.editions.some((e) => e.owned))
+    .map((w) => ({ w, ...common(work.dna!, w.dna!) }))
+    .filter((s) => s.overlap >= 2 && s.topics.length + s.themes.length > 0)
+    .sort((a, b) => b.overlap - a.overlap || a.w.id.localeCompare(b.w.id))
+    .slice(0, most)
+    .map((s) => s.w);
+}
+
+/** What a parent may want to know before choosing it. Only what the data says; silence is not a promise. */
+export type Caution =
+  | { kind: "intense" }
+  | { kind: "longText" }
+  | { kind: "complex" }
+  | { kind: "tooYoung"; childId: string; from: number }
+  | { kind: "tooOld"; childId: string; to: number }
+  | { kind: "hardWords"; childId: string; language: Language };
+
+export function cautions(children: Child[], work: Work, edition: Edition, year = yearNow()): Caution[] {
+  if (!work.dna) return [];
+  const { traits } = work.dna;
+  const list: Caution[] = [];
+  for (const child of children) {
+    const age = ageOf(child, year);
+    if (work.ageMin !== null && age < work.ageMin) list.push({ kind: "tooYoung", childId: child.id, from: work.ageMin });
+    if (work.ageMax !== null && age > work.ageMax) list.push({ kind: "tooOld", childId: child.id, to: work.ageMax });
+  }
+  if (traits.intensity >= 2) list.push({ kind: "intense" });
+  if (traits.textDensity >= 3) list.push({ kind: "longText" });
+  if (traits.complexity >= 3) list.push({ kind: "complex" });
+  for (const child of children) {
+    if (traits.vocabulary >= 2 && child.languages[edition.language].exposure !== "dominant") list.push({ kind: "hardWords", childId: child.id, language: edition.language });
+  }
+  return list;
+}
+
 /** Scores one work for one child, or returns null when it should not be suggested at all. */
 function match(known: Known, work: Work): Match | null {
   const { child, age, likedTopics } = known;
@@ -169,10 +216,7 @@ function match(known: Known, work: Work): Match | null {
   let closest: { overlap: number; reason: Reason } | null = null;
   for (const { work: w, weight } of known.signals) {
     if (w.id === work.id) continue;
-    const topics = dna.topics.filter((t) => w.dna!.topics.includes(t));
-    const themes = dna.themes.filter((t) => w.dna!.themes.includes(t));
-    const traits = TRAITS.filter((t) => ["humour", "adventure", "rhyme", "repetition"].includes(t) && dna.traits[t] >= 2 && w.dna!.traits[t] >= 2);
-    const overlap = topics.length + themes.length * 2 + traits.length;
+    const { topics, themes, traits, overlap } = common(dna, w.dna!);
     // Several favourites should not swamp everything else.
     score += (Math.sign(weight) * Math.min(overlap, 4)) / 2;
     if (weight > 0 && (themes.length || topics.length) && overlap > (closest?.overlap ?? 0)) {

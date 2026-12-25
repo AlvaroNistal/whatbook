@@ -48,9 +48,10 @@ export const IconButton = ({ icon, label, onPress, disabled = false }: { icon: I
 );
 
 /** One of several choices, like the children or the filters. */
-export const Chip = ({ label, selected, onPress }: { label: string; selected: boolean; onPress: () => void }) => (
-  <Pressable accessibilityRole="button" accessibilityState={{ selected }} onPress={onPress} style={[styles.chip, selected && { backgroundColor: color.ink }]}>
-    <Text style={{ color: selected ? "#fff" : color.ink, fontWeight: "500" }}>{label}</Text>
+export const Chip = ({ label, icon, selected, onPress }: { label: string; icon?: IconName; selected: boolean; onPress: () => void }) => (
+  <Pressable accessibilityRole="button" accessibilityLabel={label} accessibilityState={{ selected }} onPress={onPress} style={[styles.chip, selected && { backgroundColor: color.ink }]}>
+    {icon && <Icon name={icon} size={18} tint={selected ? "#fff" : color.accent} />}
+    <Text style={{ flexShrink: 1, color: selected ? "#fff" : color.ink, fontWeight: "500" }}>{label}</Text>
   </Pressable>
 );
 
@@ -84,7 +85,7 @@ const styles = StyleSheet.create({
   muted: { color: color.muted, fontSize: 14, lineHeight: 20 },
   button: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8, minHeight: 50, paddingHorizontal: 18, paddingVertical: 8, borderRadius: 25 },
   column: { flexDirection: "column", gap: 3, minHeight: 62, paddingHorizontal: 6, borderRadius: 31 },
-  chip: { minHeight: 44, justifyContent: "center", paddingHorizontal: 18, borderRadius: 22, backgroundColor: "rgba(255,255,255,0.8)" },
+  chip: { flexDirection: "row", alignItems: "center", gap: 7, minHeight: 44, justifyContent: "center", paddingHorizontal: 18, borderRadius: 22, backgroundColor: "rgba(255,255,255,0.8)" },
   pill: { flexDirection: "row", alignItems: "center", gap: 5, paddingHorizontal: 10, paddingVertical: 4, borderRadius: 99, backgroundColor: "rgba(60,50,40,0.07)" },
   card: { backgroundColor: "rgba(255,255,255,0.75)", borderRadius: 22, padding: 16, gap: 4 },
 });

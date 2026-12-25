@@ -89,7 +89,7 @@ export default function Discover() {
             : <Text kind="muted" style={{ textAlign: "center", padding: 32 }}>{ageOf(child) > 8 ? t.discover.tooOld : t.phone.empty}</Text>}
         </>
       ) : !deck ? !unreachable && <Loading /> : (
-        <Deck key={childId} childId={childId} name={child.nickname} items={deck} works={byId}
+        <Deck key={childId} childId={childId} child={child} name={child.nickname} items={deck} works={byId}
           reason={(item) => shortReason(item.because[0].reasons[0], t, locale, (id) => primaryEdition(byId.get(id)!).title)}
           views={views} onMore={() => show(true)} />
       )}

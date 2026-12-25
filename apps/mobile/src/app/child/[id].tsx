@@ -6,6 +6,7 @@ import { toApiError, type ApiError } from "@whatbook/shared/src/client";
 import { api } from "../../api";
 import { Cover } from "../../components/Cover";
 import { Page } from "../../components/Page";
+import { ANSWER_ICONS } from "../../components/icons";
 import { Button, Card, Chip, ErrorNote, IconButton, Loading, Pill, Text } from "../../components/ui";
 import { useFamily } from "../../fresh";
 import { useApp } from "../../session";
@@ -88,7 +89,7 @@ export default function ChildPage() {
                 </View>
                 {changing === f.workId && (
                   <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
-                    {RATINGS.map((r) => <Chip key={r} label={t.ratings[r]} selected={r === f.rating} onPress={() => rate(r)} />)}
+                    {RATINGS.map((r) => <Chip key={r} icon={ANSWER_ICONS[r]} label={t.ratings[r]} selected={r === f.rating} onPress={() => rate(r)} />)}
                     <Chip label={t.discover.noRating} selected={false} onPress={() => rate(null)} />
                   </View>
                 )}

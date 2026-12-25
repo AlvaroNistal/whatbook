@@ -1,8 +1,18 @@
 import { useEffect, useRef } from "react";
 import { X } from "lucide-react";
+import { ANSWER_ICONS, type Answer } from "./icons";
+
+/** What it is, what it says, and what it does. */
+export type Option = [Answer, string, () => void];
+
+/** One quick answer, with its picture. */
+export function AnswerButton({ option: [key, label, choose] }: { option: Option }) {
+  const Icon = ANSWER_ICONS[key];
+  return <button onClick={choose}><Icon size={17} aria-hidden="true" /> {label}</button>;
+}
 
 /** A question answered with one tap, shown in place of a card's buttons. */
-export function Question(props: { title: string; options: [string, () => void][]; cancel: string; onCancel: () => void }) {
+export function Question(props: { title: string; options: Option[]; cancel: string; onCancel: () => void }) {
   const ref = useRef<HTMLDivElement>(null);
   // The button they pressed is gone, so the question takes the focus.
   useEffect(() => ref.current?.focus({ preventScroll: true }), []);
@@ -13,7 +23,7 @@ export function Question(props: { title: string; options: [string, () => void][]
         <X size={18} aria-hidden="true" />
       </button>
       <div className="chips">
-        {props.options.map(([label, choose]) => <button key={label} onClick={choose}>{label}</button>)}
+        {props.options.map((o) => <AnswerButton key={o[0]} option={o} />)}
       </div>
     </div>
   );

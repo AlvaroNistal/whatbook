@@ -1,6 +1,6 @@
 import { useRef, useState, type PointerEvent, type ReactNode } from "react";
-import { Bookmark, Check, Undo2, X } from "lucide-react";
-import { Link } from "react-router-dom";
+import { Bookmark, Check, ChevronRight, Undo2, X } from "lucide-react";
+import { Link, type LinkProps } from "react-router-dom";
 import { RATINGS, type DeckItem, type DismissReason, type Edition, type Rating, type Recommendation, type Work } from "@whatbook/shared";
 import { toApiError, type ApiError } from "@whatbook/shared/src/client";
 import { api } from "../api";
@@ -8,7 +8,7 @@ import { useI18n } from "../i18n";
 import { Cover } from "./Cover";
 import { DnaLine } from "./DnaLine";
 import { ErrorNote } from "./ErrorNote";
-import { Question } from "./Question";
+import { AnswerButton, Question, type Option } from "./Question";
 
 type Way = "want" | "no" | "known";
 interface Decision {
@@ -23,16 +23,19 @@ const STARTED = 8;
 const FLY_MS = 220;
 
 /** Today's five books, one at a time: swipe, or use the buttons. */
-export function Deck({ childId, name, items, works, from, reason, views, onMore }: {
+export function Deck({ childId, name, items, works, reason, views, onMore, more, opened }: {
   childId: string;
   name: string;
   items: DeckItem[];
   works: Map<string, Work>;
-  from: string;
   reason: (item: Recommendation) => string;
   /** The switch between cards and list. */
   views: ReactNode;
   onMore: () => void;
+  /** Where one recommendation opens up. */
+  more: (workId: string) => LinkProps;
+  /** The opened one, given what each of its answers does. */
+  opened: (answers: Record<Way, () => void>) => ReactNode;
 }) {
   const { t } = useI18n();
   const [last, setLast] = useState<Decision | null>(null);
@@ -82,6 +85,7 @@ export function Deck({ childId, name, items, works, from, reason, views, onMore 
       () => Promise.all([owned && own(true), rating && feedback(edition.workId, { rating })]),
       () => Promise.all([owned && own(false), rating && feedback(edition.workId, { rating: null })]));
   }
+  const ask = () => !leaving && setAsking({ workId: current.workId, step: "have", owned: false });
   function undo() {
     const decision = last!;
     setLast(null);
@@ -128,13 +132,13 @@ export function Deck({ childId, name, items, works, from, reason, views, onMore 
     },
   };
 
-  function question(edition: Edition): { title: string; options: [string, () => void][] } {
+  function question(edition: Edition): { title: string; options: Option[] } {
     if (asking!.step === "have") {
       const then = (owned: boolean) => () => setAsking({ workId: edition.workId, step: "opinion", owned });
-      return { title: t.discover.haveIt, options: [[t.discover.yesHome, then(true)], [t.discover.notHome, then(false)]] };
+      return { title: t.discover.haveIt, options: [["yesHome", t.discover.yesHome, then(true)], ["notHome", t.discover.notHome, then(false)]] };
     }
-    const options: [string, () => void][] = RATINGS.map((r) => [t.ratings[r], () => know(edition, asking!.owned, r)]);
-    if (asking!.owned) options.push([t.discover.unread, () => know(edition, true, null)]);
+    const options: Option[] = RATINGS.map((r) => [r, t.ratings[r], () => know(edition, asking!.owned, r)]);
+    if (asking!.owned) options.push(["unread", t.discover.unread, () => know(edition, true, null)]);
     return { title: t.discover.opinion(name), options };
   }
 
@@ -152,12 +156,12 @@ export function Deck({ childId, name, items, works, from, reason, views, onMore 
         style={by ? { transform: `translateX(${by}px) rotate(${by / 22}deg)` } : undefined} {...(top ? pointer : {})}>
         <span className="stamp yes" aria-hidden="true" style={{ opacity: Math.min(1, Math.max(0, by / ENOUGH)) }}>{t.discover.save}</span>
         <span className="stamp no" aria-hidden="true" style={{ opacity: Math.min(1, Math.max(0, -by / ENOUGH)) }}>{t.deck.no}</span>
-        <Link to={`/biblioteca/${work.id}`} state={{ from }} draggable={false}>
+        <Link {...more(work.id)} draggable={false}>
           <Cover edition={edition} author={work.author} />
           <h2 lang={edition.language}>{edition.title}</h2>
         </Link>
         <p className="muted">{[work.author, t.bookLanguage[edition.language]].filter(Boolean).join(" · ")}</p>
-        <p className="why">{reason(item)}</p>
+        <p className="why"><Link {...more(work.id)} draggable={false} aria-label={`${reason(item)}. ${t.suggestion.open(edition.title)}`}>{reason(item)}<ChevronRight size={17} aria-hidden="true" /></Link></p>
         {work.dna && <DnaLine dna={work.dna} />}
       </article>
     );
@@ -193,10 +197,11 @@ export function Deck({ childId, name, items, works, from, reason, views, onMore 
         : (
           <div className="deck-buttons">
             <button onClick={refuse}><X size={20} aria-hidden="true" /> {t.deck.no}</button>
-            <button onClick={() => !leaving && setAsking({ workId: current.workId, step: "have", owned: false })}><Check size={20} aria-hidden="true" /> {t.discover.known}</button>
+            <button onClick={ask}><Check size={20} aria-hidden="true" /> {t.discover.known}</button>
             <button className="primary" onClick={want}><Bookmark size={20} aria-hidden="true" /> {t.discover.save}</button>
           </div>
         ))}
+      {current && !leaving && opened({ want, no: refuse, known: ask })}
       <ErrorNote error={error} />
       <div className="deck-last" role="status">
         {last && !asking && works.has(last.item.workId) && (
@@ -206,7 +211,7 @@ export function Deck({ childId, name, items, works, from, reason, views, onMore 
             {last.way === "no" && (
               <div className="chips">
                 <span className="muted">{t.discover.whyNot}</span>
-                {whyNot(find(last.item)).map((r) => <button key={r} onClick={() => because(r)}>{t.discover.dismissReasons[r]}</button>)}
+                {whyNot(find(last.item)).map((r) => <AnswerButton key={r} option={[r, t.discover.dismissReasons[r], () => because(r)]} />)}
               </div>
             )}
           </>

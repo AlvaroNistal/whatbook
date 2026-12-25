@@ -1,0 +1,15 @@
+import { Baby, BookCheck, Brain, Cake, Clock, Ellipsis, Globe, Heart, House, Languages, Meh, PenLine, Shapes, Shuffle, Smile, Star, ThumbsDown, ThumbsUp, type LucideIcon } from "lucide-react";
+import type { DismissReason, Rating, Reason } from "@whatbook/shared";
+
+/** Every quick answer about a book. */
+export type Answer = DismissReason | Rating | "yesHome" | "notHome" | "unread";
+export const ANSWER_ICONS: Record<Answer, LucideIcon> = {
+  topic: Shapes, tooEasy: Baby, tooHard: Brain, languageEs: Languages, languageEn: Languages, other: Ellipsis,
+  loved: Heart, liked: ThumbsUp, ok: Meh, notForUs: ThumbsDown,
+  yesHome: House, notHome: BookCheck, unread: Clock,
+};
+
+/** Why a book was suggested. */
+export const REASON_ICONS: Record<Reason["kind"], LucideIcon> = {
+  interest: Star, like: Heart, style: Smile, author: PenLine, easyStart: Languages, fresh: Shuffle, known: Globe, age: Cake,
+};

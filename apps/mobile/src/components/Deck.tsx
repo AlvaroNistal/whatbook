@@ -1,17 +1,19 @@
 import { useEffect, useImperativeHandle, useRef, useState, type ReactNode, type Ref } from "react";
 import { AccessibilityInfo, Pressable, StyleSheet, useWindowDimensions, View } from "react-native";
-import { useRouter } from "expo-router";
 import * as Haptics from "expo-haptics";
 import { GestureDetector, usePanGesture } from "react-native-gesture-handler";
 import Animated, { interpolate, useAnimatedStyle, useReducedMotion, useSharedValue, withSpring, withTiming } from "react-native-reanimated";
 import { scheduleOnRN } from "react-native-worklets";
-import { RATINGS, type DeckItem, type DismissReason, type Edition, type FeedbackPatch, type Rating, type Recommendation, type Work } from "@whatbook/shared";
+import { RATINGS, type Child, type DeckItem, type DismissReason, type Edition, type FeedbackPatch, type Rating, type Recommendation, type Work } from "@whatbook/shared";
 import { toApiError, type ApiError } from "@whatbook/shared/src/client";
 import { api } from "../api";
 import { useApp } from "../session";
 import { color, shadow } from "../theme";
 import { Cover } from "./Cover";
 import { DnaLine } from "./Dna";
+import { ANSWER_ICONS, type Option } from "./icons";
+import { Suggestion } from "./Suggestion";
+import { Why } from "./Why";
 import { Button, Chip, ErrorNote, Icon, Text } from "./ui";
 
 type Way = "want" | "no" | "known";
@@ -22,18 +24,20 @@ const FLICK = 800;
 const FLY_MS = 220;
 
 /** Today's five books, one at a time: swipe, or use the buttons. */
-export function Deck({ childId, name, items, works, reason, views, onMore }: {
+export function Deck({ childId, name, items, works, child, reason, views, onMore }: {
   childId: string;
   name: string;
   items: DeckItem[];
   works: Map<string, Work>;
+  child: Child;
   reason: (item: Recommendation) => string;
   /** The switch between cards and list. */
   views: ReactNode;
   onMore: () => void;
 }) {
   const { t } = useApp();
-  const router = useRouter();
+  /** The book whose card has been opened up. */
+  const [opened, setOpened] = useState<string | null>(null);
   const still = useReducedMotion();
   const [last, setLast] = useState<Decision | null>(null);
   /** Tied to its book: the page may move on to another card while a question is open. */
@@ -85,6 +89,7 @@ export function Deck({ childId, name, items, works, reason, views, onMore }: {
       () => Promise.all([owned && own(true), rating && feedback(edition.workId, { rating })]),
       () => Promise.all([owned && own(false), rating && feedback(edition.workId, { rating: null })]));
   }
+  const ask = () => current && !leaving.current && setAsking({ workId: current.workId, step: "have", owned: false });
   function undo() {
     const decision = last!;
     setLast(null);
@@ -109,23 +114,23 @@ export function Deck({ childId, name, items, works, reason, views, onMore }: {
   const content = (item: DeckItem) => {
     const { work, edition } = find(item);
     return (
-      <Pressable style={styles.content} accessibilityRole="link" onPress={() => !leaving.current && Date.now() - dragged.current > 250 && router.push(`/book/${work.id}`)}>
+      <Pressable style={styles.content} accessibilityRole="button" accessibilityHint={t.suggestion.open(edition.title)} onPress={() => !leaving.current && Date.now() - dragged.current > 250 && setOpened(work.id)}>
         <Cover edition={edition} author={work.author} width={148} />
         <Text kind="heading" accessibilityRole="text" accessibilityLanguage={edition.language} style={styles.centre}>{edition.title}</Text>
         <Text kind="muted" style={styles.centre}>{[work.author, t.bookLanguage[edition.language]].filter(Boolean).join(" · ")}</Text>
-        <Text style={[styles.centre, { color: color.accent, fontWeight: "600" }]}>{reason(item)}</Text>
+        <Why centred>{reason(item)}</Why>
         {work.dna && <DnaLine dna={work.dna} centred />}
       </Pressable>
     );
   };
 
-  function question(edition: Edition): { title: string; options: [string, () => void][] } {
+  function question(edition: Edition): { title: string; options: Option[] } {
     if (asking!.step === "have") {
       const then = (owned: boolean) => () => setAsking({ workId: edition.workId, step: "opinion", owned });
-      return { title: t.discover.haveIt, options: [[t.discover.yesHome, then(true)], [t.discover.notHome, then(false)]] };
+      return { title: t.discover.haveIt, options: [["yesHome", t.discover.yesHome, then(true)], ["notHome", t.discover.notHome, then(false)]] };
     }
-    const options: [string, () => void][] = RATINGS.map((r) => [t.ratings[r], () => know(edition, asking!.owned, r)]);
-    if (asking!.owned) options.push([t.discover.unread, () => know(edition, true, null)]);
+    const options: Option[] = RATINGS.map((r) => [r, t.ratings[r], () => know(edition, asking!.owned, r)]);
+    if (asking!.owned) options.push(["unread", t.discover.unread, () => know(edition, true, null)]);
     return { title: t.discover.opinion(name), options };
   }
 
@@ -163,14 +168,17 @@ export function Deck({ childId, name, items, works, reason, views, onMore }: {
             <Text kind="strong" style={{ flex: 1 }}>{asked.title}</Text>
             <Pressable accessibilityRole="button" accessibilityLabel={t.form.cancel} hitSlop={12} onPress={() => setAsking(null)}><Icon name={{ ios: "xmark", android: "close", web: "close" }} /></Pressable>
           </View>
-          <View style={styles.wrap}>{asked.options.map(([label, choose]) => <Chip key={label} label={label} selected={false} onPress={choose} />)}</View>
+          <View style={styles.wrap}>{asked.options.map(([key, label, choose]) => <Chip key={key} icon={ANSWER_ICONS[key]} label={label} selected={false} onPress={choose} />)}</View>
         </View>
       ) : current && (
         <View style={{ flexDirection: "row", gap: 8 }}>
           <Button column style={{ flex: 1 }} label={t.deck.no} icon={{ ios: "xmark", android: "close", web: "close" }} onPress={refuse} />
-          <Button column style={{ flex: 1 }} label={t.discover.known} icon={{ ios: "checkmark", android: "check", web: "check" }} onPress={() => !leaving.current && setAsking({ workId: current.workId, step: "have", owned: false })} />
+          <Button column style={{ flex: 1 }} label={t.discover.known} icon={{ ios: "checkmark", android: "check", web: "check" }} onPress={ask} />
           <Button column primary style={{ flex: 1 }} label={t.discover.save} icon={{ ios: "bookmark", android: "bookmark", web: "bookmark" }} onPress={want} />
         </View>
+      )}
+      {current && current.workId === opened && current.because.length > 0 && (
+        <Suggestion item={current} works={[...works.values()]} readers={[child]} onClose={() => setOpened(null)} onWant={want} onRefuse={refuse} onKnow={ask} />
       )}
       <ErrorNote error={error} />
       {last && !asking && works.has(last.item.workId) && (
@@ -182,7 +190,7 @@ export function Deck({ childId, name, items, works, reason, views, onMore }: {
           {reasons.length > 0 && (
             <>
               <Text kind="muted">{t.discover.whyNot}</Text>
-              <View style={styles.wrap}>{reasons.map((r) => <Chip key={r} label={t.discover.dismissReasons[r]} selected={false} onPress={() => because(r)} />)}</View>
+              <View style={styles.wrap}>{reasons.map((r) => <Chip key={r} icon={ANSWER_ICONS[r]} label={t.discover.dismissReasons[r]} selected={false} onPress={() => because(r)} />)}</View>
             </>
           )}
         </View>
