@@ -17,12 +17,10 @@ import { useI18n } from "../i18n";
 import { useRecorder } from "../recorder";
 import { Cover } from "./Cover";
 import { ErrorNote } from "./ErrorNote";
+import { TOPIC_ICONS } from "./icons";
+import { Tile } from "./Tile";
 import { TRAIT_ICONS } from "./TraitBars";
 
-const TOPIC_ICONS: Record<Topic, LucideIcon> = {
-  animals: PawPrint, dinosaurs: Bone, science: FlaskConical, space: Rocket, nature: Leaf, sea: Waves, family: House, school: Backpack,
-  food: Cookie, bedtime: Moon, monsters: Ghost, magic: WandSparkles, colours: Palette, books: BookOpen,
-};
 const newId = () => crypto.randomUUID();
 const READING_ICONS = { notYet: Ear, starting: Sprout, confident: GraduationCap };
 
@@ -288,15 +286,6 @@ function Talk({ draft, onHeard, onBack }: { draft: Draft; onHeard: (heard: Heard
         </div>
       )}
     </>
-  );
-}
-
-function Tile({ on, icon: Icon, hue, onClick, children }: { on: boolean; icon?: LucideIcon; hue?: number; onClick: () => void; children: ReactNode }) {
-  return (
-    <button type="button" className="tile" aria-pressed={on} onClick={onClick} style={hue === undefined ? undefined : { "--tint": `hsl(${hue} 55% 88%)`, "--deep": `hsl(${hue} 45% 32%)` } as object}>
-      {Icon && <span className="tile-icon"><Icon size={28} aria-hidden="true" /></span>}
-      <span>{children}</span>
-    </button>
   );
 }
 

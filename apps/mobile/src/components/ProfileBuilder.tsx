@@ -2,7 +2,6 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { AccessibilityInfo, ActivityIndicator, Alert, BackHandler, KeyboardAvoidingView, Platform, Pressable, StyleSheet, TextInput, useWindowDimensions, View } from "react-native";
 import Slider from "@react-native-community/slider";
 import { randomUUID } from "expo-crypto";
-import * as Haptics from "expo-haptics";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { ageOf, AVOIDS, birthYearFor, EXPOSURES, LANGUAGES, primaryEdition, READING_LEVELS, STYLES, TOPICS, type Child, type ChildInput, type HeardLanguage, type HeardProfile, type Language, type Topic, type Work } from "@whatbook/shared";
 import { toApiError, type ApiError, type Recording } from "@whatbook/shared/src/client";
@@ -17,8 +16,10 @@ import { useApp } from "../session";
 import { color } from "../theme";
 import { Cover } from "./Cover";
 import { TRAIT_ICONS } from "./Dna";
+import { TOPIC_ICONS } from "./icons";
 import { Page } from "./Page";
-import { Button, Card, Chip, ErrorNote, field, Icon, Text, type IconName } from "./ui";
+import { Tile, Tiles } from "./Tile";
+import { Button, Card, Chip, ErrorNote, field, Icon, Text, tick, type IconName } from "./ui";
 
 const STEP_ICONS: Record<Step, IconName> = {
   name: { ios: "face.smiling", android: "sentiment_satisfied", web: "sentiment_satisfied" },
@@ -30,28 +31,11 @@ const STEP_ICONS: Record<Step, IconName> = {
   styles: { ios: "wand.and.stars", android: "auto_fix_high", web: "auto_fix_high" },
   more: { ios: "ellipsis.bubble", android: "chat", web: "chat" },
 };
-const TOPIC_ICONS: Record<Topic, IconName> = {
-  animals: { ios: "pawprint.fill", android: "pets", web: "pets" },
-  dinosaurs: { ios: "lizard.fill", android: "footprint", web: "footprint" },
-  science: { ios: "testtube.2", android: "science", web: "science" },
-  space: { ios: "moon.stars.fill", android: "rocket_launch", web: "rocket_launch" },
-  nature: { ios: "leaf.fill", android: "eco", web: "eco" },
-  sea: { ios: "water.waves", android: "waves", web: "waves" },
-  family: { ios: "house.fill", android: "home", web: "home" },
-  school: { ios: "backpack.fill", android: "backpack", web: "backpack" },
-  food: { ios: "fork.knife", android: "restaurant", web: "restaurant" },
-  bedtime: { ios: "bed.double.fill", android: "bedtime", web: "bedtime" },
-  monsters: { ios: "eyes", android: "visibility", web: "visibility" },
-  magic: { ios: "wand.and.stars", android: "auto_fix_high", web: "auto_fix_high" },
-  colours: { ios: "paintpalette.fill", android: "palette", web: "palette" },
-  books: { ios: "books.vertical.fill", android: "auto_stories", web: "auto_stories" },
-};
 const READING_ICONS: Record<(typeof READING_LEVELS)[number], IconName> = {
   notYet: { ios: "ear", android: "hearing", web: "hearing" }, starting: { ios: "leaf", android: "eco", web: "eco" }, confident: { ios: "graduationcap", android: "school", web: "school" },
 };
 const MIC: IconName = { ios: "mic.fill", android: "mic", web: "mic" };
 const CHECK: IconName = { ios: "checkmark", android: "check", web: "check" };
-const tick = () => void Haptics.selectionAsync().catch(() => {});
 
 /** Creates or edits a profile: by talking, one question at a time, or both. */
 export function ProfileBuilder({ child, works, onSave, onCancel }: {
@@ -351,19 +335,6 @@ function Talk({ draft, onHeard, onBack }: { draft: Draft; onHeard: (heard: Heard
   );
 }
 
-const Tile = ({ on, icon, hue, onPress, label, columns }: { on: boolean; icon: IconName; hue: number; onPress: () => void; label: string; columns: 2 | 3 }) => (
-  <Pressable accessibilityRole="button" accessibilityLabel={label} accessibilityState={{ selected: on }} aria-pressed={on} style={{ width: columns === 3 ? "31.5%" : "48.3%" }} onPress={() => {
-    tick();
-    onPress();
-  }}>
-    <View style={[styles.tile, on && { borderColor: `hsl(${hue}, 45%, 38%)`, backgroundColor: `hsl(${hue}, 55%, 93%)` }]}>
-      <View style={[styles.spot, { backgroundColor: `hsl(${hue}, 55%, 88%)` }]}><Icon name={icon} size={26} tint={`hsl(${hue}, 45%, 32%)`} /></View>
-      <Text kind="small" style={{ textAlign: "center", fontWeight: "600" }}>{label}</Text>
-    </View>
-  </Pressable>
-);
-const Tiles = ({ children }: { children: ReactNode }) => <View style={{ flexDirection: "row", flexWrap: "wrap", columnGap: "2.7%", rowGap: 10 }}>{children}</View>;
-
 function AgeField({ age, onChange, onNext }: { age: number | null; onChange: (age: number | null) => void; onNext: () => void }) {
   const { t } = useApp();
   /** What they are typing, which may not be an age yet; otherwise the field shows the age. */
@@ -509,8 +480,6 @@ const styles = StyleSheet.create({
   fact: { flexDirection: "row", alignItems: "center", gap: 14, padding: 14, minHeight: 60 },
   line: { borderTopWidth: StyleSheet.hairlineWidth, borderColor: color.line },
   tag: { color: color.accent, fontWeight: "600" },
-  tile: { alignItems: "center", gap: 8, padding: 10, minHeight: 108, borderRadius: 20, borderWidth: 2, borderColor: "transparent", backgroundColor: "rgba(255,255,255,0.8)", justifyContent: "center" },
-  spot: { width: 48, height: 48, borderRadius: 24, alignItems: "center", justifyContent: "center" },
   chips: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
   picked: { position: "absolute", top: 6, right: 6, width: 30, height: 30, borderRadius: 15, alignItems: "center", justifyContent: "center", backgroundColor: color.accent },
 });

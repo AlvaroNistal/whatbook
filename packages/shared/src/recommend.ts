@@ -149,7 +149,7 @@ function favouriteAuthor({ authors }: Known, work: Work): string | null {
 }
 
 /** What two books share. Themes say more about a story than its topics do. */
-function common(a: BookDna, b: BookDna) {
+export function common(a: BookDna, b: BookDna) {
   const topics = a.topics.filter((t) => b.topics.includes(t));
   const themes = a.themes.filter((t) => b.themes.includes(t));
   const traits = TRAITS.filter((t) => ["humour", "adventure", "rhyme", "repetition"].includes(t) && a.traits[t] >= 2 && b.traits[t] >= 2);

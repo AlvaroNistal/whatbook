@@ -15,19 +15,16 @@ import { GiftList } from "../../../components/GiftList";
 import { Page } from "../../../components/Page";
 import { Button, Card, Chip, ErrorNote, IconButton, Loading, Text } from "../../../components/ui";
 import { useFamily } from "../../../fresh";
-import { useApp } from "../../../session";
-
-const TOGETHER = "together";
+import { TOGETHER, useApp } from "../../../session";
 
 export default function Discover() {
-  const { t, locale } = useApp();
+  const { t, locale, who: wanted, setWho: setWanted } = useApp();
   const router = useRouter();
   /** A profile just created goes straight to its first books. */
   const { child: fresh } = useLocalSearchParams<{ child?: string }>();
-  const [wanted, setWanted] = useState<string | null>(null);
   useEffect(() => {
     if (fresh) setWanted(fresh);
-  }, [fresh]);
+  }, [fresh, setWanted]);
   const { family, error: unreachable, refresh } = useFamily({ decks: true });
   const [error, setError] = useState<ApiError | null>(null);
   const [pulling, setPulling] = useState(false);

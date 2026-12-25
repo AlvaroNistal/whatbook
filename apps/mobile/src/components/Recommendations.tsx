@@ -1,18 +1,14 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { AccessibilityInfo, Platform, Pressable, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import * as Haptics from "expo-haptics";
-import { primaryEdition, RATINGS, type Child, type DismissReason, type Edition, type FeedbackPatch, type Rating, type Recommendation, type Section, type Work } from "@whatbook/shared";
+import { primaryEdition, type Child, type Recommendation, type Section, type Work } from "@whatbook/shared";
 import { toApiError, type ApiError } from "@whatbook/shared/src/client";
 import { shortReason } from "@whatbook/shared/src/phrases";
-import { api } from "../api";
 import { useApp } from "../session";
 import { color } from "../theme";
 import { Cover } from "./Cover";
-import { whyNot } from "./Deck";
-import type { Option } from "./icons";
-import { Question } from "./Question";
 import { Suggestion } from "./Suggestion";
+import { useAnswers } from "./useAnswers";
 import { Why } from "./Why";
 import { Button, Card, ErrorNote, Text } from "./ui";
 
@@ -28,61 +24,19 @@ export function Recommendations({ sections, works, readers, onAnswer }: {
   onAnswer: (answer: Answer | null) => void;
 }) {
   const { t, locale } = useApp();
-  /** The card showing a quick question instead of its buttons. "owned" is the answer to the first one. */
-  const [asking, setAsking] = useState<{ workId: string; step: "whyNot" | "have" | "opinion"; owned?: boolean } | null>(null);
   /** The book whose card has been opened up. */
   const [open, setOpen] = useState<string | null>(null);
-  const [error, setError] = useState<ApiError | null>(null);
-  const child = readers.length === 1 ? readers[0] : null;
   const nameOf = (id: string) => readers.find((c) => c.id === id)!.nickname;
   const titleOf = (id: string) => primaryEdition(works.get(id)!).title;
 
-  const setAll = (workId: string, patch: FeedbackPatch) => Promise.all(readers.map((c) => api.setFeedback(c.id, workId, patch)));
-  /** The book leaves at once. If it cannot be saved, it comes back. */
-  function answer(action: () => Promise<unknown>, text: string, undo: () => Promise<unknown>) {
-    setAsking(null);
-    setError(null);
-    onAnswer({ text, undo });
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
-    action().catch((err) => {
-      onAnswer(null);
-      setError(toApiError(err));
-    });
-  }
-  const want = (workId: string) => answer(() => setAll(workId, { saved: true }), t.discover.savedNotice, () => setAll(workId, { saved: false }));
-  const dismiss = (workId: string, dismissReason: DismissReason) =>
-    answer(() => setAll(workId, { dismissed: true, dismissReason }), t.discover.learned[dismissReason], () => setAll(workId, { dismissed: false }));
-  function know(edition: Edition, owned: boolean, rating: Rating | null) {
-    const own = (value: boolean) => api.updateEdition(edition.workId, edition.id, { ...edition, owned: value });
-    const newlyOwned = owned && !edition.owned;
-    answer(
-      () => Promise.all([newlyOwned && own(true), rating && setAll(edition.workId, { rating })]),
-      rating && child ? t.discover.noted(child.nickname, t.ratings[rating]) : t.discover.addedHome,
-      () => Promise.all([newlyOwned && own(false), rating && setAll(edition.workId, { rating: null })]),
-    );
-  }
-
-  function question(work: Work, edition: Edition): { title: string; options: Option[] } {
-    const { workId, step, owned = false } = asking!;
-    if (step === "whyNot") return { title: t.discover.whyNot, options: [...whyNot({ work, edition }), "other" as const].map((r) => [r, t.discover.dismissReasons[r], () => dismiss(workId, r)]) };
-    if (step === "have") {
-      if (!child) return { title: t.discover.haveIt, options: [["yesHome", t.discover.yesHome, () => know(edition, true, null)]] };
-      const next = (value: boolean) => () => setAsking({ workId, step: "opinion", owned: value });
-      return { title: t.discover.haveIt, options: [["yesHome", t.discover.yesHome, next(true)], ["notHome", t.discover.notHome, next(false)]] };
-    }
-    const options: Option[] = RATINGS.map((r) => [r, t.ratings[r], () => know(edition, owned, r)]);
-    if (owned && !edition.owned) options.push(["unread", t.discover.unread, () => know(edition, true, null)]);
-    return { title: t.discover.opinion(child!.nickname), options };
-  }
+  const { error, want, refuse, know, canTell, question } = useAnswers(readers, onAnswer);
 
   function card(item: Recommendation) {
     const work = works.get(item.workId)!;
     const edition = work.editions.find((e) => e.id === item.editionId)!;
     const other = work.editions.find((e) => e.owned && e.language !== edition.language);
-    const asked = asking?.workId === work.id && question(work, edition);
-    const ask = () => setAsking({ workId: work.id, step: edition.owned ? "opinion" : "have", owned: edition.owned });
-    const refuse = () => setAsking({ workId: work.id, step: "whyNot" });
-    const canTell = child !== null || !edition.owned;
+    const no = () => refuse(work, edition);
+    const tell = canTell(edition) ? () => know(work, edition) : undefined;
     return (
       <Card key={work.id} style={{ gap: 12 }}>
         <Pressable accessibilityRole="button" accessibilityHint={t.suggestion.open(edition.title)} onPress={() => setOpen(work.id)} style={{ flexDirection: "row", gap: 14 }}>
@@ -98,13 +52,12 @@ export function Recommendations({ sections, works, readers, onAnswer }: {
           </View>
         </Pressable>
         <View style={{ flexDirection: "row", gap: 8 }}>
-          <Button column style={{ flex: 1 }} label={t.discover.dismiss} hint={`${t.discover.dismiss}: ${edition.title}`} icon={{ ios: "xmark", android: "close", web: "close" }} onPress={refuse} />
-          {canTell && <Button column style={{ flex: 1 }} label={t.discover.known} hint={`${t.discover.known}: ${edition.title}`} icon={{ ios: "checkmark", android: "check", web: "check" }} onPress={ask} />}
+          <Button column style={{ flex: 1 }} label={t.discover.dismiss} hint={`${t.discover.dismiss}: ${edition.title}`} icon={{ ios: "xmark", android: "close", web: "close" }} onPress={no} />
+          {tell && <Button column style={{ flex: 1 }} label={t.discover.known} hint={`${t.discover.known}: ${edition.title}`} icon={{ ios: "checkmark", android: "check", web: "check" }} onPress={tell} />}
           <Button column style={{ flex: 1 }} label={t.discover.save} hint={`${t.discover.save}: ${edition.title}`} icon={{ ios: "bookmark", android: "bookmark", web: "bookmark" }} onPress={() => want(work.id)} />
         </View>
-        {asked && <Question {...asked} about={edition.title} cancel={t.form.cancel} onCancel={() => setAsking(null)} />}
         {open === work.id && (
-          <Suggestion item={item} works={[...works.values()]} readers={readers} onClose={() => setOpen(null)} onWant={() => want(work.id)} onRefuse={refuse} onKnow={canTell ? ask : undefined} />
+          <Suggestion item={item} works={[...works.values()]} readers={readers} onClose={() => setOpen(null)} onWant={() => want(work.id)} onRefuse={no} onKnow={tell} />
         )}
       </Card>
     );
@@ -120,6 +73,7 @@ export function Recommendations({ sections, works, readers, onAnswer }: {
           {s.items.map(card)}
         </View>
       ))}
+      {question}
     </>
   );
 }
