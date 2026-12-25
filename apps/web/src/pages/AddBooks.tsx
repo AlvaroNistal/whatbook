@@ -1,14 +1,13 @@
 import { useEffect, useState, type ChangeEvent, type FormEvent } from "react";
-import { Camera, Images, ScanBarcode } from "lucide-react";
+import { Camera, Images } from "lucide-react";
 import { Link } from "react-router-dom";
 import { bestMatch, guessLanguage, fold, LANGUAGES, MAX_PHOTOS, type BookMatch, type Language, type ScannedBook } from "@whatbook/shared";
 import { api, ApiError } from "../api";
-import { readIsbn } from "../barcode";
 import { CameraView } from "../components/CameraView";
 import { Cover } from "../components/Cover";
 import { ErrorNote } from "../components/ErrorNote";
 import { useI18n } from "../i18n";
-import { shrinkPhoto } from "../photo";
+import { isbnsIn, shrinkPhoto } from "../photo";
 
 /** A book waiting for the parent to confirm it. */
 interface Row {
@@ -45,7 +44,7 @@ export function AddBooks() {
   const [error, setError] = useState<ApiError | null>(null);
   /** Kept when reading fails, so that nobody has to take them again. */
   const [unread, setUnread] = useState<string[] | null>(null);
-  const [camera, setCamera] = useState<"barcodes" | "covers" | null>(null);
+  const [camera, setCamera] = useState(false);
 
   useEffect(() => {
     api.features().then((f) => setCanRead(f.scan), () => {});
@@ -78,22 +77,25 @@ export function AddBooks() {
     const files = Array.from(e.target.files ?? []);
     e.target.value = "";
     if (!files.length) return;
+    setCamera(false);
     start();
     try {
       const rest: File[] = [];
       let codes = 0;
       for (const file of files) {
-        const isbn = await readIsbn(file);
-        if (isbn) {
-          codes++;
-          onIsbn(isbn);
-        } else rest.push(file);
+        const isbns = await isbnsIn(file);
+        codes += isbns.length;
+        isbns.forEach(onIsbn);
+        if (!isbns.length) rest.push(file);
       }
       if (rest.length && !canRead) setNotice(codes ? t.add.someUnread(rest.length) : t.add.noBarcode);
       if (rest.length && canRead) {
         if (rest.length > MAX_PHOTOS) setNotice(t.add.tooMany(MAX_PHOTOS));
         const some = rest.slice(0, MAX_PHOTOS);
-        await readCovers(await Promise.all(some.map((f) => shrinkPhoto(f, some.length))));
+        // One at a time: several large photos open at once can be too much for a phone.
+        const photos: string[] = [];
+        for (const file of some) photos.push(await shrinkPhoto(file, some.length));
+        await readCovers(photos);
       }
     } catch (err) {
       setError(toError(err));
@@ -103,10 +105,13 @@ export function AddBooks() {
   }
 
   async function onPhotos(photos: string[]) {
-    setCamera(null);
+    setCamera(false);
     start();
     try {
-      await readCovers(photos);
+      const small: string[] = [];
+      // Several travel together, so each one is made smaller.
+      for (const photo of photos) small.push(photos.length > 1 ? await shrinkPhoto(photo, photos.length) : photo);
+      await readCovers(small);
     } catch (err) {
       setError(toError(err));
     } finally {
@@ -182,14 +187,9 @@ export function AddBooks() {
       <Link className="back" to="/biblioteca">← {t.library.back}</Link>
       <h1>{t.add.title}</h1>
       <div className="capture">
-        <button className="primary" onClick={() => setCamera("barcodes")} disabled={busy !== null}>
-          <ScanBarcode size={22} aria-hidden="true" /> {t.add.barcodes}
+        <button className="primary" onClick={() => setCamera(true)} disabled={busy !== null}>
+          <Camera size={22} aria-hidden="true" /> {t.add.open}
         </button>
-        {canRead && (
-          <button className="primary" onClick={() => setCamera("covers")} disabled={busy !== null}>
-            <Camera size={22} aria-hidden="true" /> {t.add.covers}
-          </button>
-        )}
         <label className="button photo-button" aria-disabled={busy !== null}>
           <Images size={20} aria-hidden="true" /> {busy === "reading" ? t.add.reading : t.add.files}
           <input type="file" accept="image/*" multiple onChange={onFiles} disabled={busy !== null} />
@@ -197,8 +197,9 @@ export function AddBooks() {
       </div>
       <p className="muted">{canRead ? t.add.hint : t.add.hintBarcode}</p>
       {camera && (
-        <CameraView mode={camera} onIsbn={onIsbn} onPhotos={onPhotos} onClose={() => setCamera(null)}
-          onBlocked={() => { setCamera(null); setNotice(t.add.blocked); }} />
+        <CameraView canPhotograph={canRead} onIsbn={onIsbn} onPhotos={onPhotos} onFiles={onFiles} onClose={() => setCamera(false)}
+          scanned={rows.filter((r) => r.isbn && !r.added).map((r) => ({ id: r.workId, isbn: r.isbn!, title: r.match === undefined ? undefined : r.match?.title ?? null, author: r.match?.author ?? null, coverUrl: r.match?.coverUrl ?? null }))}
+          onBlocked={() => { setCamera(false); setNotice(t.add.blocked); }} />
       )}
       {notice && <p role="status">{notice}</p>}
       <ErrorNote error={error} />
