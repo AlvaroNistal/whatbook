@@ -1,10 +1,10 @@
 {
   "expo": {
-    "name": "WhatBook",
-    "slug": "whatbook",
+    "name": "Cuentiboo",
+    "slug": "cuentiboo",
     "version": "0.1.0",
     "orientation": "portrait",
-    "scheme": "whatbook",
+    "scheme": "cuentiboo",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "light",
     "backgroundColor": "#f5f4f2",
@@ -31,16 +31,16 @@
       [
         "expo-camera",
         {
-          "cameraPermission": "WhatBook usa la cámara para leer códigos de barras y portadas de libros.",
-          "microphonePermission": "WhatBook usa el micrófono para que nos contéis cómo es vuestro peque."
+          "cameraPermission": "Cuentiboo usa la cámara para leer códigos de barras y portadas de libros.",
+          "microphonePermission": "Cuentiboo usa el micrófono para que nos contéis cómo es vuestro peque."
         }
       ],
       [
         "expo-image-picker",
         {
-          "photosPermission": "WhatBook lee los títulos de los libros en las fotos que elijáis.",
-          "cameraPermission": "WhatBook usa la cámara para leer códigos de barras y portadas de libros.",
-          "microphonePermission": "WhatBook usa el micrófono para que nos contéis cómo es vuestro peque."
+          "photosPermission": "Cuentiboo lee los títulos de los libros en las fotos que elijáis.",
+          "cameraPermission": "Cuentiboo usa la cámara para leer códigos de barras y portadas de libros.",
+          "microphonePermission": "Cuentiboo usa el micrófono para que nos contéis cómo es vuestro peque."
         }
       ],
       [
@@ -54,7 +54,7 @@
       [
         "expo-audio",
         {
-          "microphonePermission": "WhatBook usa el micrófono para que nos contéis cómo es vuestro peque."
+          "microphonePermission": "Cuentiboo usa el micrófono para que nos contéis cómo es vuestro peque."
         }
       ]
     ],

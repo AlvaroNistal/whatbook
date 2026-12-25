@@ -101,7 +101,7 @@ function Shell() {
   return (
     <div className={`app${inside ? " inside" : ""}${tabs ? " tabs" : ""}`}>
       <header className="top">
-        <Link className="brand" to="/">WhatBook</Link>
+        <Link className="brand" to="/">Cuentiboo</Link>
         <nav aria-label={t.nav.main}>
           {tabs && links.map(([to, label, Icon]) => {
             const add = to === "/biblioteca/nuevo";

@@ -68,7 +68,7 @@ const es = {
     buy: "Comprar en Amazon",
     buyFor: (title: string) => `Comprar en Amazon: «${title}» (abre otra página)`,
     notice: "En calidad de Afiliado de Amazon, obtengo ingresos por las compras adscritas que cumplen los requisitos aplicables.",
-    privacy: ["Enlaces a Amazon", "Si tocáis «Comprar en Amazon», se abre su web con una búsqueda del título y el autor, y nada sobre vosotros ni sobre vuestros hijos. Amazon sabe que llegáis desde WhatBook, y podemos recibir una comisión si compráis. Las recomendaciones no dependen de ello."] as [string, string],
+    privacy: ["Enlaces a Amazon", "Si tocáis «Comprar en Amazon», se abre su web con una búsqueda del título y el autor, y nada sobre vosotros ni sobre vuestros hijos. Amazon sabe que llegáis desde Cuentiboo, y podemos recibir una comisión si compráis. Las recomendaciones no dependen de ello."] as [string, string],
   },
   traitWords: {
     humour: "Hace reír", adventure: "Mucha aventura", rhyme: "Con rimas", repetition: "Frases que se repiten", vocabulary: "Palabras nuevas",
@@ -130,13 +130,13 @@ const es = {
   sample: "Partimos de una lista inicial de libros. Cuantos más añadáis y valoréis, mejores serán las recomendaciones.",
   retry: "Volver a intentarlo",
   access: {
-    welcome: "Bienvenidos a WhatBook",
+    welcome: "Bienvenidos a Cuentiboo",
     needLink: "Para entrar necesitáis el enlace privado de vuestra familia. Si no lo encontráis, pedídselo a quien os invitó.",
     entering: "Entrando…",
   },
   tour: {
     title: "¿Qué leemos esta noche?",
-    intro: "WhatBook ayuda a madres y padres a elegir libros infantiles, en español y en inglés, para niños de 2 a 8 años.",
+    intro: "Cuentiboo ayuda a madres y padres a elegir libros infantiles, en español y en inglés, para niños de 2 a 8 años.",
     invited: "¿Ya tenéis invitación?",
     link: "Abrid el enlace privado de vuestra familia o pegadlo aquí",
     how: "Cómo funciona",
@@ -157,9 +157,9 @@ const es = {
   },
   consent: {
     title: "Antes de empezar",
-    changed: "Hemos cambiado la información de privacidad",
-    changedIntro: "Necesitamos que la leáis y nos digáis si os parece bien. Si no, abajo podéis descargar o borrar vuestros datos. Lo importante:",
-    intro: "WhatBook recomienda libros a partir de lo que nos contáis de vuestros hijos. Es una prueba con pocas familias. Lo importante:",
+    changed: "Tenemos nombre nuevo",
+    changedIntro: "WhatBook ahora se llama Cuentiboo. También hemos cambiado la información de privacidad: necesitamos que la leáis y nos digáis si os parece bien. Si no, abajo podéis descargar o borrar vuestros datos. Lo importante:",
+    intro: "Cuentiboo recomienda libros a partir de lo que nos contáis de vuestros hijos. Es una prueba con pocas familias. Lo importante:",
     points: [
       "Guardamos lo que escribís: un apodo, la edad, los idiomas, los gustos, vuestros libros y vuestras valoraciones.",
       "También guardamos, durante un año, qué libros os recomendamos cada día y qué respondéis, con la fecha, para saber si acertamos.",
@@ -169,7 +169,7 @@ const es = {
       "Podéis descargar o borrar todo cuando queráis, desde Familia.",
     ],
     more: "Leer la información de privacidad completa",
-    accept: "Soy madre, padre o tutor legal, y acepto que WhatBook guarde estos datos para recomendarnos libros.",
+    accept: "Soy madre, padre o tutor legal, y acepto que Cuentiboo guarde estos datos para recomendarnos libros.",
     start: "Aceptar y empezar",
   },
   privacy: {
@@ -181,7 +181,7 @@ const es = {
       ["Qué guardamos", "El nombre con el que os invitamos; de cada niño o niña, el apodo, la edad aproximada, los idiomas, los gustos y las notas que escribáis; y vuestros libros y valoraciones. También qué libros os recomendamos cada día, por qué, y qué respondéis, con la fecha; la fecha en que aceptasteis, cuántas veces usáis la IA, los registros técnicos del servidor y una cookie imprescindible para mantener la sesión. No usamos cookies de publicidad ni de análisis."],
       ["Para qué y con qué base", "Solo para recomendaros libros y comprobar si acertamos, con totales de todas las familias juntas. Si avisáis de un error en un resumen, contamos el aviso junto con los de otras familias, sin decir de quién es, para corregirlo. Lo hacemos con el consentimiento de la madre, el padre o el tutor legal, que podéis retirar cuando queráis borrando vuestros datos. Las recomendaciones siguen reglas sencillas y solo son sugerencias."],
       ["Quién más interviene", "Cloudflare aloja la aplicación, con la base de datos en la Unión Europea. OpenAI recibe la foto de los libros, el título y los autores, o vuestro mensaje de voz o texto sobre un niño o niña, solo cuando usáis esas funciones. Open Library y Google Books reciben los títulos o ISBN que buscáis o leemos en las fotos, y vuestro navegador les pide las portadas, así que ven vuestra dirección IP. Algunas de estas empresas están en Estados Unidos o pueden tratar datos allí."],
-      ["Mensajes de voz", "Los convertimos en texto para rellenar el perfil. WhatBook no guarda la grabación ni la transcripción, solo los datos que confirmáis."],
+      ["Mensajes de voz", "Los convertimos en texto para rellenar el perfil. Cuentiboo no guarda la grabación ni la transcripción, solo los datos que confirmáis."],
       ["Fotos", "Leemos los títulos y no guardamos la foto. Antes de enviarla quitamos la ubicación y otros datos ocultos. Fotografiad solo libros, no personas."],
       ["Lista para regalar", "Si creáis el enlace, cualquiera que lo tenga ve el apodo y los libros que queréis para ese niño o niña, y nada más. Está desactivado hasta que lo creáis y podéis desactivarlo cuando queráis. Quien abre la lista carga las portadas desde catálogos externos, que ven su dirección IP."],
       ["Cuánto tiempo", "Hasta que los borréis o termine la prueba. El historial de recomendaciones y respuestas, un año como máximo. Tras borrarlos, pueden seguir hasta 7 días en las copias de seguridad automáticas."],
@@ -212,7 +212,7 @@ const es = {
   },
   settings: {
     title: "Ajustes",
-    install: "Poned WhatBook en la pantalla de inicio",
+    install: "Poned Cuentiboo en la pantalla de inicio",
     installHint: "Se abrirá a pantalla completa, como cualquier otra app.",
     installSteps: "Tocad el botón Compartir del navegador y elegid «Añadir a pantalla de inicio». Se abrirá como cualquier otra app. Si os pide el enlace, pegad el de vuestra familia.",
     installNow: "Instalar",
@@ -234,7 +234,7 @@ const es = {
     empty: "Ahora mismo no hay libros en la lista. Volved a mirar más adelante.",
     goneTitle: "Esta lista no está disponible",
     gone: "Puede que la familia la haya desactivado o que el enlace esté incompleto. Pedidle el enlace otra vez.",
-    about: "Lista creada con WhatBook. Las portadas se cargan desde catálogos externos, como Open Library.",
+    about: "Lista creada con Cuentiboo. Las portadas se cargan desde catálogos externos, como Open Library.",
   },
   data: {
     title: "Vuestros datos",
@@ -335,7 +335,7 @@ const es = {
   },
   dna: {
     title: "ADN del libro",
-    estimate: "Valoración de WhatBook",
+    estimate: "Valoración de Cuentiboo",
     ai: "Valoración hecha con IA",
     parent: "Editado por vuestra familia.",
     describe: "Describir con IA",
@@ -428,7 +428,7 @@ const es = {
     sendAgain: "Enviar otra vez",
     understanding: "Apuntándolo todo…",
     noMic: "No podemos usar el micrófono. Permitidlo en el navegador o escribidlo aquí.",
-    privacy: "Enviamos el mensaje a OpenAI para entenderlo. WhatBook no guarda la grabación, solo lo que confirméis. Mejor sin apellidos ni datos de salud.",
+    privacy: "Enviamos el mensaje a OpenAI para entenderlo. Cuentiboo no guarda la grabación, solo lo que confirméis. Mejor sin apellidos ni datos de salud.",
   },
   family: {
     title: "Familia",
@@ -576,7 +576,7 @@ const es = {
     link: "Este enlace no es válido o se ha sustituido por otro. Pedid uno nuevo a quien os invitó.",
     consent: "Hace falta aceptar antes de continuar.",
     admin: "La clave no es correcta.",
-    setup: "Falta configurar WhatBook en Cloudflare. Revisad las instrucciones.",
+    setup: "Falta configurar Cuentiboo en Cloudflare. Revisad las instrucciones.",
     aiOff: "La IA no responde ahora. Probad más tarde o hacedlo a mano.",
     aiLimit: "Hoy ya hemos llegado al límite de uso de la IA. Probad mañana o hacedlo a mano.",
     audio: "No hemos podido usar esa grabación. Probad con un mensaje más corto.",
@@ -651,7 +651,7 @@ const en: typeof es = {
     buy: "Buy on Amazon",
     buyFor: (title) => `Buy on Amazon: “${title}” (opens another page)`,
     notice: "As an Amazon Associate I earn from qualifying purchases.",
-    privacy: ["Links to Amazon", "If you tap “Buy on Amazon”, its website opens with a search for the title and author, and nothing about you or your children. Amazon knows you came from WhatBook, and we may earn a commission if you buy. The recommendations don’t depend on it."],
+    privacy: ["Links to Amazon", "If you tap “Buy on Amazon”, its website opens with a search for the title and author, and nothing about you or your children. Amazon knows you came from Cuentiboo, and we may earn a commission if you buy. The recommendations don’t depend on it."],
   },
   traitWords: {
     humour: "Makes you laugh", adventure: "Full of adventure", rhyme: "Rhymes", repetition: "Repeated phrases", vocabulary: "New words",
@@ -713,13 +713,13 @@ const en: typeof es = {
   sample: "We start from an initial list of books. The more you add and rate, the better the recommendations.",
   retry: "Try again",
   access: {
-    welcome: "Welcome to WhatBook",
+    welcome: "Welcome to Cuentiboo",
     needLink: "To come in you need your family’s private link. If you can’t find it, ask whoever invited you.",
     entering: "Coming in…",
   },
   tour: {
     title: "What shall we read tonight?",
-    intro: "WhatBook helps parents choose children’s books, in Spanish and English, for children aged 2 to 8.",
+    intro: "Cuentiboo helps parents choose children’s books, in Spanish and English, for children aged 2 to 8.",
     invited: "Already invited?",
     link: "Open your family’s private link, or paste it here",
     how: "How it works",
@@ -740,9 +740,9 @@ const en: typeof es = {
   },
   consent: {
     title: "Before you start",
-    changed: "We’ve changed our privacy information",
-    changedIntro: "Please read it and tell us whether you agree. If not, you can download or delete your data below. What matters:",
-    intro: "WhatBook recommends books based on what you tell us about your children. This is a trial with a few families. What matters:",
+    changed: "We have a new name",
+    changedIntro: "WhatBook is now called Cuentiboo. We’ve also changed our privacy information: please read it and tell us whether you agree. If not, you can download or delete your data below. What matters:",
+    intro: "Cuentiboo recommends books based on what you tell us about your children. This is a trial with a few families. What matters:",
     points: [
       "We store what you write: a nickname, an age, languages, tastes, your books and your ratings.",
       "We also keep, for one year, which books we recommend each day and what you answer, with the date, to know whether we get it right.",
@@ -752,7 +752,7 @@ const en: typeof es = {
       "You can download or delete everything at any time, under Family.",
     ],
     more: "Read the full privacy information",
-    accept: "I am a parent or legal guardian, and I agree that WhatBook may store this data to recommend books to us.",
+    accept: "I am a parent or legal guardian, and I agree that Cuentiboo may store this data to recommend books to us.",
     start: "Accept and start",
   },
   privacy: {
@@ -764,7 +764,7 @@ const en: typeof es = {
       ["What we store", "The name we invited you under; for each child, the nickname, approximate age, languages, tastes and any notes you write; and your books and ratings. Also which books we recommend each day, why, and what you answer, with the date; the date you accepted, how often you use AI, the server’s technical logs, and one cookie that is needed to keep you logged in. We use no advertising or analytics cookies."],
       ["Why, and on what basis", "Only to recommend books to you and to check whether we get it right, using totals for all families together. If you report a mistake in a summary, we count it together with other families’ reports, without saying whose it is, to correct it. We do it with the consent of a parent or legal guardian, which you can withdraw at any time by deleting your data. The recommendations follow simple rules and are only suggestions."],
       ["Who else is involved", "Cloudflare hosts the app, with the database in the European Union. OpenAI receives the photo of the books, the title and authors, or your voice or text message about a child, only when you use those features. Open Library and Google Books receive the titles or ISBNs you search for or that we read in photos, and your browser asks them for covers, so they see your IP address. Some of these companies are in the United States or may process data there."],
-      ["Voice messages", "We turn them into text to fill in the profile. WhatBook keeps neither the recording nor the transcript, only the details you confirm."],
+      ["Voice messages", "We turn them into text to fill in the profile. Cuentiboo keeps neither the recording nor the transcript, only the details you confirm."],
       ["Photos", "We read the titles and don’t keep the photo. Before sending it we remove its location and other hidden data. Please photograph only books, not people."],
       ["Gift list", "If you create the link, anyone who has it sees the nickname and the books you want for that child, and nothing else. It’s off until you create it, and you can switch it off at any time. Whoever opens the list loads the covers from outside catalogues, which see their IP address."],
       ["For how long", "Until you delete it or the trial ends. The history of recommendations and answers, one year at most. After deletion it may remain in automatic backups for up to 7 days."],
@@ -794,7 +794,7 @@ const en: typeof es = {
   },
   settings: {
     title: "Settings",
-    install: "Put WhatBook on your home screen",
+    install: "Put Cuentiboo on your home screen",
     installHint: "It will open full screen, like any other app.",
     installSteps: "Tap the browser’s Share button and choose “Add to Home Screen”. It will open like any other app. If it asks for a link, paste your family’s.",
     installNow: "Install",
@@ -816,7 +816,7 @@ const en: typeof es = {
     empty: "There are no books on the list right now. Please check again later.",
     goneTitle: "This list isn’t available",
     gone: "The family may have switched it off, or the link may be incomplete. Ask them for it again.",
-    about: "List made with WhatBook. Covers load from outside catalogues such as Open Library.",
+    about: "List made with Cuentiboo. Covers load from outside catalogues such as Open Library.",
   },
   data: {
     title: "Your data",
@@ -917,7 +917,7 @@ const en: typeof es = {
   },
   dna: {
     title: "Book DNA",
-    estimate: "Rated by WhatBook",
+    estimate: "Rated by Cuentiboo",
     ai: "Rated with AI",
     parent: "Edited by your family.",
     describe: "Describe with AI",
@@ -1010,7 +1010,7 @@ const en: typeof es = {
     sendAgain: "Send again",
     understanding: "Noting it all down…",
     noMic: "We can’t use the microphone. Allow it in the browser, or type it here.",
-    privacy: "We send the message to OpenAI to understand it. WhatBook doesn’t keep the recording, only what you confirm. Best without surnames or health details.",
+    privacy: "We send the message to OpenAI to understand it. Cuentiboo doesn’t keep the recording, only what you confirm. Best without surnames or health details.",
   },
   family: {
     title: "Family",
@@ -1158,7 +1158,7 @@ const en: typeof es = {
     link: "This link isn’t valid or has been replaced. Ask whoever invited you for a new one.",
     consent: "You need to accept before continuing.",
     admin: "That key isn’t right.",
-    setup: "WhatBook isn’t fully set up in Cloudflare. Check the instructions.",
+    setup: "Cuentiboo isn’t fully set up in Cloudflare. Check the instructions.",
     aiOff: "The AI isn’t answering right now. Try later or do it by hand.",
     aiLimit: "We’ve reached today’s limit for AI. Try tomorrow or do it by hand.",
     audio: "We couldn’t use that recording. Try a shorter message.",

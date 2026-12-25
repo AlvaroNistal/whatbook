@@ -109,7 +109,7 @@ export function createApp({ accounts, stores, catalogue, gifts, plots, learning,
     });
   });
 
-  // For whoever runs WhatBook. It never shows anything a family has saved.
+  // For whoever runs Cuentiboo. It never shows anything a family has saved.
 
   app.use("/api/admin/*", async (c, next) => {
     if (!adminKey || adminKey.length < MIN_ADMIN_KEY) throw new ValidationError("setup");
@@ -206,7 +206,7 @@ export function createApp({ accounts, stores, catalogue, gifts, plots, learning,
     const [children, books, feedback, history, consentedAt] = await Promise.all([
       c.var.children.list(), c.var.works.list(), c.var.children.feedback(), c.var.children.history(), accounts.consentedAt(id),
     ]);
-    c.header("Content-Disposition", 'attachment; filename="whatbook.json"');
+    c.header("Content-Disposition", 'attachment; filename="cuentiboo.json"');
     return c.json({ family: name, consentedAt, children, books, feedback, history });
   });
   app.delete("/api/family", async (c) => {

@@ -5,7 +5,7 @@ import { Learning } from "../components/Learning";
 import { PlotReview } from "../components/PlotReview";
 import { useI18n } from "../i18n";
 
-/** For whoever runs WhatBook: creates, replaces and cancels family links. The key is kept only while the page is open. */
+/** For whoever runs Cuentiboo: creates, replaces and cancels family links. The key is kept only while the page is open. */
 export function Admin() {
   const { t, locale } = useI18n();
   const [key, setKey] = useState("");

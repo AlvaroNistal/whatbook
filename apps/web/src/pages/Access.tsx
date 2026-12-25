@@ -124,7 +124,7 @@ export function YourData() {
       <p className="muted">{t.data.hint} <Link to="/privacidad">{t.privacy.title}</Link></p>
       <ErrorNote error={error} />
       <div className="actions">
-        <a className="button" href="/api/export" download="whatbook.json">{t.data.download}</a>
+        <a className="button" href="/api/export" download="cuentiboo.json">{t.data.download}</a>
         <button onClick={() => run(() => leave(api.logout))}>{t.data.logout}</button>
         <button className="danger" onClick={() => window.confirm(t.data.confirmDelete) && run(() => leave(api.deleteFamily))}>{t.data.delete}</button>
       </div>

@@ -10,7 +10,7 @@ import { SAMPLES } from "../samples";
 
 const STEPS = [MessageCircleHeart, Sparkles, BookHeart];
 
-/** The only page open to everyone: what WhatBook is, and the way in for invited families. */
+/** The only page open to everyone: what Cuentiboo is, and the way in for invited families. */
 export function Welcome() {
   const { t } = useI18n();
   return (

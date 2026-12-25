@@ -1,4 +1,4 @@
-# WhatBook
+# Cuentiboo
 
 A catalogue of the children's books your family owns, in English and Spanish,
 that learns what each child likes and recommends what to buy next.
@@ -103,7 +103,7 @@ Everything starts from the camera; the parent only confirms the list (`apps/web/
 
 1. *Barcodes*: the camera stays open and collects the ISBN of each book it is shown (`barcode.ts`). No AI, and no picture is sent.
 2. *Covers or shelves*: up to six photos go together to `POST /api/scan` (`apps/api/src/scan.ts`), which reads titles, and any printed ISBN,
-   with one OpenAI call, under the same daily limits. The browser shrinks the photos and drops their metadata first, and WhatBook does not store them.
+   with one OpenAI call, under the same daily limits. The browser shrinks the photos and drops their metadata first, and Cuentiboo does not store them.
    Photos chosen from the phone are checked for a barcode first, and only the rest are sent.
 3. Books are matched to the family's library, then to the catalogues.
 

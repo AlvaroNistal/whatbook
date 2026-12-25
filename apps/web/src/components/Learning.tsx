@@ -4,7 +4,7 @@ import { adminApi, type ApiError, type LearningReport } from "../api";
 import { useI18n } from "../i18n";
 import { ErrorNote } from "./ErrorNote";
 
-/** Whether the daily books are getting better, for whoever runs WhatBook. */
+/** Whether the daily books are getting better, for whoever runs Cuentiboo. */
 export function Learning({ admin }: { admin: ReturnType<typeof adminApi> }) {
   const { t, locale } = useI18n();
   const [report, setReport] = useState<LearningReport | null>(null);

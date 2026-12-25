@@ -19,7 +19,7 @@ export function YourData() {
       <Text kind="heading" style={{ marginTop: 14 }}>{t.data.title}</Text>
       <Text kind="muted">{t.data.hint}</Text>
       <ErrorNote error={error} />
-      <Button label={t.data.download} onPress={() => run(async () => Share.share({ message: JSON.stringify(await api.exportData(), null, 2), title: "whatbook.json" }))} />
+      <Button label={t.data.download} onPress={() => run(async () => Share.share({ message: JSON.stringify(await api.exportData(), null, 2), title: "cuentiboo.json" }))} />
       <Button label={t.data.logout} onPress={() => run(() => leave(api.logout))} />
       <Button danger label={t.data.delete} onPress={() => {
         if (Platform.OS === "web") return void (window.confirm(t.data.confirmDelete) && remove());

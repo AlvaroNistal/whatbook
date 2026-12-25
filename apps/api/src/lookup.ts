@@ -111,7 +111,7 @@ export function createLookup({ googleKey, fetch: get = (...args) => fetch(...arg
       // Editions are only returned when "key" is requested too.
       fields: "key,author_name,edition_count,editions,editions.key,editions.title,editions.language,editions.publisher,editions.isbn,editions.cover_i",
     });
-    const data = await json(`https://openlibrary.org/search.json?${params}`, { "User-Agent": "WhatBook/0.1" }, waitForSlot);
+    const data = await json(`https://openlibrary.org/search.json?${params}`, { "User-Agent": "Cuentiboo/0.1" }, waitForSlot);
     return (data.docs ?? []).flatMap((doc: any) =>
       (doc.editions?.docs ?? [])
         // Skip editions known to be only in languages the app does not handle.
