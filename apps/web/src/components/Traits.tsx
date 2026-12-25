@@ -5,7 +5,7 @@ import { useI18n } from "../i18n";
 import { TRAIT_ICONS, TraitBars } from "./TraitBars";
 
 /** The three things that stand out, side by side. */
-export function TraitCircles({ dna }: { dna: BookDna }) {
+export function TraitCircles({ dna }: { dna: Pick<BookDna, "traits"> }) {
   const { t } = useI18n();
   const main = highlights(dna);
   return main.length > 0 && (

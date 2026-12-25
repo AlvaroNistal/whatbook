@@ -10,27 +10,6 @@ import { useSession } from "../session";
 
 const toError = (err: unknown) => (err instanceof ApiError ? err : new ApiError("server"));
 
-export function Welcome() {
-  const { t } = useI18n();
-  const navigate = useNavigate();
-  const [pasted, setPasted] = useState("");
-  return (
-    <section className="soon">
-      <h1>{t.access.welcome}</h1>
-      <p>{t.access.needLink}</p>
-      {/* On the home screen there is no address bar to open the link from. */}
-      <form className="paste" onSubmit={(e) => {
-        e.preventDefault();
-        navigate(`/entrar#${pasted.trim().split("#").pop()}`);
-      }}>
-        <label>{t.access.paste}<input value={pasted} onChange={(e) => setPasted(e.target.value)} type="text" autoCapitalize="none" autoCorrect="off" spellCheck={false} autoComplete="off" required /></label>
-        <button className="primary">{t.admin.open}</button>
-      </form>
-      <p><Link to="/privacidad">{t.privacy.title}</Link></p>
-    </section>
-  );
-}
-
 /** Opened from a family's private link. The secret is after the #, which browsers never send to servers or link previews. */
 export function Enter() {
   const { t } = useI18n();

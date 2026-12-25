@@ -14,7 +14,7 @@ export function joinList(items: string[], locale: Language): string {
 }
 
 /** The three things most worth knowing: what stands out, and always whether it stirs strong feelings. */
-export function highlights({ traits }: BookDna): Trait[] {
+export function highlights({ traits }: Pick<BookDna, "traits">): Trait[] {
   const standOut = TRAITS.filter((v) => traits[v] >= 2).sort((a, b) => traits[b] - traits[a]);
   const first = standOut.slice(0, 3);
   return standOut.includes("intensity") && !first.includes("intensity") ? [...first.slice(0, 2), "intensity"] : first;
