@@ -3,7 +3,7 @@ import { bodyLimit } from "hono/body-limit";
 import { deleteCookie, getCookie, setCookie } from "hono/cookie";
 import {
   bestMatch, buildDeck, buildFeed, buildTogether, oneOf, optionalText, primaryEdition, titleWords, parseChildInput, parseEditionInput, parseFeedbackPatch, parseNewWorkInput, parsePlot, PLOT_PROBLEMS,
-  parseWorkInput, record, ValidationError, type BookMatch, type ErrorCode,
+  parseWorkInput, record, textList, ValidationError, type BookMatch, type ErrorCode,
 } from "@whatbook/shared";
 import { hash, SESSION_DAYS, type Accounts, type Family } from "./accounts.js";
 import { STATUSES, type Catalogue } from "./catalogue.js";
@@ -156,6 +156,11 @@ export function createApp({ accounts, stores, catalogue, gifts, plots, learning,
       return book;
     };
     app.get("/api/admin/catalogue", async (c) => c.json(await catalogue.list()));
+    app.post("/api/admin/catalogue/approve", async (c) => {
+      const ids = textList(record(await readJson(c.req.raw)).ids, "ids", 2000);
+      if (!ids.length) throw new ValidationError("required", "ids");
+      return c.json({ approved: await catalogue.approveAll(ids) });
+    });
     app.put("/api/admin/catalogue/:id/status", async (c) => {
       const status = oneOf(record(await readJson(c.req.raw)).status, STATUSES, "status");
       return c.json(found(await catalogue.decide(c.req.param("id"), status)));
@@ -176,7 +181,10 @@ export function createApp({ accounts, stores, catalogue, gifts, plots, learning,
     if (!family.consented && !WITHOUT_CONSENT.includes(`${c.req.method} ${c.req.path}`)) throw new ValidationError("consent");
     const { works, children } = stores(family.id);
     // Whoever has not accepted yet has nothing stored, and a returning family gets them once it accepts again.
-    if (family.behind && family.consented) await catalogue?.deliver(family.id, works);
+    if (family.behind && family.consented) {
+      // New books can wait for the next request; what the family came for cannot.
+      await catalogue?.deliver(family.id, works).catch((err) => console.error(JSON.stringify({ message: "delivery failed", error: String(err) })));
+    }
     c.set("family", family);
     c.set("works", works);
     c.set("children", children);

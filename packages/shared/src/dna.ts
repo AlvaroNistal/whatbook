@@ -45,9 +45,9 @@ export function listOf<T extends string>(value: unknown, allowed: readonly T[], 
   return [...new Set(value.map((v) => oneOf(v, allowed, field)))];
 }
 
-export function textList(value: unknown, field: string): string[] {
+export function textList(value: unknown, field: string, most = 200): string[] {
   if (value === undefined) return [];
-  if (!Array.isArray(value) || value.length > 200) throw new ValidationError("invalid", field);
+  if (!Array.isArray(value) || value.length > most) throw new ValidationError("invalid", field);
   return [...new Set(value.map((v) => optionalText(v, field)).filter((v): v is string => v !== null))];
 }
 

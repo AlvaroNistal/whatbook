@@ -1,5 +1,6 @@
 import { parseEditionInput, parseWorkInput, TRAITS, words, type BookDna, type Language, type Theme, type Topic } from "@whatbook/shared";
 import details from "./books.json" with { type: "json" };
+import more from "./more.json" with { type: "json" };
 import plots from "./plots.json" with { type: "json" };
 import type { NewWork } from "./works.js";
 
@@ -8,6 +9,7 @@ import type { NewWork } from "./works.js";
  * Titles, authors and illustrators are real books. Ages and Book DNA are editorial estimates, marked as such in the app.
  * plots.json holds what each story is about: first title, author, Spanish and English.
  * books.json holds the ISBN and cover of an edition, only where a public catalogue had the same title by the same author.
+ * more.json holds everything about the later books. It is written by scripts/merge-books.mts, not by hand.
  */
 
 export type BookRow = [
@@ -21,7 +23,7 @@ export type BookRow = [
 const PLOTS = new Map(plots.map(([title, , es, en]) => [title, { es, en, source: "estimate" }]));
 
 export function toWork([es, en, originalLanguage, author, illustrator, [ageMin, ageMax], genre, topics, themes, traits, format]: BookRow,
-  edition: (title: string, language: Language) => object = () => ({})): NewWork {
+  edition: (title: string, language: Language) => object = () => ({}), plot: object | undefined = PLOTS.get((es ?? en)!)): NewWork {
   return {
     ...parseWorkInput({
       author, illustrator, originalLanguage, ageMin, ageMax,
@@ -33,7 +35,7 @@ export function toWork([es, en, originalLanguage, author, illustrator, [ageMin, 
         traits: Object.fromEntries(TRAITS.map((t, i) => [t, Number(traits[i])])),
         source: "estimate",
       },
-      plot: PLOTS.get((es ?? en)!),
+      plot,
     }),
     editions: ([["es", es], ["en", en]] as const)
       .filter((e): e is [Language, string] => e[1] !== null)
@@ -152,7 +154,28 @@ export const ROWS: BookRow[] = [
 /** Made from the title, so that adding or reordering books never changes one already decided. */
 export const slug = (w: NewWork) => words(w.editions[0].title).replaceAll(" ", "-");
 
-export const BOOKS: { id: string; work: NewWork }[] = ROWS.map((row) => {
-  const work = toWork(row, (title, language) => (details as Record<string, object>)[`${language} ${title}`] ?? {});
-  return { id: slug(work), work };
-});
+type InEach<T> = Record<Language, T | null>;
+/** A line of more.json. The id is kept there because it must stay the same when a book gains a title. */
+export interface MoreBook extends InEach<string> {
+  id: string;
+  original: Language | null; author: string; illustrator: string | null; ages: [number, number];
+  genre: BookDna["genre"]; format: BookDna["format"]; topics: Topic[]; themes: Theme[]; traits: string;
+  plot: Record<Language, string>;
+  isbn: InEach<string>;
+  /** Numbers of covers in Open Library. */
+  cover: InEach<number>;
+}
+
+export const moreWork = (b: MoreBook): NewWork => toWork(
+  [b.es, b.en, b.original, b.author, b.illustrator, b.ages, b.genre, b.topics, b.themes, b.traits, b.format],
+  (_, language) => ({ isbn: b.isbn[language], coverUrl: b.cover[language] && `https://covers.openlibrary.org/b/id/${b.cover[language]}-L.jpg` }),
+  { ...b.plot, source: "estimate" },
+);
+
+export const BOOKS: { id: string; work: NewWork }[] = [
+  ...ROWS.map((row) => {
+    const work = toWork(row, (title, language) => (details as Record<string, object>)[`${language} ${title}`] ?? {});
+    return { id: slug(work), work };
+  }),
+  ...(more as unknown as MoreBook[]).map((b) => ({ id: b.id, work: moreWork(b) })),
+];

@@ -1,5 +1,5 @@
 import { ageOf, yearNow, type Child } from "./child.js";
-import { oneOf, TRAITS, type BookDna, type Theme, type Topic, type Trait } from "./dna.js";
+import { oneOf, THEMES, TOPICS, type BookDna, type Theme, type Topic, type Trait } from "./dna.js";
 import { words, type Edition, type Language, type Work } from "./index.js";
 import { record, ValidationError } from "./validate.js";
 
@@ -97,7 +97,7 @@ const effort = (w: Work) => w.dna!.traits.textDensity + w.dna!.traits.complexity
 /** Everything we know about one child's taste, worked out once rather than for every book. */
 function understand(child: Child, works: Work[], feedback: Feedback[], year: number) {
   const mine = new Map(feedback.filter((f) => f.childId === child.id).map((f) => [f.workId, f]));
-  const signals: { work: Work; weight: number; wanted: boolean }[] = [];
+  const signals: { work: Work; marks: number; weight: number; wanted: boolean }[] = [];
   const dismissals: { work: Work; reason: DismissReason | null; blamed: Topic[] }[] = [];
   const penalties: Record<Language, number> = { es: 0, en: 0 };
   const likedTopics = new Set<Topic>(child.interests);
@@ -111,9 +111,9 @@ function understand(child: Child, works: Work[], feedback: Feedback[], year: num
     const f = mine.get(work.id);
     // Favourites, ratings and wanted books are explicit signals. Owning a book is not one.
     const weight = f?.rating ? RATING_WEIGHT[f.rating] : child.favouriteWorkIds.includes(work.id) ? 2 : 0;
-    if (weight) signals.push({ work, weight, wanted: false });
+    if (weight) signals.push({ work, marks: marksOf(work.dna), weight, wanted: false });
     else if (f?.saved && !f.rating && !f.dismissed) {
-      signals.push({ work, weight: WANTED_WEIGHT, wanted: true });
+      signals.push({ work, marks: marksOf(work.dna), weight: WANTED_WEIGHT, wanted: true });
       work.dna.topics.forEach((t) => wantedTopics.add(t));
     }
     if (weight > 0) work.dna.topics.forEach((t) => likedTopics.add(t));
@@ -142,18 +142,33 @@ function dismissalPenalty(known: Known, work: Work): number {
 
 /** The favourite author or illustrator behind this book. A surname is enough. */
 function favouriteAuthor({ authors }: Known, work: Work): string | null {
+  if (!authors.length) return null;
   return [work.author, work.illustrator].find((person) => {
     const names = person ? words(person).split(" ") : [];
     return authors.some((a) => a.every((w) => names.includes(w)));
   }) ?? null;
 }
 
-/** What two books share. Themes say more about a story than its topics do. */
-function common(a: BookDna, b: BookDna) {
-  const topics = a.topics.filter((t) => b.topics.includes(t));
-  const themes = a.themes.filter((t) => b.themes.includes(t));
-  const traits = TRAITS.filter((t) => ["humour", "adventure", "rhyme", "repetition"].includes(t) && a.traits[t] >= 2 && b.traits[t] >= 2);
-  return { topics, themes, traits, overlap: topics.length + themes.length * 2 + traits.length };
+const LIKENESS = ["humour", "adventure", "rhyme", "repetition"] as const satisfies Trait[];
+/** What two books share. */
+const common = (a: BookDna, b: BookDna) => ({
+  topics: a.topics.filter((t) => b.topics.includes(t)),
+  themes: a.themes.filter((t) => b.themes.includes(t)),
+  traits: LIKENESS.filter((t) => a.traits[t] >= 2 && b.traits[t] >= 2),
+});
+/** All of that as one bit each, because every book is compared with everything the child has an opinion on. */
+const marksOf = (d: BookDna) => {
+  let marks = 0;
+  THEMES.forEach((t, i) => { if (d.themes.includes(t)) marks |= 1 << i; });
+  TOPICS.forEach((t, i) => { if (d.topics.includes(t)) marks |= 1 << (THEMES.length + i); });
+  LIKENESS.forEach((t, i) => { if (d.traits[t] >= 2) marks |= 1 << (THEMES.length + TOPICS.length + i); });
+  return marks;
+};
+/** How much two books share. Themes say more about a story than its topics do. */
+function overlapOf(a: number, b: number): number {
+  let sum = 0;
+  for (let shared = a & b; shared; shared &= shared - 1) sum += (shared & -shared) < 1 << THEMES.length ? 2 : 1;
+  return sum;
 }
 
 /** Books at home that resemble this one, closest first. They must share a subject: being funny is not enough. */
@@ -161,7 +176,7 @@ export function similarAtHome(work: Work, works: Work[], most = 3): Work[] {
   if (!work.dna) return [];
   return works
     .filter((w) => w.id !== work.id && w.dna && w.editions.some((e) => e.owned))
-    .map((w) => ({ w, ...common(work.dna!, w.dna!) }))
+    .map((w) => ({ w, ...common(work.dna!, w.dna!), overlap: overlapOf(marksOf(work.dna!), marksOf(w.dna!)) }))
     .filter((s) => s.overlap >= 2 && s.topics.length + s.themes.length > 0)
     .sort((a, b) => b.overlap - a.overlap || a.w.id.localeCompare(b.w.id))
     .slice(0, most)
@@ -225,14 +240,17 @@ function match(known: Known, work: Work): Match | null {
   type Closest = { overlap: number; reason: Reason } | null;
   let closest = null as Closest;
   let closestWanted = null as Closest;
-  for (const { work: w, weight, wanted } of known.signals) {
+  const marks = marksOf(dna);
+  for (const { work: w, marks: theirs, weight, wanted } of known.signals) {
     if (w.id === work.id) continue;
-    const { topics, themes, traits, overlap } = common(dna, w.dna!);
+    const overlap = overlapOf(marks, theirs);
     // Several favourites should not swamp everything else.
     score += (weight * Math.min(overlap, 4)) / 4;
-    if (weight < 0 || !(themes.length || topics.length)) continue;
-    if (wanted && overlap > (closestWanted?.overlap ?? 0)) closestWanted = { overlap, reason: { kind: "wanted", workId: w.id, topics, themes, traits } };
-    if (!wanted && overlap > (closest?.overlap ?? 0)) closest = { overlap, reason: { kind: "like", workId: w.id, topics, themes, traits } };
+    if (weight < 0 || overlap <= ((wanted ? closestWanted : closest)?.overlap ?? 0)) continue;
+    const shared = common(dna, w.dna!);
+    if (!shared.themes.length && !shared.topics.length) continue;
+    if (wanted) closestWanted = { overlap, reason: { kind: "wanted", workId: w.id, ...shared } };
+    else closest = { overlap, reason: { kind: "like", workId: w.id, ...shared } };
   }
   if (closest) reasons.push(closest.reason);
   else if (closestWanted) reasons.push(closestWanted.reason);
