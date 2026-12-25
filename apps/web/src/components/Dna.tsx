@@ -17,7 +17,7 @@ export function Dna({ work, ai }: { work: Work; ai: Describing }) {
     <section className="card dna">
       <div className="page-head">
         <h2>{t.dna.title}</h2>
-        {dna && <IconLink icon={Pencil} label={`${t.dna.edit}: ${t.dna.title}`} to={edit} />}
+        <IconLink icon={Pencil} label={`${t.dna.edit}: ${t.dna.title}`} to={edit} />
       </div>
       {!dna ? (
         <p className="muted">{t.dna.none}</p>
@@ -31,7 +31,7 @@ export function Dna({ work, ai }: { work: Work; ai: Describing }) {
       )}
       {!dna && <div className="actions">
         {ai.able && <button onClick={ai.describe} disabled={ai.busy}>{ai.busy ? t.dna.describing : t.dna.describe}</button>}
-        <Link className="button" to={edit}>{ai.able ? t.dna.byHand : t.dna.add}</Link>
+        {!ai.able && <Link className="button" to={edit}>{t.dna.add}</Link>}
       </div>}
     </section>
   );

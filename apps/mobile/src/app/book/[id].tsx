@@ -75,14 +75,14 @@ export default function Book() {
           <>
             <Text kind="muted">{t.plot.none}</Text>
             {askable && <Button primary label={t.plot.write} busy={describing} onPress={describe} />}
-            <Button label={t.plot.byHand} onPress={() => edit("work")} />
+            {!askable && <Button label={t.plot.byHand} onPress={() => edit("work")} />}
           </>
         )}
       </Card>
       <Card style={{ gap: 8 }}>
         <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
           <Text kind="heading" style={{ flex: 1 }}>{t.dna.title}</Text>
-          {work.dna && <IconButton icon={pencil} label={`${t.dna.edit}: ${t.dna.title}`} onPress={() => edit("dna")} />}
+          <IconButton icon={pencil} label={`${t.dna.edit}: ${t.dna.title}`} onPress={() => edit("dna")} />
         </View>
         {work.dna ? (
           <>
@@ -97,7 +97,7 @@ export default function Book() {
           <>
             <Text kind="muted">{t.dna.none}</Text>
             {askable && <Button label={t.dna.describe} busy={describing} onPress={describe} />}
-            <Button label={askable ? t.dna.byHand : t.dna.add} onPress={() => edit("dna")} />
+            {!askable && <Button label={t.dna.add} onPress={() => edit("dna")} />}
           </>
         )}
       </Card>

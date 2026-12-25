@@ -29,15 +29,15 @@ export function Judge({ work }: { work: Work }) {
   };
   const down = !!vote && vote !== "up";
   const thumb = (name: "liked" | "notForUs", label: string, selected: boolean, onPress: () => void) => (
-    <Pressable accessibilityRole="button" accessibilityLabel={label} accessibilityState={{ selected }} onPress={onPress}
-      style={{ width: 44, height: 44, borderRadius: 22, alignItems: "center", justifyContent: "center", backgroundColor: selected ? color.ink : undefined }}>
-      <Icon name={ANSWER_ICONS[name]} size={19} tint={selected ? "#fff" : color.muted} />
+    <Pressable accessibilityRole="button" accessibilityLabel={label} accessibilityState={{ selected }} onPress={onPress} hitSlop={{ top: 8, bottom: 8, left: 5, right: 5 }}
+      style={{ width: 28, height: 28, borderRadius: 14, alignItems: "center", justifyContent: "center", backgroundColor: selected ? `${color.accent}1f` : undefined }}>
+      <Icon name={ANSWER_ICONS[name]} size={16} tint={selected ? color.accent : color.muted} />
     </Pressable>
   );
   return (
     <>
-      <View style={{ flexDirection: "row", alignItems: "center", gap: 4 }}>
-        <Text kind="muted" accessibilityLiveRegion="polite" style={{ flex: 1 }}>{thanked ? t.plot.thanks : t.plot[source]}</Text>
+      <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
+        <Text kind="muted" accessibilityLiveRegion="polite">{thanked ? t.plot.thanks : t.plot[source]}</Text>
         {thumb("liked", t.plot.up, vote === "up", () => { say(vote === "up" ? null : "up"); setAsking(false); })}
         {thumb("notForUs", t.plot.down, down, () => { say(down ? null : "down"); setAsking(!down); })}
       </View>

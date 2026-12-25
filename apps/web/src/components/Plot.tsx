@@ -27,7 +27,7 @@ export function Plot({ work, ai }: { work: Work; ai: Describing }) {
       {!plot && (
         <div className="actions">
           {ai.able && <button className="primary" onClick={ai.describe} disabled={ai.busy}>{ai.busy ? t.plot.writing : t.plot.write}</button>}
-          <Link className="button" to={`/biblioteca/${work.id}/editar`}>{t.plot.byHand}</Link>
+          {!ai.able && <Link className="button" to={`/biblioteca/${work.id}/editar`}>{t.plot.byHand}</Link>}
         </div>
       )}
     </section>
@@ -58,11 +58,11 @@ function Judge({ work }: { work: Work }) {
     <>
       <div className="judge">
         <p className="muted small" role="status">{thanked ? t.plot.thanks : t.plot[source]}</p>
-        <button className="icon" aria-pressed={vote === "up"} aria-label={t.plot.up} title={t.plot.up} onClick={() => { say(vote === "up" ? null : "up"); setAsking(false); }}>
-          <ThumbsUp size={18} aria-hidden="true" />
+        <button className="thumb" aria-pressed={vote === "up"} aria-label={t.plot.up} title={t.plot.up} onClick={() => { say(vote === "up" ? null : "up"); setAsking(false); }}>
+          <ThumbsUp size={16} aria-hidden="true" />
         </button>
-        <button className="icon" aria-pressed={down} aria-label={t.plot.down} title={t.plot.down} onClick={() => { say(down ? null : "down"); setAsking(!down); }}>
-          <ThumbsDown size={18} aria-hidden="true" />
+        <button className="thumb" aria-pressed={down} aria-label={t.plot.down} title={t.plot.down} onClick={() => { say(down ? null : "down"); setAsking(!down); }}>
+          <ThumbsDown size={16} aria-hidden="true" />
         </button>
       </div>
       {asking && (
