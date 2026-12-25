@@ -31,7 +31,8 @@ const OLDEST = 8;
 /** Where the buttons start when no age has been typed. */
 const FIRST_AGE = 5;
 
-const STEPS = ["name", "age", "listens", "reads", "interests", "styles", "books", "more"] as const;
+/** Favourite books come early: with those we can already recommend. */
+const STEPS = ["name", "age", "books", "listens", "reads", "interests", "styles", "more"] as const;
 type Step = (typeof STEPS)[number];
 const STEP_ICONS: Record<Step, LucideIcon> = {
   name: Smile, age: Cake, listens: Languages, reads: BookOpen, interests: Sparkles, styles: WandSparkles, books: BookHeart, more: MessageCircle,
@@ -278,6 +279,8 @@ export function ProfileBuilder({ child, works: library, onSave, onCancel }: {
   }
 
   const index = STEPS.indexOf(view);
+  /** From the favourites on, a new profile can be left for later and go straight to the first books. */
+  const enough = !child && touring && index >= STEPS.indexOf("books") && done.books(draft) && REQUIRED.every((s) => done[s](draft));
   const complete = done[view](draft);
   const next = () => {
     // Moving on accepts the sliders as they stand.
@@ -300,6 +303,13 @@ export function ProfileBuilder({ child, works: library, onSave, onCancel }: {
       </div>
       {view === "listens" && !complete && <p className="error" role="status">{t.build.oneLanguage}</p>}
       <StepFields step={view} draft={draft} set={set} works={works} />
+      {enough && (
+        <div className="early">
+          <button type="button" onClick={save} disabled={saving}><Sparkles size={18} aria-hidden="true" /> {saving ? t.form.saving : t.build.early(name)}</button>
+          <span className="muted small">{assumed(draft) ? t.build.earlyAssumed : t.build.earlyHint}</span>
+        </div>
+      )}
+      <ErrorNote error={error} />
       <div className="builder-bar">
         <button type="button" onClick={() => setView(!touring ? "summary" : index ? STEPS[index - 1] : "start")}>{t.build.back}</button>
         <button className="primary" disabled={!complete && REQUIRED.includes(view)}>
@@ -432,6 +442,8 @@ function AgeField({ age, onChange }: { age: number | null; onChange: (age: numbe
 function StepFields({ step, draft, set, works }: { step: Step; draft: Draft; set: (patch: Partial<Draft>) => void; works: Work[] }) {
   const { t } = useI18n();
   const [query, setQuery] = useState("");
+  /** Picked before arriving here; picking more must not move the covers around. */
+  const atStart = useRef(draft.favouriteWorkIds);
   const [authors, setAuthors] = useState(draft.favouriteAuthors.join(", "));
   const setLanguage = (l: Language, patch: Partial<HeardLanguage>) => set({ languages: { ...draft.languages, [l]: { ...draft.languages[l], ...patch } } });
 
@@ -489,7 +501,12 @@ function StepFields({ step, draft, set, works }: { step: Step; draft: Draft; set
     case "books": {
       const q = fold(query.trim());
       const picked = (w: Work) => draft.favouriteWorkIds.includes(w.id);
-      const shown = works.filter((w) => !q || [w.author, ...w.editions.map((e) => e.title)].some((v) => v && fold(v).includes(q)));
+      const age = draft.birthYear === null ? null : ageOf({ birthYear: draft.birthYear });
+      const suits = (w: Work) => age === null || ((w.ageMin ?? 0) <= age + 1 && age - 1 <= (w.ageMax ?? 99));
+      // Without a search, only the likeliest: the ones picked, then those for the child's age.
+      const shown = q
+        ? works.filter((w) => [w.author, ...w.editions.map((e) => e.title)].some((v) => v && fold(v).includes(q)))
+        : [...works.filter((w) => atStart.current.includes(w.id)), ...works.filter((w) => !atStart.current.includes(w.id) && suits(w)).slice(0, 30)];
       const exact = shown.some((w) => w.editions.some((e) => fold(e.title) === q));
       const add = () => {
         if (!draft.newBooks.some((b) => fold(b.title) === q)) set({ newBooks: [...draft.newBooks, { id: crypto.randomUUID(), title: query.trim(), author: null, language: null }] });

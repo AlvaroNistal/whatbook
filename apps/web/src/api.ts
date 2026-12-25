@@ -1,4 +1,4 @@
-import type { HeardProfile, BookMatch, ScannedBook, Child, ChildInput, Feedback, FeedbackPatch, Section, EditionInput, NewWorkInput, Work, WorkInput } from "@whatbook/shared";
+import type { HeardProfile, BookMatch, ScannedBook, Child, ChildInput, DeckItem, Feedback, FeedbackPatch, Section, EditionInput, NewWorkInput, Work, WorkInput } from "@whatbook/shared";
 import type { Messages } from "./i18n";
 
 export class ApiError extends Error {
@@ -78,6 +78,7 @@ export const api = {
   setFeedback: (childId: string, workId: string, patch: FeedbackPatch) =>
     request<Feedback>(`${child(childId)}/feedback/${workId}`, "PUT", patch),
   feed: (childId: string | null) => request<Section[]>(childId ? `${child(childId)}/feed` : "/api/feed/together"),
+  today: (childId: string) => request<DeckItem[]>(`${child(childId)}/today`),
   listChildren: () => request<Child[]>("/api/children"),
   getChild: (id: string) => request<Child>(child(id)),
   /** Sending the same id again never creates a second one, so trying again is safe. */

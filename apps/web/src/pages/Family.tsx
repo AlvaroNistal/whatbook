@@ -73,7 +73,8 @@ export function NewChild() {
       onCancel={() => navigate("/familia")}
       onSave={async (input) => {
         const saved = await api.createChild({ ...input, id: newId });
-        navigate(`/familia/${saved.id}`, { replace: true });
+        // Straight to their first books.
+        navigate(`/?para=${saved.id}`, { replace: true });
       }}
     />
   );

@@ -313,3 +313,50 @@ export function buildTogether(children: Child[], works: Work[], feedback: Feedba
     }));
   return items.length ? [{ key: "together", items }] : [];
 }
+
+export const DECK_SIZE = 5;
+export type DeckEntry = Pick<Recommendation, "workId" | "editionId">;
+/** One of today's books. Decided ones still count towards the day's five. */
+export type DeckItem = Recommendation & { decided: boolean };
+
+/** Today's few books for one child: those already dealt today that still make sense, and new ones up to five. */
+export function buildDeck(child: Child, works: Work[], feedback: Feedback[], dealt: DeckEntry[], year = yearNow()): DeckItem[] {
+  const known = understand(child, works, feedback, year);
+  const byId = new Map(works.map((w) => [w.id, w]));
+
+  const deck = dealt.flatMap(({ workId, editionId }): DeckItem[] => {
+    const work = byId.get(workId);
+    const edition = work?.editions.find((e) => e.id === editionId);
+    if (!work || !edition) return [];
+    const f = known.mine.get(workId);
+    if (f?.saved || f?.dismissed || f?.rating || edition.owned) return [{ workId, editionId, label: "explore", because: [], decided: true }];
+    // The profile may have changed since this morning, above all what to avoid.
+    const m = match(known, work);
+    if (!m || child.languages[edition.language].exposure === "none") return [];
+    const reasons: Reason[] = [
+      ...(child.favouriteWorkIds.includes(workId) ? [{ kind: "known" } as const] : []),
+      ...(m.fresh ? [{ kind: "fresh", topics: work.dna!.topics } as const] : []),
+      ...m.reasons,
+      ...easyStart(child, work, edition),
+    ];
+    return [{ workId, editionId, label: m.label, because: [{ childId: child.id, reasons: reasons.length ? reasons : [{ kind: "age" }] }], decided: false }];
+  });
+  if (deck.length >= DECK_SIZE) return deck;
+
+  const sections = buildFeed(child, works, feedback, year);
+  const from = (...keys: SectionKey[]) => keys.flatMap((k) => sections.find((s) => s.key === k)?.items ?? []);
+  const [main, translation, fresh] = [from("forYou", "start"), from("translation"), from("fresh")];
+  // Mostly sure bets, with one familiar story in the other language and one change of subject.
+  const wishes = [main[0], translation[0], main[1], fresh[0], main[2], ...main.slice(3), ...from("english", "spanish"), ...translation.slice(1), ...fresh.slice(1)]
+    .filter((r) => r && !byId.get(r.workId)!.editions.some((e) => e.id === r.editionId && e.owned));
+  const authorOf = (id: string) => byId.get(id)!.author ?? id;
+  // A different author each time, unless that leaves too few.
+  for (const repeat of [false, true]) {
+    for (const r of wishes) {
+      if (deck.length === DECK_SIZE) return deck;
+      if (deck.some((d) => d.workId === r.workId || (!repeat && authorOf(d.workId) === authorOf(r.workId)))) continue;
+      deck.push({ ...r, decided: false });
+    }
+  }
+  return deck;
+}

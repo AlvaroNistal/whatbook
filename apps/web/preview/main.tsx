@@ -1,7 +1,7 @@
 // Clickable preview: runs the real API routes in the browser over an in-memory store.
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
-import { applyFeedback, fold, primaryEdition, type Child, type Edition, type Feedback, type Work } from "@whatbook/shared";
+import { applyFeedback, fold, primaryEdition, type Child, type DeckEntry, type Edition, type Feedback, type Work } from "@whatbook/shared";
 import { createApp } from "../../api/src/app";
 import { seedSample } from "../../api/src/seed";
 import { App } from "../src/App";
@@ -24,6 +24,7 @@ const copy = <T,>(v: T): T => structuredClone(v);
 const works = new Map<string, Work>();
 const kids = new Map<string, Child>();
 let feedback: Feedback[] = [];
+const decks = new Map<string, DeckEntry[]>();
 const edit = (workId: string, f: (e: Edition[]) => Edition[]) => {
   const w = works.get(workId)!;
   w.editions = f(w.editions);
@@ -80,6 +81,8 @@ const childStore = {
     feedback = [...feedback.filter((f) => f !== current), next];
     return next;
   },
+  deck: (childId: string) => copy(decks.get(childId) ?? []),
+  saveDeck: (childId: string, _day: string, items: DeckEntry[]) => void decks.set(childId, copy(items)),
   forgetWork: (w: string) => kids.forEach((c) => (c.favouriteWorkIds = c.favouriteWorkIds.filter((x) => x !== w))),
 };
 await seedSample(workStore as never, childStore as never);

@@ -67,6 +67,8 @@ and credits still need checking against a catalogue. The sample children Leo and
 What a parent asks to avoid (`avoid`) and languages a child has no contact with are strict filters, never weighed
 against anything else. Notes are for the family only and do not affect recommendations.
 
+Discover opens with five books a day for each child to swipe (`GET /api/children/:id/today`, `buildDeck`); the day's five are stored, so they stay the same until midnight in Madrid.
+
 Rule-based, in `packages/shared/src/recommend.ts`; the scoring uses no AI model. It scores Book DNA
 against a child's interests, story tastes, favourites, favourite authors and ratings, and only
 states a reason when the data supports it. Owning a book does not count as liking it.
@@ -116,6 +118,7 @@ Everything except `/api/health`, `/api/session` and `/api/admin` needs a logged-
 - `GET /api/lookup?q=` ISBN or title search in Open Library, then Google Books (also asked when a typo leaves no good match); results are re-ranked, because catalogues contain spin-offs, missing authors and wrong languages
 - `GET /api/works?q=` search by title, ISBN, author or illustrator, ignoring accents
 - `POST /api/works`, `GET|PATCH|DELETE /api/works/:id`
+- `GET /api/children/:id/today`
 - `GET /api/children/:id/feed`, `GET /api/feed/together`
 - `GET /api/feedback`, `PUT /api/children/:id/feedback/:workId`
 - `POST /api/listen` what a voice message or text says about a child; saves nothing

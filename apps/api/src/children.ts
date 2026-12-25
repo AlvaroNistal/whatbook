@@ -1,4 +1,4 @@
-import { type Child, type ChildInput, type Feedback, type FeedbackPatch } from "@whatbook/shared";
+import { type Child, type ChildInput, type DeckEntry, type Feedback, type FeedbackPatch } from "@whatbook/shared";
 import type { Database } from "./db.js";
 
 type ChildRow = { id: string; data: string };
@@ -62,6 +62,14 @@ export function createChildStore(db: Database, familyId: string) {
         patch.dismissReason ?? null, flag(patch.dismissReason !== undefined), patch.rating ?? null, flag(patch.rating !== undefined),
       ).first<FeedbackRow>();
       return toFeedback(row!);
+    },
+    /** The books dealt to this child on that day. The caller has already checked the child is this family's. */
+    async deck(childId: string, day: string): Promise<DeckEntry[]> {
+      const items = await db.prepare("SELECT items FROM decks WHERE child_id = ? AND day = ?").bind(childId, day).first<string>("items");
+      return items ? JSON.parse(items) : [];
+    },
+    async saveDeck(childId: string, day: string, items: DeckEntry[]): Promise<void> {
+      await db.prepare("INSERT OR REPLACE INTO decks (child_id, day, items) VALUES (?, ?, ?)").bind(childId, day, JSON.stringify(items)).run();
     },
     async forgetWork(workId: string): Promise<void> {
       for (const { id, ...child } of await store.list()) {

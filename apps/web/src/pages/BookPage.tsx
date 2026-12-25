@@ -5,6 +5,7 @@ import { api, ApiError } from "../api";
 import { Cover } from "../components/Cover";
 import { editionDraft, EditionFields, FormCard, toEditionInput, toWorkInput, workDraft, WorkFields } from "../components/Forms";
 import { Dna } from "../components/Dna";
+import { LibraryLink } from "../components/LibraryLink";
 import { ErrorNote } from "../components/ErrorNote";
 import { useI18n } from "../i18n";
 
@@ -72,6 +73,7 @@ export function BookPage() {
               <span className={e.owned ? "status owned" : "status"}>{e.owned ? t.book.owned : t.book.notOwned}</span>
             </div>
             <div className="actions">
+              {!e.owned && <LibraryLink work={work} edition={e} />}
               <button onClick={() => setEditing({ kind: "edition", edition: e })}>{t.book.editEdition}</button>
               {work.editions.length > 1 && (
                 <button className="danger" onClick={() => {

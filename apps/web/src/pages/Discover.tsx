@@ -3,11 +3,14 @@ import { Bookmark, Check, X } from "lucide-react";
 import { Link, useSearchParams } from "react-router-dom";
 import {
   ageOf, primaryEdition, RATINGS,
-  type Child, type DismissReason, type Edition, type Feedback, type FeedbackPatch, type Rating, type Reason, type Recommendation, type Section, type Work,
+  type Child, type DeckItem, type DismissReason, type Edition, type Feedback, type FeedbackPatch, type Rating, type Reason, type Recommendation, type Section, type Work,
 } from "@whatbook/shared";
 import { api, ApiError } from "../api";
 import { Cover } from "../components/Cover";
+import { Deck, whyNot } from "../components/Deck";
 import { ErrorNote } from "../components/ErrorNote";
+import { LibraryLink } from "../components/LibraryLink";
+import { Question } from "../components/Question";
 import { useI18n } from "../i18n";
 
 interface Data {
@@ -15,6 +18,8 @@ interface Data {
   works: Work[];
   feedback: Feedback[];
   sections: Section[];
+  /** Today's books; none when looking for everyone at once. */
+  deck: DeckItem[];
   /** The child these sections are for; null means all of them together. */
   childId: string | null;
 }
@@ -27,6 +32,9 @@ export function Discover() {
   const [error, setError] = useState<ApiError | null>(null);
   /** The card showing a quick question instead of its buttons. "owned" is the answer to the first one. */
   const [asking, setAsking] = useState<{ workId: string; step: "whyNot" | "have" | "opinion"; owned?: boolean } | null>(null);
+  /** The long list stays folded: the day's five come first. In the address, so that coming back from a book finds it open. */
+  const all = params.has("todo");
+  const showAll = (on: boolean) => setParams({ ...(wanted ? { para: wanted } : {}), ...(on ? { todo: "1" } : {}) }, { replace: true, preventScrollReset: true });
   const [notice, setNotice] = useState<{ text: string; undo: () => Promise<unknown> } | null>(null);
 
   const latest = useRef(0);
@@ -36,9 +44,9 @@ export function Discover() {
     try {
       const [children, works, feedback] = await Promise.all([api.listChildren(), api.listWorks(""), api.listFeedback()]);
       const childId = wanted === "juntos" && children.length > 1 ? null : (children.find((c) => c.id === wanted) ?? children[0])?.id;
-      const sections = childId === undefined ? [] : await api.feed(childId);
+      const [sections, deck] = await Promise.all([childId === undefined ? [] : api.feed(childId), childId ? api.today(childId) : []]);
       if (mine !== latest.current) return;
-      setData({ children, works, feedback, sections, childId: childId ?? null });
+      setData({ children, works, feedback, sections, deck, childId: childId ?? null });
       setError(null);
     } catch (err) {
       if (mine === latest.current) setError(err instanceof ApiError ? err : new ApiError("server"));
@@ -57,7 +65,7 @@ export function Discover() {
 
   const errorLine = error && <ErrorNote error={error} />;
   if (!data) return errorLine || <p className="muted">{t.loading}</p>;
-  const { children, works, feedback, sections, childId } = data;
+  const { children, works, feedback, sections, deck, childId } = data;
 
   if (!children.length) {
     return (
@@ -168,10 +176,8 @@ export function Discover() {
   function question(edition: Edition): { title: string; options: [string, () => void][] } {
     const { workId, step, owned = false } = asking!;
     if (step === "whyNot") {
-      const reasons = ["topic", "tooEasy", "tooHard", edition.language === "es" ? "languageEs" : "languageEn", "other"] as const;
-      // A book with no topics gives us nothing to learn from that answer.
-      const useful = reasons.filter((r) => r !== "topic" || workById.get(workId)!.dna?.topics.length);
-      return { title: t.discover.whyNot, options: useful.map((r) => [t.discover.dismissReasons[r], () => dismiss(workId, r)]) };
+      const reasons: DismissReason[] = [...whyNot({ work: workById.get(workId)!, edition }), "other"];
+      return { title: t.discover.whyNot, options: reasons.map((r) => [t.discover.dismissReasons[r], () => dismiss(workId, r)]) };
     }
     if (step === "have") {
       // An opinion belongs to one child, so the shared view only records owning.
@@ -253,7 +259,10 @@ export function Discover() {
                 <Link to={`/biblioteca/${id}`} state={here}>{titleOf(id)}</Link>
                 {patch.dismissed === false && reasonFor(id) && <span className="muted"> · {t.discover.dismissReasons[reasonFor(id)!]}</span>}
               </span>
-              <button onClick={() => mark(id, patch)}>{label}</button>
+              <span className="row-actions">
+                {patch.saved === false && <LibraryLink work={workById.get(id)!} short />}
+                <button onClick={() => mark(id, patch)}>{label}</button>
+              </span>
             </li>
           ))}
         </ul>
@@ -262,7 +271,7 @@ export function Discover() {
 
   return (
     <>
-      <h1>{t.discover.title}</h1>
+      {!childId && <h1>{t.discover.title}</h1>}
       <div className="chips" role="group" aria-label={t.discover.for}>
         {children.map((c) => (
           <button key={c.id} aria-pressed={childId === c.id} onClick={() => setParams({ para: c.id })}>{c.nickname}</button>
@@ -271,23 +280,33 @@ export function Discover() {
           <button aria-pressed={childId === null} onClick={() => setParams({ para: "juntos" })}>{t.discover.together}</button>
         )}
       </div>
+      {errorLine}
+      {childId && (
+        <Deck key={childId} childId={childId} name={nameOf(childId)} works={workById} from={here.from} onChange={load}
+          // The day's books and the list of works arrive separately, and one may have just been deleted.
+          items={deck.filter((d) => workById.get(d.workId)?.editions.some((e) => e.id === d.editionId))}
+          reason={(item) => shortReason(item.because[0].reasons[0])}
+          onMore={() => showAll(true)} />
+      )}
       {saved.length > 0 && (
         <button className="wanted" onClick={() => document.getElementById("wanted")?.scrollIntoView()}>
           <Bookmark size={16} aria-hidden="true" /> {t.discover.savedList} ({saved.length})
         </button>
       )}
-      <p className="muted">{t.sample}</p>
-      {errorLine}
+      {deck.length > 0 && sections.length > 0 && (
+        <button className="more" aria-expanded={all} onClick={() => showAll(!all)}>{all ? t.deck.less : t.deck.more}</button>
+      )}
       {sections.length === 0 && (
         <p className="empty">{childId && ageOf(children.find((c) => c.id === childId)!) > 8 ? t.discover.tooOld : t.discover.empty}</p>
       )}
-      {sections.map((section) => (
+      {(all || !deck.length) && sections.map((section) => (
         <section key={section.key}>
           <h2>{t.discover.sections[section.key]}</h2>
           <ul className="recs">{section.items.map(card)}</ul>
         </section>
       ))}
       {shelf(t.discover.savedList, saved, t.discover.unsave, { saved: false })}
+      <p className="muted small">{t.sample}</p>
       {shelf(t.discover.dismissedList, dismissed, t.discover.restore, { dismissed: false })}
       {notice && (
         <div className="notice" role="status">
@@ -299,23 +318,5 @@ export function Discover() {
         </div>
       )}
     </>
-  );
-}
-
-/** A question answered with one tap, shown in place of a card's buttons. */
-function Question(props: { title: string; options: [string, () => void][]; cancel: string; onCancel: () => void }) {
-  const ref = useRef<HTMLDivElement>(null);
-  // The button they pressed is gone, so the question takes the focus.
-  useEffect(() => ref.current?.focus({ preventScroll: true }), []);
-  return (
-    <div className="question" role="group" aria-label={props.title} tabIndex={-1} ref={ref}>
-      <strong>{props.title}</strong>
-      <button className="close" aria-label={props.cancel} onClick={props.onCancel}>
-        <X size={18} aria-hidden="true" />
-      </button>
-      <div className="chips">
-        {props.options.map(([label, choose]) => <button key={label} onClick={choose}>{label}</button>)}
-      </div>
-    </div>
   );
 }

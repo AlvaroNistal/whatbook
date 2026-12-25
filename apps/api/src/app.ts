@@ -2,7 +2,7 @@ import { Hono, type Context } from "hono";
 import { bodyLimit } from "hono/body-limit";
 import { deleteCookie, getCookie, setCookie } from "hono/cookie";
 import {
-  bestMatch, buildFeed, buildTogether, oneOf, optionalText, titleWords, parseChildInput, parseEditionInput, parseFeedbackPatch, parseNewWorkInput,
+  bestMatch, buildDeck, buildFeed, buildTogether, oneOf, optionalText, titleWords, parseChildInput, parseEditionInput, parseFeedbackPatch, parseNewWorkInput,
   parseWorkInput, record, ValidationError, type BookMatch, type ErrorCode,
 } from "@whatbook/shared";
 import { hash, SESSION_DAYS, type Accounts, type Family } from "./accounts.js";
@@ -287,6 +287,16 @@ export function createApp({ accounts, stores, catalogue, lookup, ai, adminKey, c
   app.get("/api/children/:id/feed", async (c) => {
     const [child, works, feedback] = await Promise.all([findChild(c), c.var.works.list(), c.var.children.feedback()]);
     return c.json(buildFeed(child, works, feedback));
+  });
+  /** Today's five books. The day changes at midnight in Spain. */
+  app.get("/api/children/:id/today", async (c) => {
+    const child = await findChild(c);
+    const day = new Intl.DateTimeFormat("sv-SE", { timeZone: "Europe/Madrid" }).format(new Date());
+    const [works, feedback, dealt] = await Promise.all([c.var.works.list(), c.var.children.feedback(), c.var.children.deck(child.id, day)]);
+    const deck = buildDeck(child, works, feedback, dealt);
+    const entries = deck.map(({ workId, editionId }) => ({ workId, editionId }));
+    if (JSON.stringify(entries) !== JSON.stringify(dealt)) await c.var.children.saveDeck(child.id, day, entries);
+    return c.json(deck);
   });
   app.get("/api/feed/together", async (c) => {
     const [children, works, feedback] = await Promise.all([c.var.children.list(), c.var.works.list(), c.var.children.feedback()]);

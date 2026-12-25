@@ -3,6 +3,7 @@ import { FORMATS, GENRES, THEMES, TOPICS, TRAITS, type BookDna, type Work } from
 import { api, ApiError } from "../api";
 import { useI18n } from "../i18n";
 import { Choices, Pills } from "./Choices";
+import { DnaLine } from "./DnaLine";
 import { FormCard, toWorkInput, workDraft } from "./Forms";
 import { TraitBars } from "./TraitBars";
 
@@ -62,10 +63,14 @@ export function Dna({ work, onSaved }: { work: Work; onSaved: (w: Work) => void 
         <p className="muted">{t.dna.none}</p>
       ) : (
         <>
-          <p className="muted">{t.dna[dna.source]}</p>
-          <p>{t.genres[dna.genre]} · {t.formats[dna.format]}</p>
-          <Pills items={[...dna.topics.map((v) => t.topics[v]), ...dna.themes.map((v) => t.themes[v])]} />
-          <TraitBars traits={dna.traits} />
+          <DnaLine dna={dna} />
+          <details>
+            <summary>{t.dna.all}</summary>
+            <p>{t.genres[dna.genre]} · {t.formats[dna.format]}</p>
+            <Pills items={[...dna.topics.map((v) => t.topics[v]), ...dna.themes.map((v) => t.themes[v])]} />
+            <TraitBars traits={dna.traits} />
+          </details>
+          <p className="muted small">{t.dna[dna.source]}</p>
         </>
       )}
       {error && !dna && <p className="error" role="alert">{t.errors[error.code]}</p>}

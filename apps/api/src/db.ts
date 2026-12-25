@@ -88,6 +88,14 @@ const MIGRATIONS: string[][] = [
     `ALTER TABLE works ADD COLUMN catalogue_id TEXT`,
     `CREATE INDEX works_catalogue_idx ON works (catalogue_id)`,
   ],
+  [
+    // Today's books for each child, so that they are the same all day and on every device.
+    `CREATE TABLE decks (
+      child_id TEXT PRIMARY KEY REFERENCES children (id) ON DELETE CASCADE,
+      day      TEXT NOT NULL,
+      items    TEXT NOT NULL
+    )`,
+  ],
 ];
 
 /** Brings the database up to date. Each version is applied whole or not at all, even if two requests race. */

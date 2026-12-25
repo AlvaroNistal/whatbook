@@ -136,7 +136,7 @@ fieldset .chips { margin: 0; }
 @media (max-width: 385px) {
   .rec .actions { flex-wrap: wrap; }
 }
-.wanted { gap: 8px; margin-top: -8px; }
+.wanted { gap: 8px; display: flex; width: 100%; max-width: 420px; margin: 0 auto 10px; }
 
 .cover.photo { padding: 0; background: none; }
 .cover.photo img { width: 100%; height: 100%; object-fit: cover; display: block; }
@@ -327,3 +327,52 @@ button, input[type="range"] { touch-action: manipulation; }
 .entry details { margin-top: 8px; }
 .entry summary { cursor: pointer; min-height: 32px; }
 .entry > .actions, .entry > .error { grid-column: 1 / -1; }
+
+/* Today's five books */
+.deck { max-width: 420px; margin: 8px auto 24px; }
+.deck-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.deck-head h1 { font-size: 1.5rem; margin: 0 0 10px; }
+.deck-dots { display: flex; gap: 5px; }
+.deck-dots i { width: 9px; height: 9px; border-radius: 50%; background: var(--line); }
+.deck-dots i.on { background: var(--accent); }
+/* Both cards share one cell, so the tallest sets the height. */
+.deck-stack { display: grid; min-height: 380px; }
+.deck-stack > * { grid-area: 1 / 1; min-width: 0; }
+.deck-card { position: relative; background: var(--card); border: 1px solid var(--line); border-radius: 18px; padding: 14px; text-align: center; box-shadow: 0 6px 20px rgb(33 31 28 / 0.08); transition: transform 0.22s ease-out, opacity 0.22s; }
+.deck-card.front { z-index: 1; cursor: grab; touch-action: pan-y; user-select: none; -webkit-user-select: none; }
+.deck-card.dragging { transition: none; cursor: grabbing; }
+.deck-card.behind { transform: scale(0.95) translateY(10px); }
+.deck-card.go-want { transform: translateX(130%) rotate(14deg) !important; opacity: 0; }
+.deck-card.go-no { transform: translateX(-130%) rotate(-14deg) !important; opacity: 0; }
+.deck-card.go-known { transform: translateY(-40%) scale(0.85); opacity: 0; }
+.deck-card a { display: block; text-decoration: none; -webkit-touch-callout: none; }
+.deck-card .cover { width: 128px; margin: 0 auto 10px; text-align: left; }
+.deck-card img { pointer-events: none; }
+.deck-card h2 { font-family: var(--serif); font-weight: 560; font-size: 1.3rem; line-height: 1.2; margin: 0; text-wrap: balance; }
+.deck-card p { margin: 6px 0; }
+.stamp { position: absolute; z-index: 2; top: 22px; padding: 4px 12px; border: 3px solid; border-radius: 10px; background: var(--card); font-weight: 700; opacity: 0; }
+.stamp.yes { left: 16px; color: #2c6b46; transform: rotate(-12deg); }
+.stamp.no { right: 16px; color: var(--danger); transform: rotate(12deg); }
+.deck-buttons { position: sticky; bottom: 12px; z-index: 5; display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 14px; }
+@media (max-width: 700px) { .deck-buttons { bottom: calc(66px + env(safe-area-inset-bottom)); } }
+.deck-buttons button { flex-direction: column; gap: 2px; min-height: 60px; padding: 6px 4px; font-size: 0.85rem; }
+.deck > .question { border-top: 0; margin-top: 8px; }
+.deck-end { display: grid; align-content: center; justify-items: center; text-align: center; border: 1px dashed var(--line); border-radius: 18px; padding: 24px; }
+.deck-end h2 { font-family: var(--serif); font-size: 1.4rem; margin: 10px 0 0; }
+.deck-last { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 10px; min-height: 52px; margin-top: 10px; font-size: 0.9rem; }
+.deck-last > span { flex: 1; min-width: 0; }
+.deck-last button { gap: 6px; font-size: 0.85rem; padding: 6px 12px; }
+.deck-last .chips { width: 100%; margin: 4px 0 0; align-items: center; gap: 6px; }
+.dna-line p { margin: 6px 0; }
+.dna-line ul { list-style: none; padding: 0; margin: 10px 0 0; display: flex; flex-wrap: wrap; gap: 6px; }
+.deck-card .dna-line ul { justify-content: center; }
+.dna-line li { display: inline-flex; align-items: center; gap: 5px; padding: 4px 10px; border-radius: 999px; background: var(--paper); border: 1px solid var(--line); font-size: 0.8rem; }
+.more { width: 100%; max-width: 420px; display: flex; margin: 0 auto 16px; }
+.row-actions { display: flex; gap: 8px; flex: none; }
+.row-actions .button, .actions .button { gap: 6px; font-size: 0.85rem; padding: 6px 10px; }
+.early { display: grid; gap: 4px; margin: 16px 0; justify-items: start; }
+.early button { gap: 8px; }
+@media (prefers-reduced-motion: reduce) { .deck-card { transition: none; } }
+.deck-card .cover-title { font-size: 0.9rem; }
+.deck-card .why { color: var(--accent); font-size: 0.88rem; font-weight: 600; }
+details > summary { cursor: pointer; padding: 6px 0; }
