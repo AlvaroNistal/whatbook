@@ -6,6 +6,7 @@ import { optionalAge, optionalText, record, ValidationError } from "./validate.j
 
 export * from "./child.js";
 export * from "./dna.js";
+export * from "./explore.js";
 export * from "./recommend.js";
 export * from "./validate.js";
 

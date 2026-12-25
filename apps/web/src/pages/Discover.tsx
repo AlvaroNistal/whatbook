@@ -1,23 +1,19 @@
-import { useEffect, useMemo, useState } from "react";
+import { useMemo } from "react";
 import { Bookmark, Check, ChevronRight, GalleryHorizontalEnd, List, RotateCcw, X } from "lucide-react";
 import { Link, useLocation, useNavigate, useSearchParams } from "react-router-dom";
-import {
-  ageOf, primaryEdition, RATINGS,
-  type DismissReason, type Edition, type FeedbackPatch, type Rating, type Recommendation,
-} from "@whatbook/shared";
+import { ageOf, primaryEdition, type FeedbackPatch, type Recommendation } from "@whatbook/shared";
 import { shortReason } from "@whatbook/shared/src/phrases";
-import { toApiError, type ApiError } from "@whatbook/shared/src/client";
 import { feedFor } from "@whatbook/shared/src/store";
-import { api, store } from "../api";
+import { store } from "../api";
 import { Cover } from "../components/Cover";
-import { Deck, whyNot } from "../components/Deck";
+import { Deck } from "../components/Deck";
 import { ErrorNote } from "../components/ErrorNote";
 import { IconButton } from "../components/IconButton";
 import { GiftList } from "../components/GiftList";
 import { LibraryLink } from "../components/LibraryLink";
-import { Question, type Option } from "../components/Question";
 import { Suggestion } from "../components/Suggestion";
 import { Loading } from "../components/Loading";
+import { useAnswers } from "../components/useAnswers";
 import { useFamily } from "../family";
 import { useI18n } from "../i18n";
 
@@ -36,9 +32,6 @@ export function Discover() {
   const location = useLocation();
   const navigate = useNavigate();
   const wanted = params.get("para");
-  const [error, setError] = useState<ApiError | null>(null);
-  /** The card showing a quick question instead of its buttons. "owned" is the answer to the first one. */
-  const [asking, setAsking] = useState<{ workId: string; step: "whyNot" | "have" | "opinion"; owned?: boolean } | null>(null);
   /** The day's five one at a time, or everything at once. In the address, so that coming back from a book finds the same, and remembered on this device. */
   const list = (params.get("ver") ?? preferred()) === "lista";
   const show = (view: "tarjetas" | "lista") => {
@@ -49,19 +42,14 @@ export function Discover() {
     }
     setParams({ ...(wanted ? { para: wanted } : {}), ver: view }, { replace: true, preventScrollReset: true });
   };
-  const [notice, setNotice] = useState<{ text: string; undo: () => Promise<unknown> } | null>(null);
-
   const { family, error: unreachable } = useFamily({ decks: true });
   const child = family && (family.children.find((c) => c.id === wanted) ?? family.children[0]);
   /** Null for all of them together. */
   const childId = wanted === "juntos" && family && family.children.length > 1 ? null : child?.id ?? null;
   const sections = useMemo(() => (family ? feedFor(family, childId) : []), [family, childId]);
 
-  useEffect(() => {
-    if (!notice) return;
-    const timer = setTimeout(() => setNotice(null), 8000);
-    return () => clearTimeout(timer);
-  }, [notice]);
+  const readers = useMemo(() => family?.children.filter((c) => !childId || c.id === childId) ?? [], [family, childId]);
+  const { error, act, setAll, want, refuse, know, canTell, question, notice } = useAnswers(readers);
 
   const shown = error ?? unreachable;
   const errorLine = shown && <ErrorNote error={shown} />;
@@ -104,50 +92,13 @@ export function Discover() {
       action();
     };
     return (
-      <Suggestion key={item.workId} item={item} works={works} readers={children.filter((c) => targets.includes(c.id))} from={here.from} onClose={close}
+      <Suggestion key={item.workId} item={item} works={works} readers={readers} from={here.from} onClose={close}
         onWant={then(answers.want)} onRefuse={then(answers.no)} onKnow={answers.known && then(answers.known)} />
     );
   };
-  const targets = childId ? [childId] : children.map((c) => c.id);
+  const targets = readers.map((c) => c.id);
 
-  const act = (action: () => Promise<unknown>) => {
-    setError(null);
-    return action().then(() => true, (err) => {
-      setError(toApiError(err));
-      return false;
-    });
-  };
-  const mark = (workId: string, patch: FeedbackPatch) =>
-    act(() => setAll(workId, patch));
-
-  /** Applies an answer from a card at once and offers to undo it. If it cannot be saved, the card comes back. */
-  async function answer(action: () => Promise<unknown>, text: string, undo: () => Promise<unknown>) {
-    setAsking(null);
-    const offer = { text, undo };
-    setNotice(offer);
-    if (!(await act(action))) setNotice((n) => (n === offer ? null : n));
-  }
-  const setAll = (workId: string, patch: FeedbackPatch) =>
-    Promise.all(targets.map((id) => api.setFeedback(id, workId, patch)));
-  const want = (workId: string) =>
-    answer(() => setAll(workId, { saved: true }), t.discover.savedNotice, () => setAll(workId, { saved: false }));
-  const dismiss = (workId: string, dismissReason: DismissReason) =>
-    answer(
-      () => setAll(workId, { dismissed: true, dismissReason }),
-      t.discover.learned[dismissReason],
-      () => setAll(workId, { dismissed: false }),
-    );
-  /** Records owning and an opinion together, so neither answer hides the card before the other. */
-  const know = (edition: Edition, owned: boolean, rating: Rating | null) => {
-    const own = (value: boolean) => api.updateEdition(edition.workId, edition.id, { ...edition, owned: value });
-    const newlyOwned = owned && !edition.owned;
-    return answer(
-      () => Promise.all([newlyOwned && own(true), rating && setAll(edition.workId, { rating })]),
-      rating && childId ? t.discover.noted(nameOf(childId), t.ratings[rating]) : t.discover.addedHome,
-      () => Promise.all([newlyOwned && own(false), rating && setAll(edition.workId, { rating: null })]),
-    );
-  };
-
+  const mark = (workId: string, patch: FeedbackPatch) => act(() => setAll(workId, patch));
   const marked = (key: "saved" | "dismissed") => [
     ...new Set(feedback.filter((f) => targets.includes(f.childId) && f[key] && workById.has(f.workId)).map((f) => f.workId)),
   ];
@@ -155,23 +106,6 @@ export function Discover() {
   // Once it is at home, it is no longer on the list of books to get.
   const saved = marked("saved").filter((id) => !workById.get(id)!.editions.some((e) => e.owned));
   const dismissed = marked("dismissed");
-
-  function question(edition: Edition): { title: string; options: Option[] } {
-    const { workId, step, owned = false } = asking!;
-    if (step === "whyNot") {
-      const reasons: DismissReason[] = [...whyNot({ work: workById.get(workId)!, edition }), "other"];
-      return { title: t.discover.whyNot, options: reasons.map((r) => [r, t.discover.dismissReasons[r], () => dismiss(workId, r)]) };
-    }
-    if (step === "have") {
-      // An opinion belongs to one child, so the shared view only records owning.
-      if (!childId) return { title: t.discover.haveIt, options: [["yesHome", t.discover.yesHome, () => know(edition, true, null)]] };
-      const next = (value: boolean) => () => setAsking({ workId, step: "opinion", owned: value });
-      return { title: t.discover.haveIt, options: [["yesHome", t.discover.yesHome, next(true)], ["notHome", t.discover.notHome, next(false)]] };
-    }
-    const options: Option[] = RATINGS.map((r) => [r, t.ratings[r], () => know(edition, owned, r)]);
-    if (owned && !edition.owned) options.push(["unread", t.discover.unread, () => know(edition, true, null)]);
-    return { title: t.discover.opinion(nameOf(childId!)), options };
-  }
 
   function card(item: Recommendation) {
     const work = workById.get(item.workId)!;
@@ -203,11 +137,11 @@ export function Discover() {
           ))}
         </div>
         <div className="actions">
-          <button onClick={() => setAsking({ workId: work.id, step: "whyNot" })}>
+          <button onClick={() => refuse(work, edition)}>
             <X size={16} aria-hidden="true" /> {t.discover.dismiss}
           </button>
-          {(childId || !edition.owned) && (
-            <button onClick={() => setAsking({ workId: work.id, step: edition.owned ? "opinion" : "have", owned: edition.owned })}>
+          {canTell(edition) && (
+            <button onClick={() => know(work, edition)}>
               <Check size={16} aria-hidden="true" /> {t.discover.known}
             </button>
           )}
@@ -215,7 +149,6 @@ export function Discover() {
             <Bookmark size={16} aria-hidden="true" /> {t.discover.save}
           </button>
         </div>
-        {asking?.workId === work.id && <Question {...question(edition)} about={edition.title} cancel={t.form.cancel} onCancel={() => setAsking(null)} />}
       </li>
     );
   }
@@ -252,11 +185,12 @@ export function Discover() {
   const asList = list || !views;
   const openInList = (workId: string) => {
     const item = sections.flatMap((s) => s.items).find((i) => i.workId === workId);
-    const edition = item && workById.get(workId)!.editions.find((e) => e.id === item.editionId)!;
-    return suggestion(item, {
+    const work = workById.get(workId)!;
+    const edition = item && work.editions.find((e) => e.id === item.editionId)!;
+    return edition && suggestion(item, {
       want: () => want(workId),
-      no: () => setAsking({ workId, step: "whyNot" }),
-      known: childId || !edition?.owned ? () => setAsking({ workId, step: edition?.owned ? "opinion" : "have", owned: edition?.owned }) : undefined,
+      no: () => refuse(work, edition),
+      known: canTell(edition) ? () => know(work, edition) : undefined,
     });
   };
 
@@ -299,15 +233,8 @@ export function Discover() {
       {childId && <GiftList key={`gift-${childId}`} childId={childId} name={nameOf(childId)} empty={!saved.length} />}
       <p className="muted small">{t.sample}</p>
       {shelf(t.discover.dismissedList, dismissed, t.discover.restore, { dismissed: false })}
-      {notice && (
-        <div className="notice" role="status">
-          {notice.text}
-          <button onClick={() => {
-            setNotice(null);
-            act(notice.undo);
-          }}>{t.discover.undo}</button>
-        </div>
-      )}
+      {question}
+      {notice}
     </>
   );
 }

@@ -9,8 +9,8 @@ import { Consent, Enter, Privacy, Welcome } from "./pages/Access";
 import { Admin } from "./pages/Admin";
 import { BookPage } from "./pages/BookPage";
 import { EditBook } from "./pages/EditBook";
-import { ComingSoon } from "./pages/ComingSoon";
 import { Discover } from "./pages/Discover";
+import { Explore } from "./pages/Explore";
 import { ChildPage, Family, NewChild } from "./pages/Family";
 import { GiftPage } from "./pages/GiftPage";
 import { Library } from "./pages/Library";
@@ -77,7 +77,7 @@ function useScroll() {
 
 function Shell() {
   const { t } = useI18n();
-  const { pathname } = useLocation();
+  const { pathname, search } = useLocation();
   const { session, error, refresh } = useSession();
   const inside = session?.family?.consented ?? false;
   useScroll();
@@ -88,6 +88,17 @@ function Shell() {
     direction.current = by > 0 ? "forward" : by < 0 ? "backward" : "across";
     last.current = pathname;
   }
+  /** The menu leads back to what was being explored, and to the same child in both places. */
+  const exploring = useRef("");
+  if (pathname === "/" || pathname === "/explorar") {
+    const now = new URLSearchParams(search);
+    const next = new URLSearchParams(pathname === "/explorar" ? search : exploring.current);
+    next.delete("libro");
+    if (now.has("para")) next.set("para", now.get("para")!);
+    else if (pathname === "/explorar") next.delete("para");
+    exploring.current = String(next);
+  }
+  const who = new URLSearchParams(exploring.current).get("para");
   const links = [
     ["/", t.nav.discover, Sparkles],
     ["/explorar", t.nav.explore, Compass],
@@ -105,7 +116,7 @@ function Shell() {
           {tabs && links.map(([to, label, Icon]) => {
             const add = to === "/biblioteca/nuevo";
             return (
-              <NavLink key={to} to={to} end={to === "/"} state={add ? { camera: true } : undefined} onClick={() => pathname === to && window.scrollTo({ top: 0, behavior: "smooth" })}
+              <NavLink key={to} to={to === "/explorar" ? { pathname: to, search: exploring.current } : to === "/" && who ? `/?para=${who}` : to} end={to === "/"} state={add ? { camera: true } : undefined} onClick={() => pathname === to && window.scrollTo({ top: 0, behavior: "smooth" })}
                 className={({ isActive }) => [add ? "tab-add" : "", isActive && (add || pathname !== "/biblioteca/nuevo") ? "active" : ""].join(" ")}>
                 <i><Icon size={add ? 26 : 23} strokeWidth={1.8} aria-hidden="true" /></i><span>{label}</span>
               </NavLink>
@@ -141,7 +152,7 @@ function Pages() {
   return (
     <Routes>
       <Route path="/" element={<Discover />} />
-      <Route path="/explorar" element={<ComingSoon section="explore" />} />
+      <Route path="/explorar" element={<Explore />} />
       <Route path="/biblioteca" element={<Library />} />
       <Route path="/biblioteca/nuevo" element={<AddBooks />} />
       <Route path="/biblioteca/:id" element={<BookPage />} />

@@ -26,7 +26,7 @@ export function BookPage() {
   const base = `/biblioteca/${id}`;
   const back = (
     <Back to={from ?? "/biblioteca"} action={work && <IconLink icon={Pencil} label={t.book.edit} to={`${base}/editar`} />}>
-      {from ? t.discover.back : t.library.back}
+      {!from ? t.library.back : from.startsWith("/explorar") ? t.explore.back : t.discover.back}
     </Back>
   );
   if (!work) {

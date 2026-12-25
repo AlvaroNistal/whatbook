@@ -1,6 +1,7 @@
 import { type ComponentProps, type ReactNode } from "react";
 import { ActivityIndicator, Pressable, StyleSheet, Text as NativeText, View, type StyleProp, type TextProps, type ViewStyle } from "react-native";
 import { GlassView, isLiquidGlassAvailable } from "expo-glass-effect";
+import * as Haptics from "expo-haptics";
 import { SymbolView } from "expo-symbols";
 import type { ApiError } from "@whatbook/shared/src/client";
 import { useApp } from "../session";
@@ -15,6 +16,9 @@ export type IconName = ComponentProps<typeof SymbolView>["name"];
 export const Icon = ({ name, size = 20, tint = color.ink }: { name: IconName; size?: number; tint?: string }) => (
   <SymbolView name={name} size={size} tintColor={tint} accessible={false} importantForAccessibility="no" />
 );
+
+/** Felt in the finger when something is chosen. */
+export const tick = () => void Haptics.selectionAsync().catch(() => {});
 
 const glass = isLiquidGlassAvailable();
 /** Apple's glass where the phone has it (iOS 26); elsewhere, a plain raised surface. */
