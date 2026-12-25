@@ -34,11 +34,14 @@ const sameBook = (a: Row, b: Row) =>
   (a.isbn !== null && a.isbn === b.isbn) || (a.title !== "" && fold(a.title) === fold(b.title) && a.language === b.language);
 const toError = (err: unknown) => (err instanceof ApiError ? err : new ApiError("server"));
 
+/** Books not added yet, kept when the parent looks at another page and comes back. */
+let waiting: Row[] = [];
+
 /** Everything starts from a photo or a search; the parent only confirms. */
 export function AddBooks() {
   const { t } = useI18n();
   const [canRead, setCanRead] = useState(false);
-  const [rows, setRows] = useState<Row[]>([]);
+  const [rows, setRows] = useState<Row[]>(() => waiting);
   const [busy, setBusy] = useState<"reading" | "saving" | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [error, setError] = useState<ApiError | null>(null);
@@ -48,7 +51,12 @@ export function AddBooks() {
 
   useEffect(() => {
     api.features().then((f) => setCanRead(f.scan), () => {});
+    // Leaving the page cut these searches short.
+    for (const row of waiting) if (row.match === undefined) row.isbn && !row.title ? findIsbn(row.id, row.isbn) : patch(row.id, { match: null });
   }, []);
+  useEffect(() => {
+    waiting = rows.filter((r) => !r.added);
+  }, [rows]);
 
   const patch = (id: number, change: Partial<Row>) => setRows((rs) => rs.map((r) => (r.id === id ? { ...r, ...change } : r)));
   /** Newest first, and never the same book twice. */
@@ -60,27 +68,31 @@ export function AddBooks() {
   async function onIsbn(isbn: string) {
     const row = newRow({ title: "", author: null, isbn, language: null }, undefined);
     put([row]);
+    await findIsbn(row.id, isbn);
+  }
+
+  async function findIsbn(id: number, isbn: string) {
     try {
       const own = await myEditions();
       const match = await byIsbn(isbn, own);
       if (match) {
         const { title, author, language, owned, chosen } = matchRow(match, own);
-        return patch(row.id, { title, author, language, owned, chosen, match });
+        return patch(id, { title, author, language, owned, chosen, match });
       }
     } catch {
       // The list asks for the title instead.
     }
-    patch(row.id, { match: null });
+    patch(id, { match: null });
   }
 
-  async function onFiles(e: ChangeEvent<HTMLInputElement>) {
+  async function onFiles(e: ChangeEvent<HTMLInputElement>, taken: string[] = []) {
     const files = Array.from(e.target.files ?? []);
     e.target.value = "";
     if (!files.length) return;
     setCamera(false);
     start();
     try {
-      const rest: File[] = [];
+      const rest: (File | string)[] = [...taken];
       let codes = 0;
       for (const file of files) {
         const isbns = await isbnsIn(file);
@@ -187,12 +199,12 @@ export function AddBooks() {
       <Link className="back" to="/biblioteca">← {t.library.back}</Link>
       <h1>{t.add.title}</h1>
       <div className="capture">
-        <button className="primary" onClick={() => setCamera(true)} disabled={busy !== null}>
+        <button className="primary" onClick={() => { setNotice(null); setCamera(true); }} disabled={busy !== null}>
           <Camera size={22} aria-hidden="true" /> {t.add.open}
         </button>
         <label className="button photo-button" aria-disabled={busy !== null}>
           <Images size={20} aria-hidden="true" /> {busy === "reading" ? t.add.reading : t.add.files}
-          <input type="file" accept="image/*" multiple onChange={onFiles} disabled={busy !== null} />
+          <input type="file" accept="image/*" multiple onChange={(e) => onFiles(e)} disabled={busy !== null} />
         </label>
       </div>
       <p className="muted">{canRead ? t.add.hint : t.add.hintBarcode}</p>
