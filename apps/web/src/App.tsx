@@ -2,6 +2,7 @@ import { useEffect } from "react";
 import { BrowserRouter, Link, Navigate, NavLink, Route, Routes, useLocation } from "react-router-dom";
 import { LANGUAGES } from "@whatbook/shared";
 import { I18nProvider, useI18n } from "./i18n";
+import { Crash } from "./components/Crash";
 import { SessionProvider, useSession } from "./session";
 import { Consent, Enter, Privacy, Welcome } from "./pages/Access";
 import { Admin } from "./pages/Admin";
@@ -57,6 +58,7 @@ function Shell() {
         </div>
       </header>
       <main>
+        <Crash key={pathname}>
         <Routes>
           <Route path="/entrar" element={<Enter />} />
           <Route path="/privacidad" element={<Privacy />} />
@@ -69,6 +71,7 @@ function Shell() {
               : <Pages />
           } />
         </Routes>
+        </Crash>
       </main>
     </>
   );

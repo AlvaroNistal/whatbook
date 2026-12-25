@@ -37,7 +37,8 @@ export function Deck({ childId, name, items, works, from, reason, onChange, onMo
   /** Decided here; the server hears about it in the background, so the next card never waits. */
   const [gone, setGone] = useState<string[]>([]);
   const [last, setLast] = useState<Decision | null>(null);
-  const [asking, setAsking] = useState<{ step: "have" | "opinion"; owned: boolean } | null>(null);
+  /** Tied to its book: the page may move on to another card while a question is open. */
+  const [open, setAsking] = useState<{ workId: string; step: "have" | "opinion"; owned: boolean } | null>(null);
   const [leaving, setLeaving] = useState<Way | null>(null);
   const [drag, setDrag] = useState<number | null>(null);
   const [error, setError] = useState<ApiError | null>(null);
@@ -49,6 +50,7 @@ export function Deck({ childId, name, items, works, from, reason, onChange, onMo
   const left = items.filter((i) => !i.decided && !gone.includes(i.workId));
   const [current, next] = left;
   const total = items.length;
+  const asking = open?.workId === current?.workId ? open : null;
 
   const send = (action: () => Promise<unknown>, failed: () => void) => {
     queue.current = queue.current.then(action).then(onChange, (err) => {
@@ -142,7 +144,7 @@ export function Deck({ childId, name, items, works, from, reason, onChange, onMo
 
   function question(edition: Edition): { title: string; options: [string, () => void][] } {
     if (asking!.step === "have") {
-      const then = (owned: boolean) => () => setAsking({ step: "opinion", owned });
+      const then = (owned: boolean) => () => setAsking({ workId: edition.workId, step: "opinion", owned });
       return { title: t.discover.haveIt, options: [[t.discover.yesHome, then(true)], [t.discover.notHome, then(false)]] };
     }
     const options: [string, () => void][] = RATINGS.map((r) => [t.ratings[r], () => know(edition, asking!.owned, r)]);
@@ -201,9 +203,9 @@ export function Deck({ childId, name, items, works, from, reason, onChange, onMo
         ? <Question key={asking.step} {...question(find(current).edition)} cancel={t.form.cancel} onCancel={() => setAsking(null)} />
         : (
           <div className="deck-buttons">
-            <button onClick={refuse} disabled={!!leaving}><X size={20} aria-hidden="true" /> {t.deck.no}</button>
-            <button onClick={() => setAsking({ step: "have", owned: false })} disabled={!!leaving}><Check size={20} aria-hidden="true" /> {t.discover.known}</button>
-            <button className="primary" onClick={want} disabled={!!leaving}><Bookmark size={20} aria-hidden="true" /> {t.discover.save}</button>
+            <button onClick={refuse}><X size={20} aria-hidden="true" /> {t.deck.no}</button>
+            <button onClick={() => !leaving && setAsking({ workId: current.workId, step: "have", owned: false })}><Check size={20} aria-hidden="true" /> {t.discover.known}</button>
+            <button className="primary" onClick={want}><Bookmark size={20} aria-hidden="true" /> {t.discover.save}</button>
           </div>
         ))}
       <ErrorNote error={error} />

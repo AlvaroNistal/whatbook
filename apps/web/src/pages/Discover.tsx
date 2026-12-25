@@ -46,7 +46,13 @@ export function Discover() {
       const childId = wanted === "juntos" && children.length > 1 ? null : (children.find((c) => c.id === wanted) ?? children[0])?.id;
       const [sections, deck] = await Promise.all([childId === undefined ? [] : api.feed(childId), childId ? api.today(childId) : []]);
       if (mine !== latest.current) return;
-      setData({ children, works, feedback, sections, deck, childId: childId ?? null });
+      // A book added or deleted from another phone in between may be missing from one of the answers.
+      const known = new Set(works.map((w) => w.id));
+      const whole = (r: Recommendation) => known.has(r.workId) && r.because.every((b) => b.reasons.every((x) => x.kind !== "like" || known.has(x.workId)));
+      setData({
+        children, works, feedback, childId: childId ?? null, deck: deck.filter(whole),
+        sections: sections.map((s) => ({ ...s, items: s.items.filter(whole) })).filter((s) => s.items.length),
+      });
       setError(null);
     } catch (err) {
       if (mine === latest.current) setError(err instanceof ApiError ? err : new ApiError("server"));
@@ -55,6 +61,10 @@ export function Discover() {
 
   useEffect(() => {
     load();
+    // Phones keep pages open for days, and there are new books every morning.
+    const back = () => document.visibilityState === "visible" && load();
+    document.addEventListener("visibilitychange", back);
+    return () => document.removeEventListener("visibilitychange", back);
   }, [load]);
 
   useEffect(() => {
