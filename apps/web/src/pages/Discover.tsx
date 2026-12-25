@@ -5,6 +5,7 @@ import {
   ageOf, primaryEdition, RATINGS,
   type Child, type DeckItem, type DismissReason, type Edition, type Feedback, type FeedbackPatch, type Rating, type Reason, type Recommendation, type Section, type Work,
 } from "@whatbook/shared";
+import { joinList, shortReason } from "@whatbook/shared/src/phrases";
 import { api, ApiError } from "../api";
 import { Cover } from "../components/Cover";
 import { Deck, whyNot } from "../components/Deck";
@@ -90,7 +91,7 @@ export function Discover() {
 
   const workById = new Map(works.map((w) => [w.id, w]));
   const titleOf = (id: string) => primaryEdition(workById.get(id)!).title;
-  const list = (items: string[]) => new Intl.ListFormat(locale).format(items.map((i) => i.toLocaleLowerCase(locale)));
+  const list = (items: string[]) => joinList(items.map((i) => i.toLocaleLowerCase(locale)), locale);
   const nameOf = (id: string) => children.find((c) => c.id === id)!.nickname;
   const here = { from: `/?${params}` };
   const targets = childId ? [childId] : children.map((c) => c.id);
@@ -108,26 +109,6 @@ export function Discover() {
         return t.reasons.like(titleOf(reason.workId), list([
           ...reason.topics.map((v) => t.topics[v]),
           ...reason.themes.map((v) => t.themes[v]),
-          ...reason.traits.map((v) => t.traits[v]),
-        ]));
-    }
-  }
-
-  /** The headline version of a reason: two traits at most. */
-  function shortReason(reason: Reason): string {
-    const two = (items: string[]) => list(items.slice(0, 2));
-    switch (reason.kind) {
-      case "interest": return t.shortReasons.interest(two(reason.topics.map((v) => t.topics[v])));
-      case "style": return t.shortReasons.style(two(reason.traits.map((v) => t.traits[v])));
-      case "author": return t.shortReasons.author(reason.author);
-      case "easyStart": return t.shortReasons.easyStart(t.bookLanguage[reason.language]);
-      case "known": return t.shortReasons.known;
-      case "age": return t.shortReasons.age;
-      case "fresh": return t.shortReasons.fresh(two(reason.topics.map((v) => t.topics[v])));
-      case "like":
-        return t.shortReasons.like(titleOf(reason.workId), two([
-          ...reason.themes.map((v) => t.themes[v]),
-          ...reason.topics.map((v) => t.topics[v]),
           ...reason.traits.map((v) => t.traits[v]),
         ]));
     }
@@ -224,7 +205,7 @@ export function Discover() {
           {item.because.map((b) => (
             <p key={b.childId} className="why">
               {item.because.length > 1 && <strong>{nameOf(b.childId)}: </strong>}
-              {shortReason(b.reasons[0])}
+              {shortReason(b.reasons[0], t, locale, titleOf)}
             </p>
           ))}
           {item.because.some((b) => b.reasons.length > 1) && (
@@ -296,7 +277,7 @@ export function Discover() {
         <Deck key={childId} childId={childId} name={nameOf(childId)} works={workById} from={here.from} onChange={load}
           // The day's books and the list of works arrive separately, and one may have just been deleted.
           items={deck.filter((d) => workById.get(d.workId)?.editions.some((e) => e.id === d.editionId))}
-          reason={(item) => shortReason(item.because[0].reasons[0])}
+          reason={(item) => shortReason(item.because[0].reasons[0], t, locale, titleOf)}
           onMore={() => showAll(true)} />
       )}
       {saved.length > 0 && (

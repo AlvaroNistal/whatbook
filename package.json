@@ -5,6 +5,7 @@
   "scripts": {
     "dev": "wrangler dev --port 8787",
     "dev:web": "pnpm --filter @whatbook/web dev",
+    "phone": "pnpm --filter @whatbook/mobile start",
     "build": "pnpm -r build",
     "typecheck": "pnpm -r typecheck",
     "test": "pnpm --filter @whatbook/api test",

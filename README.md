@@ -125,3 +125,13 @@ Everything except `/api/health`, `/api/session` and `/api/admin` needs a logged-
 - `POST /api/listen` what a voice message or text says about a child; saves nothing
 - `GET|POST /api/children`, `GET|PATCH|DELETE /api/children/:id`
 - `POST /api/works/:id/editions`, `PATCH|DELETE /api/works/:id/editions/:editionId`
+
+## Phone app (`apps/mobile`)
+
+React Native with Expo SDK 58. It uses the same server, texts and book logic as the website.
+
+1. Install Node 22 and pnpm (`npm install -g pnpm@10.28.0`) on the computer, and **Expo Go** from the App Store on the phone.
+2. `git clone https://github.com/AlvaroNistal/whatbook && cd whatbook && pnpm install`
+3. `pnpm phone`, with the phone on the same Wi-Fi, and scan the code with the phone's camera.
+
+It talks to the live server, so what you do there is real. To use another: `EXPO_PUBLIC_SERVER=http://192.168.1.20:8787 pnpm phone`. No Xcode is needed for this. The browser build (`expo export --platform web`) is only for automatic checks.

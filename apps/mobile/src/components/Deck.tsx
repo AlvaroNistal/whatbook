@@ -1,0 +1,281 @@
+import { useEffect, useImperativeHandle, useRef, useState, type ReactNode, type Ref } from "react";
+import { AccessibilityInfo, Pressable, StyleSheet, useWindowDimensions, View } from "react-native";
+import { useRouter } from "expo-router";
+import * as Haptics from "expo-haptics";
+import { GestureDetector, usePanGesture } from "react-native-gesture-handler";
+import Animated, { interpolate, useAnimatedStyle, useReducedMotion, useSharedValue, withSpring, withTiming } from "react-native-reanimated";
+import { scheduleOnRN } from "react-native-worklets";
+import { RATINGS, type DeckItem, type DismissReason, type Edition, type FeedbackPatch, type Rating, type Recommendation, type Work } from "@whatbook/shared";
+import { toApiError, type ApiError } from "@whatbook/shared/src/client";
+import { api } from "../api";
+import { useApp } from "../session";
+import { color, shadow } from "../theme";
+import { Cover } from "./Cover";
+import { DnaLine } from "./Dna";
+import { Button, Chip, ErrorNote, Icon, Text } from "./ui";
+
+type Way = "want" | "no" | "known";
+interface Decision { item: DeckItem; text: string; way: Way; undo: () => Promise<unknown> }
+/** How far a card must travel to count. A quick flick counts too. */
+const ENOUGH = 90;
+const FLICK = 800;
+const FLY_MS = 220;
+
+/** Today's five books, one at a time: swipe, or use the buttons. */
+export function Deck({ childId, name, items, works, reason, onChange }: {
+  childId: string;
+  name: string;
+  items: DeckItem[];
+  works: Map<string, Work>;
+  reason: (item: Recommendation) => string;
+  /** Something was saved, so the rest of the page is out of date. */
+  onChange: () => void;
+}) {
+  const { t } = useApp();
+  const router = useRouter();
+  const still = useReducedMotion();
+  /** Decided here; the server hears about it in the background, so the next card never waits. */
+  const [gone, setGone] = useState<string[]>([]);
+  const [last, setLast] = useState<Decision | null>(null);
+  /** Tied to its book: the page may move on to another card while a question is open. */
+  const [open, setAsking] = useState<{ workId: string; step: "have" | "opinion"; owned: boolean } | null>(null);
+  const [error, setError] = useState<ApiError | null>(null);
+  /** The card on its way out. No other can be decided meanwhile. */
+  const leaving = useRef<string | null>(null);
+  const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  /** One at a time and in order, so that an undo can never overtake what it undoes. */
+  const queue = useRef<Promise<unknown>>(Promise.resolve());
+  const card = useRef<Flight>(null);
+  useEffect(() => () => clearTimeout(timer.current), []);
+
+  const [current, next] = items.filter((i) => !i.decided && !gone.includes(i.workId));
+  const asking = open?.workId === current?.workId ? open : null;
+
+  const send = (action: () => Promise<unknown>, failed: () => void) => {
+    queue.current = queue.current.then(action).then(onChange, (err) => {
+      setError(toApiError(err));
+      failed();
+    });
+  };
+  const back = (id: string) => setGone((g) => g.filter((other) => other !== id));
+
+  function decide(way: Way, text: string, action: () => Promise<unknown>, undo: () => Promise<unknown>) {
+    if (!current || leaving.current) return;
+    const item = current;
+    const ms = still ? 0 : FLY_MS;
+    leaving.current = item.workId;
+    setError(null);
+    setAsking(null);
+    card.current?.fly(way, ms);
+    Haptics.impactAsync(way === "want" ? Haptics.ImpactFeedbackStyle.Medium : Haptics.ImpactFeedbackStyle.Light).catch(() => {});
+    timer.current = setTimeout(() => {
+      leaving.current = null;
+      setGone((g) => [...g, item.workId]);
+      setLast({ item, way, text, undo });
+      AccessibilityInfo.announceForAccessibility(text);
+    }, ms);
+    // A card that could not be saved comes back.
+    send(action, () => setTimeout(() => {
+      back(item.workId);
+      setLast((l) => (l?.item === item ? null : l));
+    }, ms));
+  }
+  const feedback = (workId: string, patch: FeedbackPatch) => api.setFeedback(childId, workId, patch);
+  const want = () => current && decide("want", t.discover.savedNotice,
+    () => feedback(current.workId, { saved: true }), () => feedback(current.workId, { saved: false }));
+  const refuse = () => current && decide("no", t.deck.dismissed,
+    () => feedback(current.workId, { dismissed: true, dismissReason: "other" }), () => feedback(current.workId, { dismissed: false }));
+  function know(edition: Edition, owned: boolean, rating: Rating | null) {
+    const own = (value: boolean) => api.updateEdition(edition.workId, edition.id, { ...edition, owned: value });
+    decide("known", rating ? t.discover.noted(name, t.ratings[rating]) : t.discover.addedHome,
+      async () => {
+        if (owned) await own(true);
+        if (rating) await feedback(edition.workId, { rating });
+      },
+      async () => {
+        if (owned) await own(false);
+        if (rating) await feedback(edition.workId, { rating: null });
+      });
+  }
+  function undo() {
+    const decision = last!;
+    setLast(null);
+    back(decision.item.workId);
+    send(decision.undo, () => setGone((g) => [...g, decision.item.workId]));
+  }
+  function because(why: DismissReason) {
+    const { item } = last!;
+    setLast({ ...last!, way: "known", text: t.discover.learned[why] });
+    send(() => feedback(item.workId, { dismissed: true, dismissReason: why }), () => {});
+  }
+
+  /** Letting go over the cover must not open the book. */
+  const dragged = useRef(0);
+  const moved = () => {
+    dragged.current = Date.now();
+  };
+  const swiped = (wanted: boolean) => (wanted ? want() : refuse());
+  const find = (item: DeckItem) => {
+    const work = works.get(item.workId)!;
+    return { work, edition: work.editions.find((e) => e.id === item.editionId)! };
+  };
+  const content = (item: DeckItem) => {
+    const { work, edition } = find(item);
+    return (
+      <Pressable style={styles.content} accessibilityRole="link" onPress={() => !leaving.current && Date.now() - dragged.current > 250 && router.push(`/book/${work.id}`)}>
+        <Cover edition={edition} author={work.author} width={148} />
+        <Text kind="heading" accessibilityRole="text" accessibilityLanguage={edition.language} style={styles.centre}>{edition.title}</Text>
+        <Text kind="muted" style={styles.centre}>{[work.author, t.bookLanguage[edition.language]].filter(Boolean).join(" · ")}</Text>
+        <Text style={[styles.centre, { color: color.accent, fontWeight: "600" }]}>{reason(item)}</Text>
+        {work.dna && <DnaLine dna={work.dna} centred />}
+      </Pressable>
+    );
+  };
+
+  function question(edition: Edition): { title: string; options: [string, () => void][] } {
+    if (asking!.step === "have") {
+      const then = (owned: boolean) => () => setAsking({ workId: edition.workId, step: "opinion", owned });
+      return { title: t.discover.haveIt, options: [[t.discover.yesHome, then(true)], [t.discover.notHome, then(false)]] };
+    }
+    const options: [string, () => void][] = RATINGS.map((r) => [t.ratings[r], () => know(edition, asking!.owned, r)]);
+    if (asking!.owned) options.push([t.discover.unread, () => know(edition, true, null)]);
+    return { title: t.discover.opinion(name), options };
+  }
+
+  const count = items.filter((i) => gone.includes(i.workId) || i.decided).length;
+  const asked = asking && question(find(current).edition);
+  const reasons = last?.way === "no" ? why(find(last.item)) : [];
+  return (
+    <View style={{ gap: 14 }}>
+      <View style={styles.head}>
+        <Text kind="title" style={{ flex: 1 }}>{t.deck.title(name)}</Text>
+        <View accessible accessibilityLabel={t.deck.progress(count, items.length)} style={{ flexDirection: "row", gap: 5 }}>
+          {items.map((i, n) => <View key={i.workId} style={[styles.dot, n < count && { backgroundColor: color.accent }]} />)}
+        </View>
+      </View>
+      <View>
+        {/* Each keeps its place when the one above it leaves, so nothing jumps. */}
+        {next && <SwipeCard key={next.workId} top={false} open={false}>{content(next)}</SwipeCard>}
+        {current ? (
+          <SwipeCard key={current.workId} ref={card} top open={!asking} onMoved={moved} onSwiped={swiped}>{content(current)}</SwipeCard>
+        ) : (
+          <View style={styles.end}>
+            <Icon name={{ ios: "checkmark.circle", android: "check_circle", web: "check_circle" }} size={44} tint={color.accent} />
+            <Text kind="heading">{t.deck.done}</Text>
+            <Text kind="muted">{t.deck.tomorrow}</Text>
+          </View>
+        )}
+      </View>
+      {asked ? (
+        <View style={{ gap: 12 }}>
+          <View style={styles.head}>
+            <Text kind="strong" style={{ flex: 1 }}>{asked.title}</Text>
+            <Pressable accessibilityRole="button" accessibilityLabel={t.form.cancel} hitSlop={12} onPress={() => setAsking(null)}><Icon name={{ ios: "xmark", android: "close", web: "close" }} /></Pressable>
+          </View>
+          <View style={styles.wrap}>{asked.options.map(([label, choose]) => <Chip key={label} label={label} selected={false} onPress={choose} />)}</View>
+        </View>
+      ) : current && (
+        <View style={{ flexDirection: "row", gap: 8 }}>
+          <Button column style={{ flex: 1 }} label={t.deck.no} icon={{ ios: "xmark", android: "close", web: "close" }} onPress={refuse} />
+          <Button column style={{ flex: 1 }} label={t.discover.known} icon={{ ios: "checkmark", android: "check", web: "check" }} onPress={() => !leaving.current && setAsking({ workId: current.workId, step: "have", owned: false })} />
+          <Button column primary style={{ flex: 1 }} label={t.discover.save} icon={{ ios: "bookmark", android: "bookmark", web: "bookmark" }} onPress={want} />
+        </View>
+      )}
+      <ErrorNote error={error} />
+      {last && !asking && (
+        <View style={{ gap: 8 }}>
+          <View style={styles.head}>
+            <Text kind="muted" style={{ flex: 1 }}><Text kind="muted" style={{ fontWeight: "700", color: color.ink }}>{find(last.item).edition.title}</Text> · {last.text}</Text>
+            <Button label={t.discover.undo} onPress={undo} />
+          </View>
+          {reasons.length > 0 && (
+            <>
+              <Text kind="muted">{t.discover.whyNot}</Text>
+              <View style={styles.wrap}>{reasons.map((r) => <Chip key={r} label={t.discover.dismissReasons[r]} selected={false} onPress={() => because(r)} />)}</View>
+            </>
+          )}
+        </View>
+      )}
+    </View>
+  );
+}
+
+interface Flight { fly: (way: Way, ms: number) => void }
+/** A card that follows the finger. The one underneath waits, a little smaller, until it is on top. */
+function SwipeCard({ top, open, onMoved, onSwiped, children, ref }: {
+  top: boolean;
+  /** Whether it can be swiped now. */
+  open: boolean;
+  onMoved?: () => void;
+  onSwiped?: (wanted: boolean) => void;
+  children: ReactNode;
+  ref?: Ref<Flight>;
+}) {
+  const { t } = useApp();
+  const { width } = useWindowDimensions();
+  const x = useSharedValue(0);
+  const y = useSharedValue(0);
+  const scale = useSharedValue(top ? 1 : 0.95);
+  useEffect(() => {
+    scale.value = withTiming(top ? 1 : 0.95, { duration: 160 });
+  }, [top]);
+  useImperativeHandle(ref, () => ({
+    fly: (way, duration) => {
+      if (way === "known") y.value = withTiming(-900, { duration });
+      else x.value = withTiming((way === "want" ? 1 : -1) * (width + 80), { duration });
+    },
+  }), [width]);
+
+  const pan = usePanGesture({
+    enabled: top && open,
+    // Sideways moves the card; up and down still scrolls the page.
+    activeOffsetX: [-12, 12],
+    failOffsetY: [-14, 14],
+    onActivate: () => {
+      "worklet";
+      if (onMoved) scheduleOnRN(onMoved);
+    },
+    onUpdate: (e) => {
+      "worklet";
+      x.value = e.translationX;
+    },
+    onDeactivate: (e) => {
+      "worklet";
+      if (onMoved) scheduleOnRN(onMoved);
+      const far = Math.abs(e.translationX) > ENOUGH || (Math.abs(e.velocityX) > FLICK && Math.sign(e.velocityX) === Math.sign(e.translationX));
+      if (far && !e.canceled && onSwiped) scheduleOnRN(onSwiped, e.translationX > 0);
+      else x.value = withSpring(0, { damping: 18 });
+    },
+  });
+  const place = useAnimatedStyle(() => ({ transform: [{ translateX: x.value }, { translateY: y.value }, { rotate: `${x.value / 24}deg` }, { scale: scale.value }] }));
+  const yes = useAnimatedStyle(() => ({ opacity: interpolate(x.value, [15, ENOUGH], [0, 1], "clamp") }));
+  const no = useAnimatedStyle(() => ({ opacity: interpolate(-x.value, [15, ENOUGH], [0, 1], "clamp") }));
+  const hidden = { "aria-hidden": true, accessibilityElementsHidden: true, importantForAccessibility: "no-hide-descendants" } as const;
+  return (
+    <GestureDetector gesture={pan}>
+      <Animated.View testID={top ? "card" : undefined} {...(top ? {} : hidden)} pointerEvents={top ? "auto" : "none"} style={[styles.card, top ? styles.front : styles.behind, place]}>
+        {children}
+        <Animated.View pointerEvents="none" {...hidden} style={[styles.stamp, { left: 18, borderColor: color.green, transform: [{ rotate: "-12deg" }] }, yes]}><Text kind="strong" style={{ color: color.green }}>{t.discover.save}</Text></Animated.View>
+        <Animated.View pointerEvents="none" {...hidden} style={[styles.stamp, { right: 18, borderColor: color.danger, transform: [{ rotate: "12deg" }] }, no]}><Text kind="strong" style={{ color: color.danger }}>{t.deck.no}</Text></Animated.View>
+      </Animated.View>
+    </GestureDetector>
+  );
+}
+
+/** Reasons that can teach us something about this book. */
+const why = ({ work, edition }: { work: Work; edition: Edition }): DismissReason[] => [
+  ...(work.dna?.topics.length ? ["topic" as const] : []), "tooEasy", "tooHard", edition.language === "es" ? "languageEs" : "languageEn",
+];
+
+const styles = StyleSheet.create({
+  head: { flexDirection: "row", alignItems: "center", gap: 12 },
+  dot: { width: 9, height: 9, borderRadius: 5, backgroundColor: color.line },
+  card: { backgroundColor: color.card, borderRadius: 30, ...shadow },
+  front: { zIndex: 1 },
+  behind: { ...StyleSheet.absoluteFill, overflow: "hidden" },
+  content: { minHeight: 420, padding: 20, gap: 8, alignItems: "center", justifyContent: "center" },
+  centre: { textAlign: "center" },
+  stamp: { position: "absolute", top: 24, borderWidth: 3, borderRadius: 12, paddingHorizontal: 12, paddingVertical: 3, backgroundColor: "#fff" },
+  end: { minHeight: 300, alignItems: "center", justifyContent: "center", gap: 8 },
+  wrap: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
+});

@@ -66,17 +66,22 @@ export function createApp({ accounts, stores, catalogue, gifts, lookup, ai, admi
 
   app.get("/api/health", (c) => c.json({ ok: true }));
 
-  const currentFamily = (c: C) => accounts.bySession(getCookie(c, COOKIE, "host"));
+  /** Browsers send a cookie; the phone app sends the same thing in a header. */
+  const sessionOf = (c: C) => c.req.header("Authorization")?.match(/^Bearer ([\w-]{1,100})$/)?.[1] ?? getCookie(c, COOKIE, "host");
+  const currentFamily = (c: C) => accounts.bySession(sessionOf(c));
   app.get("/api/session", async (c) => c.json({ family: await currentFamily(c), contact: contact ?? null }));
   app.post("/api/session", async (c) => {
-    const link = optionalText(record(await readJson(c.req.raw)).link, "link", 100);
+    const body = record(await readJson(c.req.raw));
+    const link = optionalText(body.link, "link", 100);
     const login = link && (await accounts.login(link));
     if (!login) throw new ValidationError("link");
+    // The phone app keeps it in the phone's keychain. A web page is never given it: the cookie is out of reach of scripts.
+    if (body.app === true) return c.json({ family: login.family, contact: contact ?? null, token: login.session });
     setCookie(c, COOKIE, login.session, { prefix: "host", secure: true, httpOnly: true, sameSite: "Lax", path: "/", maxAge: SESSION_DAYS * 86_400 });
     return c.json({ family: login.family, contact: contact ?? null });
   });
   app.delete("/api/session", async (c) => {
-    const session = getCookie(c, COOKIE, "host");
+    const session = sessionOf(c);
     if (session) await accounts.logout(session);
     deleteCookie(c, COOKIE, { prefix: "host", secure: true, path: "/" });
     return c.body(null, 204);

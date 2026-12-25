@@ -1,0 +1,17 @@
+{
+  "expo": {
+    "name": "WhatBook",
+    "slug": "whatbook",
+    "version": "0.1.0",
+    "orientation": "portrait",
+    "scheme": "whatbook",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "light",
+    "backgroundColor": "#f5f4f2",
+    "ios": { "supportsTablet": true },
+    "android": { "adaptiveIcon": { "foregroundImage": "./assets/icon.png", "backgroundColor": "#bd4327" } },
+    "web": { "output": "single" },
+    "plugins": ["expo-router", "expo-secure-store", ["expo-splash-screen", { "backgroundColor": "#f5f4f2", "image": "./assets/icon.png", "imageWidth": 96 }]],
+    "experiments": { "typedRoutes": false }
+  }
+}

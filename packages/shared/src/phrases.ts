@@ -1,0 +1,57 @@
+import { words, type Edition, type Language, type Work } from "./index.js";
+import { TRAITS, type BookDna, type Trait } from "./dna.js";
+import type { Messages } from "./messages.js";
+import type { Reason } from "./recommend.js";
+
+/** "a, b y c". Phones' JavaScript lacks the standard way to do this. */
+export function joinList(items: string[], locale: Language): string {
+  if (typeof Intl.ListFormat === "function") return new Intl.ListFormat(locale).format(items);
+  if (items.length < 2) return items.join("");
+  const last = items[items.length - 1];
+  const start = items.slice(0, -1).join(", ");
+  if (locale === "en") return `${start}${items.length > 2 ? "," : ""} and ${last}`;
+  return `${start} ${/^h?i(?!e)/i.test(last) ? "e" : "y"} ${last}`;
+}
+
+/** The three things most worth knowing: what stands out, and always whether it stirs strong feelings. */
+export function highlights({ traits }: BookDna): Trait[] {
+  const standOut = TRAITS.filter((v) => traits[v] >= 2).sort((a, b) => traits[b] - traits[a]);
+  const first = standOut.slice(0, 3);
+  return standOut.includes("intensity") && !first.includes("intensity") ? [...first.slice(0, 2), "intensity"] : first;
+}
+
+/** What a book is about, in one sentence. */
+export function dnaSentence(dna: BookDna, t: Messages, locale: Language): string {
+  const about = [...dna.topics.slice(0, 1).map((v) => t.about[v]), ...dna.themes.map((v) => t.about[v]), ...dna.topics.slice(1).map((v) => t.about[v])].slice(0, 2);
+  return t.dnaSentence(t.genreNouns[dna.genre], joinList(about, locale));
+}
+
+/** The headline version of a reason: two traits at most. */
+export function shortReason(reason: Reason, t: Messages, locale: Language, titleOf: (workId: string) => string): string {
+  const two = (items: string[]) => joinList(items.slice(0, 2).map((i) => i.toLocaleLowerCase(locale)), locale);
+  switch (reason.kind) {
+    case "interest": return t.shortReasons.interest(two(reason.topics.map((v) => t.topics[v])));
+    case "style": return t.shortReasons.style(two(reason.traits.map((v) => t.traits[v])));
+    case "author": return t.shortReasons.author(reason.author);
+    case "easyStart": return t.shortReasons.easyStart(t.bookLanguage[reason.language]);
+    case "known": return t.shortReasons.known;
+    case "age": return t.shortReasons.age;
+    case "fresh": return t.shortReasons.fresh(two(reason.topics.map((v) => t.topics[v])));
+    case "like":
+      return t.shortReasons.like(titleOf(reason.workId), two([
+        ...reason.themes.map((v) => t.themes[v]),
+        ...reason.topics.map((v) => t.topics[v]),
+        ...reason.traits.map((v) => t.traits[v]),
+      ]));
+  }
+}
+
+const CATALOGUE = "https://www.juntadeandalucia.es/cultura/absys/abnopac/abnetcl.cgi";
+
+/** A search in the public libraries of Andalusia, which needs no login. */
+export function publicLibraryUrl(work: Work, edition: Edition): string {
+  const surname = words(work.author ?? "").split(" ").at(-1);
+  // Every word has to match, so a few are enough for a long title.
+  const query = [...words(edition.title).split(" ").slice(0, 6), surname].filter(Boolean).join(" ");
+  return `${CATALOGUE}?ACC=131&START=1&FORM=1&xmismo=on&xsqf01=${encodeURIComponent(query)}`;
+}
