@@ -11,7 +11,7 @@
     "ios": { "supportsTablet": true },
     "android": { "adaptiveIcon": { "foregroundImage": "./assets/icon.png", "backgroundColor": "#bd4327" } },
     "web": { "output": "single" },
-    "plugins": ["expo-router", "expo-secure-store", ["expo-splash-screen", { "backgroundColor": "#f5f4f2", "image": "./assets/icon.png", "imageWidth": 96 }]],
-    "experiments": { "typedRoutes": false }
+    "plugins": ["expo-router", "expo-secure-store", ["expo-camera", { "cameraPermission": "WhatBook usa la cámara para leer códigos de barras y portadas de libros.", "microphonePermission": false, "recordAudioAndroid": false }], ["expo-image-picker", { "photosPermission": "WhatBook lee los títulos de los libros en las fotos que elijáis.", "cameraPermission": false, "microphonePermission": false }], ["expo-splash-screen", { "backgroundColor": "#f5f4f2", "image": "./assets/icon.png", "imageWidth": 96 }]],
+    "experiments": { "typedRoutes": false, "tsconfigPaths": false }
   }
 }

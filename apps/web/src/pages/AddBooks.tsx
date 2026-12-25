@@ -1,8 +1,10 @@
-import { useEffect, useState, type ChangeEvent, type FormEvent } from "react";
+import { useEffect, useState, useSyncExternalStore, type ChangeEvent, type FormEvent } from "react";
 import { Camera, Images } from "lucide-react";
 import { Link, useLocation, useNavigationType } from "react-router-dom";
-import { bestMatch, guessLanguage, fold, LANGUAGES, MAX_PHOTOS, type BookMatch, type Language, type ScannedBook } from "@whatbook/shared";
-import { api, ApiError } from "../api";
+import { LANGUAGES, MAX_PHOTOS, type BookMatch, type Language } from "@whatbook/shared";
+import { needsTitle, ready, scannedOf, type Adding, type Row } from "@whatbook/shared/src/adding";
+import { toApiError } from "@whatbook/shared/src/client";
+import { adding, api, ApiError } from "../api";
 import { Back } from "../components/Back";
 import { CameraView } from "../components/CameraView";
 import { Cover } from "../components/Cover";
@@ -10,50 +12,16 @@ import { ErrorNote } from "../components/ErrorNote";
 import { useI18n } from "../i18n";
 import { isbnsIn, shrinkPhoto } from "../photo";
 
-/** A book waiting for the parent to confirm it. */
-interface Row {
-  id: number;
-  /** The id it will have in the library, so that trying again never adds it twice. */
-  workId: string;
-  title: string;
-  author: string | null;
-  isbn: string | null;
-  language: Language;
-  /** undefined while we look it up, null when no catalogue has it. */
-  match: BookMatch | null | undefined;
-  owned: boolean;
-  chosen: boolean;
-  added: boolean;
-}
-type MyEdition = BookMatch & { owned: boolean };
-
-let nextId = 0;
-const newRow = (b: { title: string; author: string | null; isbn: string | null; language: Language | null }, match: Row["match"], owned = false): Row =>
-  ({ ...b, id: nextId++, workId: crypto.randomUUID(), language: b.language ?? guessLanguage(b.title) ?? "es", match, owned, chosen: !owned, added: false });
-const ready = (r: Row) => r.chosen && !r.added && r.title.trim() !== "";
-const sameBook = (a: Row, b: Row) =>
-  (a.isbn !== null && a.isbn === b.isbn) || (a.title !== "" && fold(a.title) === fold(b.title) && a.language === b.language);
-const toError = (err: unknown) => (err instanceof ApiError ? err : new ApiError("server"));
-
-/** Books not added yet, kept when the parent looks at another page and comes back. */
-let waiting: Row[] = [];
-
 /** Everything starts from a photo or a search; the parent only confirms. */
 export function AddBooks() {
   const { t } = useI18n();
+  const { rows, busy, notice, error, unread } = useSyncExternalStore(adding.subscribe, adding.get);
   const [canRead, setCanRead] = useState(false);
-  const [rows, setRows] = useState<Row[]>(() => waiting);
-  const [busy, setBusy] = useState<"reading" | "saving" | null>(null);
-  const [notice, setNotice] = useState<string | null>(null);
-  const [error, setError] = useState<ApiError | null>(null);
-  /** Kept when reading fails, so that nobody has to take them again. */
-  const [unread, setUnread] = useState<string[] | null>(null);
   const [camera, setCamera] = useState(false);
 
   useEffect(() => {
     api.features().then((f) => setCanRead(f.scan), () => {});
-    // Leaving the page cut these searches short.
-    for (const row of waiting) if (row.match === undefined) row.isbn && !row.title ? findIsbn(row.id, row.isbn) : patch(row.id, { match: null });
+    return adding.tidy;
   }, []);
   const { key, state } = useLocation();
   const arrival = useNavigationType();
@@ -61,140 +29,45 @@ export function AddBooks() {
   useEffect(() => {
     if (state?.camera && arrival !== "POP") setCamera(true);
   }, [key]);
-  useEffect(() => {
-    waiting = rows.filter((r) => !r.added);
-  }, [rows]);
-
-  const patch = (id: number, change: Partial<Row>) => setRows((rs) => rs.map((r) => (r.id === id ? { ...r, ...change } : r)));
-  /** Newest first, and never the same book twice. */
-  const put = (fresh: Row[]) => setRows((rs) => [
-    ...fresh.filter((f, i) => !rs.some((r) => !r.added && sameBook(r, f)) && !fresh.slice(0, i).some((r) => sameBook(r, f))),
-    ...rs,
-  ]);
-
-  async function onIsbn(isbn: string) {
-    const row = newRow({ title: "", author: null, isbn, language: null }, undefined);
-    put([row]);
-    await findIsbn(row.id, isbn);
-  }
-
-  async function findIsbn(id: number, isbn: string) {
-    try {
-      const own = await myEditions();
-      const match = await byIsbn(isbn, own);
-      if (match) {
-        const { title, author, language, owned, chosen } = matchRow(match, own);
-        return patch(id, { title, author, language, owned, chosen, match });
-      }
-    } catch {
-      // The list asks for the title instead.
-    }
-    patch(id, { match: null });
-  }
 
   async function onFiles(e: ChangeEvent<HTMLInputElement>, taken: string[] = []) {
     const files = Array.from(e.target.files ?? []);
     e.target.value = "";
     if (!files.length) return;
     setCamera(false);
-    start();
-    try {
+    let left: Adding["notice"] = null;
+    await adding.read(async () => {
       const rest: (File | string)[] = [...taken];
       let codes = 0;
       for (const file of files) {
         const isbns = await isbnsIn(file);
         codes += isbns.length;
-        isbns.forEach(onIsbn);
+        isbns.forEach(adding.addIsbn);
         if (!isbns.length) rest.push(file);
       }
-      if (rest.length && !canRead) setNotice(codes ? t.add.someUnread(rest.length) : t.add.noBarcode);
-      if (rest.length && canRead) {
-        if (rest.length > MAX_PHOTOS) setNotice(t.add.tooMany(MAX_PHOTOS));
-        const some = rest.slice(0, MAX_PHOTOS);
-        // One at a time: several large photos open at once can be too much for a phone.
-        const photos: string[] = [];
-        for (const file of some) photos.push(await shrinkPhoto(file, some.length));
-        await readCovers(photos);
+      if (rest.length && !canRead) {
+        left = (t) => (codes ? t.add.someUnread(rest.length) : t.add.noBarcode);
+        return [];
       }
-    } catch (err) {
-      setError(toError(err));
-    } finally {
-      setBusy(null);
-    }
+      if (rest.length > MAX_PHOTOS) left = (t) => t.add.tooMany(MAX_PHOTOS);
+      const some = rest.slice(0, MAX_PHOTOS);
+      // One at a time: several large photos open at once can be too much for a phone.
+      const photos: string[] = [];
+      for (const file of some) photos.push(await shrinkPhoto(file, some.length));
+      return photos;
+    });
+    if (left && !adding.get().notice) adding.say(left);
   }
 
-  async function onPhotos(photos: string[]) {
+  function onPhotos(photos: string[]) {
     setCamera(false);
-    start();
-    try {
+    return adding.read(async () => {
+      if (photos.length < 2) return photos;
       const small: string[] = [];
       // Several travel together, so each one is made smaller.
-      for (const photo of photos) small.push(photos.length > 1 ? await shrinkPhoto(photo, photos.length) : photo);
-      await readCovers(small);
-    } catch (err) {
-      setError(toError(err));
-    } finally {
-      setBusy(null);
-    }
-  }
-
-  function start() {
-    setError(null);
-    setNotice(null);
-    setBusy("reading");
-  }
-
-  /** One request for all the photos, then the details of each book. */
-  async function readCovers(photos: string[]) {
-    setUnread(photos);
-    const [books, own] = await Promise.all([api.scan(photos), myEditions()]);
-    setUnread(null);
-    if (!books.length) return setNotice(t.add.nothingRead);
-    const fresh = books.map((b) => newRow(b, undefined));
-    put(fresh);
-    setBusy(null);
-    // A few at a time; the server spaces out the requests to each catalogue.
-    const queue = fresh.map((row, i) => [row.id, books[i]] as const);
-    const worker = async () => {
-      for (let next = queue.shift(); next; next = queue.shift()) {
-        const { match, owned } = await identify(next[1], own);
-        patch(next[0], { match, ...(owned && { owned, chosen: false }) });
-      }
-    };
-    await Promise.all([worker(), worker(), worker(), worker()]);
-  }
-
-  /** No catalogue has it, but we may. */
-  async function onTitleOnly(title: string, author: string | null) {
-    const own = await myEditions().catch(() => []);
-    const mine = bestMatch({ title, author, language: null }, own);
-    put([mine ? matchRow(mine, own) : newRow({ title, author, isbn: null, language: null }, null)]);
-  }
-
-  async function onChoose(match: BookMatch) {
-    try {
-      put([matchRow(match, await myEditions())]);
-    } catch (err) {
-      setError(toError(err));
-    }
-  }
-
-  async function add() {
-    setBusy("saving");
-    setError(null);
-    for (const row of rows) {
-      if (!ready(row)) continue;
-      try {
-        await addToShelf(row);
-        patch(row.id, { added: true, chosen: false });
-      } catch (err) {
-        // The rest can still be added; this one stays on the list.
-        const failure = toError(err);
-        setError(failure);
-        if (failure.code === "network") break;
-      }
-    }
-    setBusy(null);
+      for (const photo of photos) small.push(await shrinkPhoto(photo, photos.length));
+      return small;
+    });
   }
 
   const looking = rows.some((r) => r.match === undefined);
@@ -206,7 +79,7 @@ export function AddBooks() {
       <Back to="/biblioteca">{t.library.back}</Back>
       <h1>{t.add.title}</h1>
       <div className="capture">
-        <button className="primary" onClick={() => { setNotice(null); setCamera(true); }} disabled={busy !== null}>
+        <button className="primary" onClick={() => { adding.say(null); setCamera(true); }} disabled={busy !== null}>
           <Camera size={22} aria-hidden="true" /> {t.add.open}
         </button>
         <label className="button photo-button" aria-disabled={busy !== null}>
@@ -216,13 +89,13 @@ export function AddBooks() {
       </div>
       <p className="muted">{canRead ? t.add.hint : t.add.hintBarcode}</p>
       {camera && (
-        <CameraView canPhotograph={canRead} onIsbn={onIsbn} onPhotos={onPhotos} onFiles={onFiles} onClose={() => setCamera(false)}
-          scanned={rows.filter((r) => r.isbn && !r.added).map((r) => ({ id: r.workId, isbn: r.isbn!, title: r.match === undefined ? undefined : r.match?.title ?? null, author: r.match?.author ?? null, coverUrl: r.match?.coverUrl ?? null }))}
-          onBlocked={() => { setCamera(false); setNotice(t.add.blocked); }} />
+        <CameraView canPhotograph={canRead} onIsbn={adding.addIsbn} onPhotos={onPhotos} onFiles={onFiles} onClose={() => setCamera(false)}
+          scanned={scannedOf(rows)}
+          onBlocked={() => { setCamera(false); adding.say((t) => t.add.blocked); }} />
       )}
-      {notice && <p role="status">{notice}</p>}
+      {notice && <p role="status">{notice(t)}</p>}
       <ErrorNote error={error} />
-      {unread && busy === null && <button className="primary" onClick={() => onPhotos(unread)}>{t.build.sendAgain}</button>}
+      {unread && busy === null && <button className="primary" onClick={() => adding.read(async () => unread)}>{t.build.sendAgain}</button>}
 
       {rows.length > 0 && (
         <section>
@@ -232,24 +105,24 @@ export function AddBooks() {
             {rows.map((r) => {
               const shown = r.match ?? { title: r.title, author: r.author, coverUrl: null };
               const fixed = r.owned || r.added;
-              if (!r.title || (r.match === null && r.isbn && !r.author && !fixed)) {
+              if (needsTitle(r)) {
                 return (
                   <li key={r.id}>
                     {r.match === undefined ? <span className="status">ISBN {r.isbn} · {t.add.lookingOne}</span> : (
                       <label className="ask-title">
                         <span className="muted">{t.add.unknownIsbn(r.isbn!)}</span>
-                        <input value={r.title} onChange={(e) => patch(r.id, { title: e.target.value })} placeholder={t.form.title} maxLength={200} />
+                        <input value={r.title} onChange={(e) => adding.patch(r.id, { title: e.target.value })} placeholder={t.form.title} maxLength={200} />
                       </label>
                     )}
                     {r.match === null && languageOf(r, t.bookLanguage[r.language])}
-                    <button onClick={() => setRows((rs) => rs.filter((x) => x.id !== r.id))}>{t.add.remove}</button>
+                    <button onClick={() => adding.remove(r.id)}>{t.add.remove}</button>
                   </li>
                 );
               }
               return (
                 <li key={r.id}>
                   <label>
-                    <input type="checkbox" checked={r.chosen} disabled={fixed || busy === "saving"} onChange={(e) => patch(r.id, { chosen: e.target.checked })} />
+                    <input type="checkbox" checked={r.chosen} disabled={fixed || busy === "saving"} onChange={(e) => adding.patch(r.id, { chosen: e.target.checked })} />
                     <Cover edition={shown} author={shown.author} />
                     <span>
                       <strong>{shown.title}</strong>
@@ -266,7 +139,7 @@ export function AddBooks() {
           {added > 0 && count === 0 ? (
             <p role="status">{t.add.done(added)} <Link to="/biblioteca">{t.goToLibrary}</Link></p>
           ) : rows.some((r) => !r.owned) && (
-            <button className="primary" onClick={add} disabled={busy !== null || looking || count === 0}>
+            <button className="primary" onClick={adding.save} disabled={busy !== null || looking || count === 0}>
               {busy === "saving" ? t.form.saving : t.add.submit(count)}
             </button>
           )}
@@ -274,8 +147,8 @@ export function AddBooks() {
       )}
 
       <TitleSearch
-        onChoose={onChoose}
-        onTitleOnly={onTitleOnly}
+        onChoose={adding.addMatch}
+        onTitleOnly={adding.addTitle}
       />
     </>
   );
@@ -283,65 +156,10 @@ export function AddBooks() {
   function languageOf(r: Row, title: string) {
     return (
       <select aria-label={`${t.form.language}: ${title}`} value={r.language} disabled={busy === "saving"}
-        onChange={(e) => patch(r.id, { language: e.target.value as Language })}>
+        onChange={(e) => adding.patch(r.id, { language: e.target.value as Language })}>
         {LANGUAGES.map((l) => <option key={l} value={l}>{t.bookLanguage[l]}</option>)}
       </select>
     );
-  }
-
-  /** The same title in another language is another book on the shelf: Elmer is Elmer in both. */
-  function matchRow(match: BookMatch, own: MyEdition[]): Row {
-    const owned = own.some((e) => e.owned && ((e.isbn && e.isbn === match.isbn) ||
-      (e.workId === match.workId && e.title === match.title && (!match.language || e.language === match.language))));
-    return newRow({ ...match }, match, owned);
-  }
-
-  async function myEditions(): Promise<MyEdition[]> {
-    return (await api.listWorks("")).flatMap((w) => w.editions.map((e) => ({
-      source: "openLibrary" as const, title: e.title, author: w.author, language: e.language, publisher: e.publisher,
-      isbn: e.isbn, coverUrl: e.coverUrl, workId: w.id, owned: e.owned,
-    })));
-  }
-
-  /** Our own library first, which is free and instant; then the outside catalogues. */
-  async function byIsbn(isbn: string, own: MyEdition[]): Promise<BookMatch | null> {
-    return own.find((e) => e.isbn === isbn) ?? (await api.lookup(isbn))[0] ?? null;
-  }
-
-  async function identify(book: ScannedBook, own: MyEdition[]): Promise<{ match: BookMatch | null; owned: boolean }> {
-    try {
-      const mine = bestMatch(book, own.filter((e) => e.owned)) ?? bestMatch(book, own);
-      if (mine) return { match: mine, owned: own.some((e) => e.owned && e.workId === mine.workId && e.title === mine.title && e.language === mine.language) };
-      const exact = book.isbn && (await byIsbn(book.isbn, own));
-      return { match: exact || bestMatch(book, await api.lookup([book.title, book.author].filter(Boolean).join(" "))), owned: false };
-    } catch {
-      // The photo already gave us a title, so the parent can still add the book.
-      return { match: null, owned: false };
-    }
-  }
-
-  async function addToShelf({ match, title, author, isbn, language, workId }: Row) {
-    const edition = {
-      title: match?.title ?? title, language, publisher: match?.publisher ?? null, translator: null,
-      isbn: match?.isbn ?? isbn, coverUrl: match?.coverUrl ?? null, owned: true,
-    };
-    if (!match?.workId) {
-      await api.createWork({
-        id: workId, author: match?.author ?? author, illustrator: null, originalLanguage: null,
-        ageMin: null, ageMax: null, notes: null, dna: null, edition,
-      });
-      return;
-    }
-    // We already have a page for this story: mark that edition as ours, or add the missing language.
-    const work = await api.getWork(match.workId);
-    const existing = work.editions.find((e) => e.language === language);
-    if (!existing) await api.addEdition(work.id, edition);
-    else if (!existing.owned) {
-      await api.updateEdition(work.id, existing.id, {
-        ...existing, owned: true, isbn: existing.isbn ?? edition.isbn,
-        publisher: existing.publisher ?? edition.publisher, coverUrl: existing.coverUrl ?? edition.coverUrl,
-      });
-    }
   }
 }
 
@@ -384,7 +202,7 @@ function TitleSearch(props: {
     try {
       setMatches(await api.lookup(query));
     } catch (err) {
-      setError(toError(err));
+      setError(toApiError(err));
     } finally {
       setSearching(false);
     }

@@ -64,6 +64,9 @@ export function ErrorNote({ error, onRetry }: { error: ApiError | null; onRetry?
 }
 export const Loading = () => <ActivityIndicator accessibilityLabel={useApp().t.loading} style={{ padding: 40 }} color={color.accent} />;
 
+/** For anything the parent types. */
+export const field = { backgroundColor: "#fff", borderRadius: 18, minHeight: 50, paddingHorizontal: 16, paddingVertical: 12, fontSize: 16, color: color.ink } as const;
+
 const styles = StyleSheet.create({
   text: { color: color.ink, fontSize: 16, lineHeight: 23 },
   title: { fontSize: 28, lineHeight: 34, fontWeight: "700", letterSpacing: -0.5 },

@@ -9,7 +9,7 @@ export function Page({ children, onRefresh, refreshing = false, bare = false, co
   // iOS keeps the content clear of the clock and the home bar by itself.
   const room = bare && Platform.OS !== "ios" ? { paddingTop: insets.top + 24, paddingBottom: insets.bottom + 24 } : null;
   return (
-    <ScrollView contentInsetAdjustmentBehavior="automatic" keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag"
+    <ScrollView automaticallyAdjustKeyboardInsets contentInsetAdjustmentBehavior="automatic" keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag"
       style={{ flex: 1, backgroundColor: color.paper, experimental_backgroundImage: glow }}
       contentContainerStyle={[{ padding: 16, paddingBottom: 48, gap: 14, width: "100%", maxWidth: 640, alignSelf: "center" }, contentContainerStyle, room]}
       refreshControl={onRefresh && <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={color.accent} />} {...props}>

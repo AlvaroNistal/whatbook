@@ -1,13 +1,11 @@
 import { useEffect, useRef, useState, type ChangeEvent } from "react";
 import { Aperture, Images, X, Zap, ZapOff } from "lucide-react";
 import { MAX_PHOTOS } from "@whatbook/shared";
+import type { Scanned } from "@whatbook/shared/src/adding";
 import { readIsbns, type Area } from "../barcode";
 import { useI18n } from "../i18n";
 import { toJpeg } from "../photo";
 import { Cover } from "./Cover";
-
-/** A barcode already read. No title yet while it is being looked up; null if no catalogue has it. */
-export interface Scanned { id: string; isbn: string; title: string | null | undefined; author: string | null; coverUrl: string | null }
 
 interface Props {
   /** Without AI, only barcodes can be read. */

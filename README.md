@@ -134,4 +134,6 @@ React Native with Expo SDK 58. It uses the same server, texts and book logic as 
 2. `git clone https://github.com/AlvaroNistal/whatbook && cd whatbook && pnpm install`
 3. `pnpm phone`, with the phone on the same Wi-Fi, and scan the code with the phone's camera.
 
-It talks to the live server, so what you do there is real. To use another: `EXPO_PUBLIC_SERVER=http://192.168.1.20:8787 pnpm phone`. No Xcode is needed for this. The browser build (`expo export --platform web`) is only for automatic checks.
+It talks to the live server, so what you do there is real. To use another: `EXPO_PUBLIC_SERVER=http://192.168.1.20:8787 pnpm phone`. No Xcode is needed for this. After an update: `git pull && pnpm install && pnpm phone`. The browser build (`expo export --platform web`) is only for automatic checks.
+
+The camera reads barcodes on the phone. In saved photos only Android can; on iPhone those photos go to the AI, which also reads printed ISBNs.

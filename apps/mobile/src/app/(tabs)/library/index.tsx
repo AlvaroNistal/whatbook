@@ -1,9 +1,9 @@
 import { useCallback, useMemo, useState } from "react";
-import { FlatList, Linking, Platform, Pressable, ScrollView, TextInput, useWindowDimensions, View } from "react-native";
+import { FlatList, Platform, Pressable, ScrollView, TextInput, useWindowDimensions, View } from "react-native";
 import { Stack, useRouter } from "expo-router";
 import { LANGUAGES, primaryEdition, words, type Language, type Work } from "@whatbook/shared";
 import { toApiError, type ApiError } from "@whatbook/shared/src/client";
-import { api, SERVER } from "../../../api";
+import { api } from "../../../api";
 import { Cover } from "../../../components/Cover";
 import { Button, Chip, ErrorNote, Loading, Pill, Text } from "../../../components/ui";
 import { useFresh } from "../../../fresh";
@@ -62,10 +62,7 @@ export default function Library() {
         }
         ListEmptyComponent={works ? <Text kind="muted" style={{ textAlign: "center", padding: 32 }}>{query || filter !== "all" ? t.library.noMatches : t.library.empty}</Text> : error ? undefined : <Loading />}
         ListFooterComponent={works ? (
-          <View style={{ gap: 10, marginTop: 8 }}>
-            <Text kind="muted" style={{ textAlign: "center" }}>{t.phone.addOnWeb}</Text>
-            <Button label={t.phone.openWeb} onPress={() => void Linking.openURL(`${SERVER}/biblioteca/nuevo`).catch(() => {})} />
-          </View>
+          <Button icon={{ ios: "barcode.viewfinder", android: "add_a_photo", web: "add_a_photo" }} label={t.nav.add} onPress={() => router.navigate({ pathname: "/add", params: { camera: String(Date.now()) } })} />
         ) : undefined}
         renderItem={({ item: work }) => {
           const owned = work.editions.filter((e) => e.owned);
