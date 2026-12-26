@@ -9,6 +9,7 @@ import { createGifts } from "./gifts.js";
 import { migrate, type Database } from "./db.js";
 import { createLearning } from "./learning.js";
 import { createPlots } from "./plots.js";
+import { createSharedBooks } from "./shared.js";
 import { createWorkStore } from "./works.js";
 
 const names = Array.from({ length: 30 }, (_, i) => `DB${i}`);
@@ -36,9 +37,10 @@ type Extra = Partial<Services> | ((db: Database) => Partial<Services>);
 export async function setup(extra: Extra = {}) {
   const db = await newDatabase();
   const accounts = createAccounts(db);
+  const shared = createSharedBooks(db);
   const app = createApp({
     accounts,
-    stores: (id) => ({ works: createWorkStore(db, id), children: createChildStore(db, id) }),
+    stores: (id) => ({ works: createWorkStore(db, id, shared), children: createChildStore(db, id) }),
     catalogue: createCatalogue(db),
     gifts: createGifts(db),
     learning: createLearning(db),
@@ -70,9 +72,9 @@ export async function setup(extra: Extra = {}) {
     const send = client(cookie);
     const { id } = (await send("/api/session")).body.family;
     await send("/api/consent", "POST", { accept: true });
-    const works = createWorkStore(db, id);
+    const works = createWorkStore(db, id, shared);
     const children = createChildStore(db, id);
-    if (!keepBooks) await db.prepare("DELETE FROM works WHERE family_id = ?").bind(id).run();
+    if (!keepBooks) for (const { id: book } of await works.list()) if (book.startsWith("start-")) await works.remove(book);
     return { id, link, cookie, send, works, children };
   };
   return { db, app, accounts, client, login, family };

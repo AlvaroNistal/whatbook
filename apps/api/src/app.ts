@@ -23,7 +23,7 @@ export interface Services {
   accounts: Accounts;
   /** The books and children of one family. */
   stores: (familyId: string) => { works: WorkStore; children: ChildStore };
-  /** The books shared by every family. Left out in the preview, which has only its own. */
+  /** Where the books shared by every family are chosen. Left out in the preview, where each family has only its own. */
   catalogue?: Catalogue;
   gifts: Gifts;
   plots: Plots;
@@ -180,11 +180,6 @@ export function createApp({ accounts, stores, catalogue, gifts, plots, learning,
     if (!family) throw new ValidationError("login");
     if (!family.consented && !WITHOUT_CONSENT.includes(`${c.req.method} ${c.req.path}`)) throw new ValidationError("consent");
     const { works, children } = stores(family.id);
-    // Whoever has not accepted yet has nothing stored, and a returning family gets them once it accepts again.
-    if (family.behind && family.consented) {
-      // New books can wait for the next request; what the family came for cannot.
-      await catalogue?.deliver(family.id, works).catch((err) => console.error(JSON.stringify({ message: "delivery failed", error: String(err) })));
-    }
     c.set("family", family);
     c.set("works", works);
     c.set("children", children);
@@ -196,18 +191,19 @@ export function createApp({ accounts, stores, catalogue, gifts, plots, learning,
     if (record(await readJson(c.req.raw)).accept !== true) throw new ValidationError("consent");
     // Nothing is stored for a family before this point.
     if ((await accounts.consent(id)) && !returning) {
-      await c.var.works.addAll(starterBooks());
-      await plots.correct(id);
+      // Where books are shared, a new family already sees them and nothing is written.
+      if (!catalogue) await c.var.works.addAll(starterBooks());
     }
     return c.body(null, 204);
   });
   app.get("/api/export", async (c) => {
     const { id, name } = c.var.family;
-    const [children, books, feedback, history, consentedAt] = await Promise.all([
-      c.var.children.list(), c.var.works.list(), c.var.children.feedback(), c.var.children.history(), accounts.consentedAt(id),
+    // Only what is theirs: the books they have done something with, and those they removed.
+    const [children, books, removedBooks, feedback, history, consentedAt] = await Promise.all([
+      c.var.children.list(), c.var.works.list("", true), c.var.works.removed(), c.var.children.feedback(), c.var.children.history(), accounts.consentedAt(id),
     ]);
     c.header("Content-Disposition", 'attachment; filename="cuentiboo.json"');
-    return c.json({ family: name, consentedAt, children, books, feedback, history });
+    return c.json({ family: name, consentedAt, children, books, removedBooks, feedback, history });
   });
   app.delete("/api/family", async (c) => {
     await accounts.remove(c.var.family.id);
@@ -322,7 +318,9 @@ export function createApp({ accounts, stores, catalogue, gifts, plots, learning,
   const known = async (c: C, ids: string[]) => {
     if (!ids.length) return [];
     const mine = new Set((await c.var.works.list()).map((w) => w.id));
-    return ids.filter((id) => mine.has(id));
+    const found = ids.filter((id) => mine.has(id));
+    await c.var.works.keep(found);
+    return found;
   };
 
   app.get("/api/children", async (c) => c.json(await c.var.children.list()));
@@ -345,6 +343,7 @@ export function createApp({ accounts, stores, catalogue, gifts, plots, learning,
   app.get("/api/feedback", async (c) => c.json(await c.var.children.feedback()));
   app.put("/api/children/:id/feedback/:workId", async (c) => {
     const [child, work] = await Promise.all([findChild(c), findWork(c, "workId")]);
+    await c.var.works.keep([work.id]);
     return c.json(await c.var.children.setFeedback(child.id, work.id, parseFeedbackPatch(await readJson(c.req.raw))));
   });
   /** The link to this child's gift list, or null while it is off. */
@@ -365,7 +364,11 @@ export function createApp({ accounts, stores, catalogue, gifts, plots, learning,
     const [works, feedback, dealt] = await Promise.all([c.var.works.list(), c.var.children.feedback(), c.var.children.deck(child.id, day)]);
     const deck = buildDeck(child, works, feedback, dealt);
     const entries = deck.map(({ workId, editionId }) => ({ workId, editionId }));
-    if (JSON.stringify(entries) !== JSON.stringify(dealt)) await c.var.children.saveDeck(child.id, day, deck);
+    if (JSON.stringify(entries) !== JSON.stringify(dealt)) {
+      // What was offered is remembered, and that needs the book to be theirs.
+      await c.var.works.keep(deck.map((d) => d.workId));
+      await c.var.children.saveDeck(child.id, day, deck);
+    }
     return c.json(deck);
   });
   app.get("/api/feed/together", async (c) => {

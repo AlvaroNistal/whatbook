@@ -106,3 +106,39 @@ test("a book already rated is not dealt as one of the day's five", async () => {
   assert.ok(deck.length > 0);
   assert.ok((await today()).every((d) => !d.decided));
 });
+
+test("the loop works for approved books a family had no row for", async () => {
+  const s = await start();
+  const admin = s.client("", { "X-Admin-Key": ADMIN_KEY });
+  const list = (await admin("/api/admin/catalogue")).body as any[];
+  await admin("/api/admin/catalogue/approve", "POST", { ids: list.slice(0, 200).map((b) => b.id) });
+  const rows = async (table: string) => (await s.db.prepare(`SELECT count(*) AS n FROM ${table}`).first<{ n: number }>())!.n;
+  const approved = new Set((await s.works()).map((w) => w.id));
+  assert.equal(await rows("works"), 0);
+
+  const first = await s.today();
+  assert.equal(first.length, 5);
+  assert.ok(first.every((d) => approved.has(d.workId)));
+  assert.deepEqual([await rows("works"), await rows("offers")], [5, 5], "a row only for what was offered");
+  const [wanted, refused, read] = first.map((d) => d.workId);
+  assert.equal((await s.say(wanted, { saved: true })).status, 200);
+  await s.say(refused, { dismissed: true, dismissReason: "topic" });
+  await s.say(read, { rating: "loved" });
+  const report = await s.report();
+  assert.deepEqual([report.weeks[0].offered, report.weeks[0].yes, report.weeks[0].no], [5, 2, 1]);
+  const because = reasonsIn(await s.feed()).filter((r) => r.kind === "like" || r.kind === "wanted");
+  assert.ok(because.some((r) => r.workId === read) && because.some((r) => r.workId === wanted), "both answers shape what comes next");
+
+  // The next day: the same ids, and nothing already answered.
+  await s.db.prepare("UPDATE decks SET day = '2000-01-01'").run();
+  const next = await s.today();
+  assert.ok(next.length > 0 && next.every((d) => ![refused, read].includes(d.workId)));
+
+  // A correction changes what the book says, not what was offered or answered.
+  const id = read.slice(0, read.lastIndexOf("~"));
+  const book = list.find((b) => b.id === id);
+  if (book) await admin(`/api/admin/catalogue/${id}`, "PATCH", { ageMin: 2, ageMax: 9, dna: book.dna, plot: book.plot });
+  const history = await s.history();
+  assert.equal(history.answers.length, 3);
+  assert.ok(history.offers.some((o: any) => o.workId === read));
+});

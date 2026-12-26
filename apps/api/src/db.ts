@@ -165,6 +165,21 @@ const MIGRATIONS: string[][] = [
     `CREATE INDEX answers_work_idx ON answers (work_id)`,
     `CREATE INDEX answers_at_idx ON answers (at)`,
   ],
+  [
+    // Books are no longer copied to every family: all see the approved ones, and only get a row for those they use.
+    // What a family removed, so that it does not come back.
+    `CREATE TABLE family_hidden (
+      family_id TEXT NOT NULL REFERENCES families (id) ON DELETE CASCADE,
+      book      TEXT NOT NULL,
+      PRIMARY KEY (family_id, book)
+    ) WITHOUT ROWID`,
+    // Goes up when the shared books change.
+    `CREATE TABLE shared_rev (n INTEGER NOT NULL)`,
+    `INSERT INTO shared_rev (n) VALUES (1)`,
+    // Set once a family writes its own facts about a book. Until then its row follows the corrections made for everyone.
+    `ALTER TABLE works ADD COLUMN edited INTEGER NOT NULL DEFAULT 0`,
+    `UPDATE works SET edited = 1 WHERE dna ->> 'source' = 'parent' OR plot ->> 'source' = 'parent'`,
+  ],
 ];
 
 /** Brings the database up to date. Each version is applied whole or not at all, even if two requests race. */

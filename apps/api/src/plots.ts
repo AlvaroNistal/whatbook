@@ -1,6 +1,7 @@
 import { parsePlot, PLOT_PROBLEMS, ValidationError, type Plot, type PlotProblem } from "@whatbook/shared";
 import type { Database } from "./db.js";
 import { object, type Ask } from "./openai.js";
+import { changed } from "./shared.js";
 
 type Counts = Record<PlotProblem, number>;
 export interface JudgedPlot {
@@ -102,6 +103,7 @@ export function createPlots(db: Database, ask?: Ask) {
         db.prepare(`UPDATE works SET plot = ? WHERE ${keyOf("plot")} = ? AND plot ->> 'source' <> 'parent'`).bind(plot, was),
         db.prepare(`UPDATE ai_books SET plot = ? WHERE ${keyOf("plot")} = ?`).bind(plot, was),
         db.prepare("UPDATE catalogue SET data = json_set(data, '$.plot', json(?)) WHERE coalesce(data ->> '$.plot.es', data ->> '$.plot.en') = ?").bind(plot, was),
+        changed(db),
       ]);
     },
 

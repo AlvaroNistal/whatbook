@@ -87,14 +87,15 @@ test("a family can take its data away and delete all of it", async () => {
   const [work] = (await a.send("/api/works")).body;
   await a.send(`/api/children/${kid.id}/feedback/${work.id}`, "PUT", { rating: "loved" });
   const { body } = await a.send("/api/export");
-  assert.deepEqual([body.children[0].nickname, body.books.length, body.feedback[0].rating], ["Leo", 28, "loved"]);
+  assert.deepEqual([body.children[0].nickname, body.books.length, body.feedback[0].rating], ["Leo", 1, "loved"]);
+  assert.equal(body.books[0].id, work.id, "only what they have done something with");
 
   assert.equal((await a.send("/api/family", "DELETE")).status, 204);
   assert.equal((await a.send("/api/works")).body.code, "login");
   assert.equal((await client()("/api/session", "POST", { link: a.link })).body.code, "link");
-  for (const table of ["families", "sessions", "works", "children", "feedback"]) {
+  for (const table of ["families", "sessions", "works", "editions", "children", "feedback", "family_hidden"]) {
     const { n } = (await db.prepare(`SELECT count(*) AS n FROM ${table}`).first<{ n: number }>())!;
-    assert.equal(n, { families: 1, sessions: 1, works: 28, children: 0, feedback: 0 }[table], table);
+    assert.equal(n, { families: 1, sessions: 1, works: 0, editions: 0, children: 0, feedback: 0, family_hidden: 0 }[table], table);
   }
   assert.equal((await b.send("/api/works")).body.length, 28, "the other family keeps everything");
   assert.ok(await login(b.link));
@@ -146,7 +147,7 @@ test("after the privacy text changes, a family can still leave with its data, an
   await db.prepare("UPDATE families SET consent_version = 1").run();
   assert.deepEqual((await a.send("/api/session")).body.family.returning, true);
   assert.equal((await a.send("/api/works")).body.code, "consent");
-  assert.equal((await a.send("/api/export")).body.books.length, 27);
+  assert.equal((await a.send("/api/export")).body.removedBooks.length, 1);
   await Promise.all([1, 2].map(() => a.send("/api/consent", "POST", { accept: true })));
   assert.equal((await a.send("/api/works")).body.length, 27);
   await db.prepare("UPDATE families SET consent_version = 1").run();

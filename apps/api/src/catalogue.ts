@@ -1,15 +1,12 @@
-import { titleWords, words, type BookDna, type Plot } from "@whatbook/shared";
-import { hash } from "./accounts.js";
+import type { BookDna, Plot } from "@whatbook/shared";
 import { BOOKS } from "./books.js";
 import type { Database } from "./db.js";
-import type { NewWork, WorkStore } from "./works.js";
+import { changed } from "./shared.js";
+import type { NewWork } from "./works.js";
 
 export const STATUSES = ["pending", "approved", "rejected"] as const;
 export type CatalogueStatus = (typeof STATUSES)[number];
 export type CatalogueBook = NewWork & { id: string; status: CatalogueStatus };
-
-/** Books given to a family per request. */
-const DELIVERY = 60;
 
 type Row = { id: string; data: string; status: CatalogueStatus; seq: number | null };
 const toBook = (r: Row): CatalogueBook => ({ ...(JSON.parse(r.data) as NewWork), id: r.id, status: r.status });
@@ -55,55 +52,39 @@ export function createCatalogue(db: Database, proposals = BOOKS) {
              AND NOT EXISTS (SELECT 1 FROM children c WHERE c.family_id = works.family_id AND instr(c.data, works.id) > 0)`,
         ).bind(id));
       }
-      await db.batch(statements);
+      await db.batch([...statements, changed(db)]);
       return store.get(id);
     },
 
     /** Approves those that are still waiting, in the order given. Returns their ids. */
     async approveAll(ids: string[]): Promise<string[]> {
-      const { results } = await db.prepare(
+      const [{ results }] = await db.batch<{ id: string }>([db.prepare(
         `UPDATE catalogue SET status = 'approved', seq = n.seq
          FROM (SELECT value AS id, min(key) + 1 + (SELECT coalesce(max(seq), 0) FROM catalogue) AS seq FROM json_each(?) GROUP BY value) n
          WHERE catalogue.id = n.id AND status = 'pending' RETURNING catalogue.id`,
-      ).bind(JSON.stringify(ids)).all<{ id: string }>();
+      ).bind(JSON.stringify(ids)), changed(db)]);
       return results.map((r) => r.id);
     },
 
-    /** Corrects the ages, plot and description before approving. Null if it is already approved: families have their copy. */
+    /**
+     * Corrects the ages, plot and description, before or after approving. Families see it at once, also those with a row
+     * of their own for the book, unless they have written their own version.
+     */
     async correct(id: string, change: { ageMin: number | null; ageMax: number | null; dna: BookDna; plot: Plot | null }): Promise<CatalogueBook | null> {
       const book = await store.get(id);
       if (!book) return null;
       const { id: _id, status: _status, ...work } = book;
-      const { meta } = await db.prepare("UPDATE catalogue SET data = ? WHERE id = ? AND status <> 'approved'")
-        .bind(JSON.stringify({ ...work, ...change }), id).run();
-      return meta.changes ? store.get(id) : null;
-    },
-
-    /**
-     * Gives a family the next approved books it has not received, except those it already has. Only some each time, because the
-     * free plan allows little work per request: the rest come with its next requests. If it stops halfway, the same ones are tried again.
-     */
-    async deliver(familyId: string, works: WorkStore): Promise<void> {
-      const [next, mine] = await db.batch<Row & { title: string; author: string | null }>([
-        db.prepare("SELECT c.* FROM catalogue c WHERE c.seq > (SELECT catalogue_seen FROM families WHERE id = ?) ORDER BY c.seq LIMIT ?").bind(familyId, DELIVERY),
-        db.prepare("SELECT e.title, w.author FROM works w JOIN editions e ON e.work_id = w.id WHERE w.family_id = ?").bind(familyId),
+      await db.batch([
+        db.prepare("UPDATE catalogue SET data = ? WHERE id = ?").bind(JSON.stringify({ ...work, ...change }), id),
+        // A report about the words stays while the words do.
+        db.prepare(
+          `UPDATE works SET age_min = ?1, age_max = ?2, dna = ?3,
+             plot = CASE WHEN plot ->> 'es' IS ?4 ->> 'es' AND plot ->> 'en' IS ?4 ->> 'en' THEN plot ELSE ?4 END
+           WHERE catalogue_id = ?5 AND edited = 0`,
+        ).bind(change.ageMin, change.ageMax, JSON.stringify(change.dna), change.plot && JSON.stringify(change.plot), id),
+        changed(db),
       ]);
-      const { results } = next;
-      if (!results.length) return;
-      // Exact titles only: comparing every pair more loosely takes longer than the free plan allows.
-      const authors = new Map<string, string[]>();
-      for (const e of mine.results) {
-        const title = titleWords(e.title);
-        authors.set(title, [...(authors.get(title) ?? []), words(e.author ?? "")]);
-      }
-      const has = (title: string, author: string | null) =>
-        authors.get(titleWords(title))?.some((a) => !a || !author || words(author).split(" ").some((w) => w.length > 2 && a.split(" ").includes(w)));
-      const fresh = results.filter((r) => r.status === "approved").map(toBook)
-        .filter((b) => !b.editions.some((e) => has(e.title, b.author)));
-      // The same id every time, so that two requests at once give each book only once.
-      const ids = await Promise.all(fresh.map(async (b) => (await hash(`${familyId} ${b.id}`)).slice(0, 32)));
-      if (fresh.length) await works.addAll(fresh.map((b) => ({ ...b, catalogueId: b.id })), ids, true);
-      await db.prepare("UPDATE families SET catalogue_seen = max(catalogue_seen, ?) WHERE id = ?").bind(results.at(-1)!.seq, familyId).run();
+      return store.get(id);
     },
   };
   return store;

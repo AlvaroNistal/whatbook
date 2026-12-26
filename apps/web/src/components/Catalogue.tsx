@@ -143,7 +143,7 @@ function Entry({ book, admin, onChange }: { book: CatalogueBook; admin: Admin; o
       <div className="actions">
         {book.status === "pending" && <button className="primary" disabled={busy} onClick={() => decide("approved")}>{t.catalogue.approve}</button>}
         {book.status === "pending" && <button disabled={busy} onClick={() => decide("rejected")}>{t.catalogue.reject}</button>}
-        {book.status === "pending" && <button disabled={busy} onClick={() => setEditing(true)}>{t.catalogue.correct}</button>}
+        {book.status !== "rejected" && <button disabled={busy} onClick={() => setEditing(true)}>{t.catalogue.correct}</button>}
         {book.status !== "pending" && (
           <button disabled={busy} onClick={() => (book.status === "rejected" || window.confirm(t.catalogue.confirmWithdraw(main.title))) && decide("pending")}>
             {book.status === "approved" ? t.catalogue.withdraw : t.catalogue.reconsider}

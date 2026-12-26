@@ -45,7 +45,7 @@ test("families see a book only once it has been approved", async () => {
   assert.notEqual((await a.send("/api/works")).body[0].id, (await b.send("/api/works")).body[0].id, "each family has its own copy");
 });
 
-test("two requests at once deliver each book once, and a deleted one does not come back", async () => {
+test("two requests at once show each book once, and a deleted one does not come back", async () => {
   const { family, decide } = await start();
   const { send } = await family();
   await decide("matilda", "approved");
@@ -92,7 +92,8 @@ test("ages and description can be corrected until the book is approved, and only
   await admin("/api/admin/catalogue");
   await decide("zog", "approved");
   assert.equal((await send("/api/works")).body[0].ageMin, 4, "the correction is kept and delivered");
-  assert.equal((await fix({ ageMin: 5 })).status, 404);
+  assert.equal((await fix({ ageMin: 5 })).body.ageMin, 5);
+  assert.equal((await send("/api/works")).body[0].ageMin, 5, "also once approved");
   assert.equal((await admin("/api/admin/catalogue/nope/status", "PUT", { status: "approved" })).status, 404);
   assert.equal((await admin("/api/admin/catalogue/zog/status", "PUT", { status: "x" })).body.code, "invalid");
   for (const [path, method] of [["", "GET"], ["/zog", "PATCH"], ["/zog/status", "PUT"]]) {
@@ -129,36 +130,106 @@ test("many are approved in one request, and only those still waiting", async () 
   assert.equal((await a.send("/api/admin/catalogue/approve", "POST", { ids: ["zog"] })).status, 401);
 });
 
-test("many books arrive over several requests, each of them once", async () => {
-  const { family, admin, db } = await start(many(200));
-  const { send } = await family();
-  await send("/api/works", "POST", { author: "Autora 3", edition: { title: "Libro 3", language: "es" } });
-  await admin("/api/admin/catalogue/approve", "POST", { ids: many(200).map((b) => b.id) });
-  const counts: number[] = [];
-  for (let i = 0; i < 5; i++) counts.push((await send("/api/works")).body.length);
-  assert.ok(counts[0] < 100 && counts[0] < counts[1], `${counts}`);
-  assert.equal(counts[4], 200);
-  assert.equal(new Set(await titles(send)).size, 200);
-  assert.equal(await db.prepare("SELECT count(*) AS n FROM editions").first("n"), 200);
-  assert.equal((await send("/api/session")).body.family.behind, false);
+const child = { nickname: "Leo", birthYear: 2020, languages: { es: { exposure: "dominant", reading: "starting" }, en: { exposure: "regular", reading: "notYet" } } };
+
+test("approved books are there at once, and nothing is written for a family until it uses one", async () => {
+  const { family, admin, db } = await start(many(300));
+  const { send } = await family("A", true);
+  const count = async (table: string) => (await db.prepare(`SELECT count(*) AS n FROM ${table}`).first<{ n: number }>())!.n;
+  assert.equal((await send("/api/works")).body.length, 28);
+  await admin("/api/admin/catalogue/approve", "POST", { ids: many(300).map((b) => b.id) });
+  const all = (await send("/api/works")).body;
+  assert.equal(all.length, 328);
+  assert.equal(new Set(all.map((w: any) => w.id)).size, 328);
+  assert.deepEqual([await count("works"), await count("editions")], [0, 0]);
+
+  const book = all.find((w: any) => w.editions[0].title === "Libro 7");
+  assert.deepEqual((await send(`/api/works/${book.id}`)).body, book);
+  const kid = (await send("/api/children", "POST", child)).body;
+  const said = await Promise.all([{ saved: true }, { rating: "loved" }].map((p) => send(`/api/children/${kid.id}/feedback/${book.id}`, "PUT", p)));
+  assert.deepEqual(said.map((r) => r.status), [200, 200]);
+  assert.deepEqual([await count("works"), await count("editions")], [1, book.editions.length]);
+  assert.deepEqual((await send(`/api/works/${book.id}`)).body, book, "the same book, with the same ids");
+  assert.equal((await send("/api/works")).body.length, 328);
 });
 
-test("a delivery that fails does not get in the way, and is completed later", async () => {
-  const { family, admin, db } = await start(many(100));
+test("every way of writing about a shared book gives the family its own, and only that family", async () => {
+  const { family, decide } = await start();
+  const [a, b] = [await family("A"), await family("B")];
+  await decide("zog", "approved");
+  const zog = async (send: typeof a.send) => (await send("/api/works")).body[0];
+  const mine = await zog(a.send);
+  const [es] = mine.editions;
+  assert.equal((await a.send(`/api/works/${mine.id}/editions/${es.id}`, "PATCH", { owned: true })).status, 200);
+  assert.deepEqual([(await zog(a.send)).editions[0].owned, (await zog(b.send)).editions[0].owned], [true, false]);
+  const theirs = await zog(b.send);
+  assert.equal((await b.send(`/api/works/${theirs.id}`, "PATCH", { notes: "Nuestra" })).status, 200);
+  assert.deepEqual([(await zog(a.send)).notes, (await zog(b.send)).notes], [null, "Nuestra"]);
+  assert.equal((await b.send(`/api/works/${mine.id}`)).status, 404, "another family's id is no book");
+  assert.equal((await b.send(`/api/works/${mine.id}`, "PATCH", { notes: "x" })).status, 404);
+  const added = await a.send(`/api/works/${mine.id}/editions`, "POST", { title: "Zog otra", language: "en" });
+  assert.equal(added.body.editions.length, 3);
+});
+
+test("an edition taken away, or a book removed, stays that way", async () => {
+  const { family, decide } = await start();
   const { send } = await family();
-  await admin("/api/admin/catalogue/approve", "POST", { ids: many(100).map((b) => b.id) });
-  // The books are written but the note that they were is not, as when a limit is reached halfway.
-  await db.prepare("CREATE TRIGGER full BEFORE UPDATE OF catalogue_seen ON families BEGIN SELECT raise(ABORT, 'limit'); END").run();
-  const some = (await send("/api/works")).body.length;
-  assert.ok(some > 0 && some < 100);
-  assert.equal((await send("/api/works")).body.length, some);
-  await db.prepare("DROP TRIGGER full").run();
-  await db.prepare("CREATE TRIGGER full BEFORE INSERT ON editions BEGIN SELECT raise(ABORT, 'limit'); END").run();
-  await send("/api/works");
-  assert.equal((await send("/api/works")).status, 200);
-  assert.equal(await db.prepare("SELECT count(*) AS n FROM works").first("n"), some, "never a book without its editions");
-  await db.prepare("DROP TRIGGER full").run();
-  await send("/api/works");
-  assert.equal(new Set(await titles(send)).size, 100);
-  assert.equal(await db.prepare("SELECT count(*) AS n FROM editions").first("n"), 100);
+  await decide("zog", "approved");
+  const [work] = (await send("/api/works")).body;
+  assert.equal((await send(`/api/works/${work.id}/editions/${work.editions[1].id}`, "DELETE")).status, 200);
+  assert.equal((await send("/api/works")).body[0].editions.length, 1);
+  assert.equal((await send(`/api/works/${work.id}`, "DELETE")).status, 204);
+  assert.deepEqual(await titles(send), []);
+  assert.equal((await send(`/api/works/${work.id}`)).status, 404);
+});
+
+test("a shared favourite and the day's books are kept as the family's own", async () => {
+  const { family, admin, db } = await start(many(40));
+  const { send } = await family();
+  await admin("/api/admin/catalogue/approve", "POST", { ids: many(40).map((b) => b.id) });
+  const [first] = (await send("/api/works")).body;
+  const kid = (await send("/api/children", "POST", { ...child, favouriteWorkIds: [first.id] })).body;
+  assert.deepEqual(kid.favouriteWorkIds, [first.id]);
+  const dealt = (await send(`/api/children/${kid.id}/today`)).body;
+  assert.ok(dealt.length > 0);
+  const kept = (await db.prepare("SELECT id FROM works").all<{ id: string }>()).results.map((r) => r.id).sort();
+  assert.deepEqual(kept, [...new Set([first.id, ...dealt.map((d: any) => d.workId)])].sort());
+  assert.deepEqual((await send(`/api/children/${kid.id}/today`)).body.map((d: any) => d.workId), dealt.map((d: any) => d.workId));
+  assert.equal((await send("/api/works")).body.length, 40);
+});
+
+test("the family's own books are listed in their place among the shared ones", async () => {
+  const { family, admin } = await start(many(30));
+  const { send } = await family("A", true);
+  await admin("/api/admin/catalogue/approve", "POST", { ids: many(30).map((b) => b.id) });
+  for (const title of ["Ábaco propio", "Libro 15 bis", "Zzz"]) await send("/api/works", "POST", { edition: { title, language: "es" } });
+  const listed = await titles(send);
+  assert.equal(listed.length, 28 + 30 + 3);
+  assert.deepEqual(listed, [...listed].sort(new Intl.Collator("es").compare));
+});
+
+test("a correction reaches every family's row, except what the family wrote itself", async () => {
+  const { family, admin, decide } = await start();
+  const families = [await family("A"), await family("B"), await family("C"), await family("D")];
+  await admin("/api/admin/catalogue");
+  await decide("matilda", "approved");
+  const [untouched, noted, rewritten, reported] = families;
+  const book = async (f: (typeof families)[number]) => (await f.send("/api/works")).body[0];
+  await noted.send(`/api/works/${(await book(noted)).id}`, "PATCH", { notes: "Regalo de la abuela" });
+  await rewritten.send(`/api/works/${(await book(rewritten)).id}`, "PATCH", { plot: { es: "Lo nuestro.", en: null, source: "parent" } });
+  await reported.send(`/api/works/${(await book(reported)).id}/plot-problem`, "PUT", { problem: "wrong" });
+  const was = await book(reported);
+  const traits = { ...was.dna.traits, intensity: 3 };
+  const fix = (es: string) => admin("/api/admin/catalogue/matilda", "PATCH", { ageMin: 7, ageMax: 11, dna: { ...was.dna, traits }, plot: { ...was.plot, es, problem: undefined } });
+
+  assert.equal((await fix(was.plot.es)).status, 200);
+  assert.equal((await book(reported)).plot.problem, "wrong", "the words are the same, so the report stands");
+  await fix("Corregido.");
+  for (const f of [untouched, noted, reported]) {
+    const now = await book(f);
+    assert.deepEqual([now.ageMin, now.dna.traits.intensity, now.plot.es], [7, 3, "Corregido."]);
+  }
+  assert.equal((await book(noted)).notes, "Regalo de la abuela");
+  assert.equal((await book(reported)).plot.problem ?? null, null);
+  assert.equal((await book(rewritten)).plot.es, "Lo nuestro.");
 });

@@ -11,6 +11,7 @@ import { createAsk, createTranscribe } from "./openai.js";
 import { createLearning } from "./learning.js";
 import { createPlots } from "./plots.js";
 import { createScan } from "./scan.js";
+import { createSharedBooks } from "./shared.js";
 import { createWorkStore } from "./works.js";
 
 /** Everything but DB is set by hand in the Cloudflare dashboard. */
@@ -37,9 +38,10 @@ function build(env: Env) {
       }
     : undefined;
   const ask = openai && createAsk({ ...openai, model: env.OPENAI_MODEL || undefined });
+  const shared = createSharedBooks(db);
   return createApp({
     accounts: createAccounts(db),
-    stores: (familyId) => ({ works: createWorkStore(db, familyId), children: createChildStore(db, familyId) }),
+    stores: (familyId) => ({ works: createWorkStore(db, familyId, shared), children: createChildStore(db, familyId) }),
     catalogue: createCatalogue(db),
     gifts: createGifts(db),
     learning: createLearning(db),
@@ -51,7 +53,7 @@ function build(env: Env) {
   });
 }
 
-// Kept between requests on the same machine; neither holds anything about a request.
+// Kept between requests on the same machine; neither holds anything about a request or a family.
 let app: ReturnType<typeof build> | undefined;
 let migrated = false;
 
