@@ -380,7 +380,7 @@ button, input[type="range"] { touch-action: manipulation; }
 /* On a phone the card takes the screen down to the menu. */
 @media (max-width: 700px) {
   .deck { margin-bottom: 24px; }
-  .deck .deck-stack { min-height: 440px; height: calc(100dvh - var(--tabs) - 90px - env(safe-area-inset-top)); }
+  .deck .deck-stack { min-height: max(440px, calc(100dvh - var(--tabs) - 90px - env(safe-area-inset-top))); }
   .deck .deck-card .art { min-height: 56px; }
   .deck .deck-card { padding-left: 14px; padding-right: 14px; }
   .deck .deck-card h2 { font-size: 1.18rem; }
