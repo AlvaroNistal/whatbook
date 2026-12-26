@@ -144,6 +144,8 @@ const es = {
   },
   deck: {
     title: (name: string) => `Para ${name}, hoy`,
+    today: "Para hoy",
+    ai: "IA",
     progress: (n: number, total: number) => `${n} de ${total} vistos`,
     no: "Este no",
     dismissed: "No os lo volveremos a proponer.",
@@ -153,7 +155,7 @@ const es = {
     view: "Cómo ver los libros",
     cards: "Tarjetas",
     list: "Lista",
-    listTitle: (name: string) => `Libros para ${name}`,
+    listTitle: "Recomendaciones",
   },
   ratings: { loved: "Le encantó", liked: "Le gustó", ok: "Sin más", notForUs: "No es para nosotros" } as Record<Rating, string>,
   shortReasons: {
@@ -816,6 +818,8 @@ const en: typeof es = {
   },
   deck: {
     title: (name) => `For ${name}, today`,
+    today: "For today",
+    ai: "AI",
     progress: (n, total) => `${n} of ${total} seen`,
     no: "Not this one",
     dismissed: "We won’t suggest it again.",
@@ -825,7 +829,7 @@ const en: typeof es = {
     view: "How to see the books",
     cards: "Cards",
     list: "List",
-    listTitle: (name) => `Books for ${name}`,
+    listTitle: "Recommendations",
   },
   ratings: { loved: "Loved it", liked: "Liked it", ok: "Just okay", notForUs: "Not for us" },
   shortReasons: {

@@ -197,21 +197,24 @@ export function Discover() {
   return (
     <>
       {!childId && <h1>{t.discover.title}</h1>}
-      <div className="chips slide who" role="group" aria-label={t.discover.for}>
-        {children.map((c) => (
-          <button key={c.id} aria-pressed={childId === c.id} onClick={() => choose(c.id)}><i aria-hidden="true">{c.nickname[0].toUpperCase()}</i>{c.nickname}</button>
-        ))}
-        {children.length > 1 && (
-          <button aria-pressed={childId === null} onClick={() => choose("juntos")}>{t.discover.together}</button>
-        )}
+      <div className="who-row">
+        <div className="chips slide who" role="group" aria-label={t.discover.for}>
+          {children.map((c) => (
+            <button key={c.id} aria-pressed={childId === c.id} onClick={() => choose(c.id)}><i aria-hidden="true">{c.nickname[0].toUpperCase()}</i>{c.nickname}</button>
+          ))}
+          {children.length > 1 && (
+            <button aria-pressed={childId === null} onClick={() => choose("juntos")}>{t.discover.together}</button>
+          )}
+        </div>
+        {!asList && views}
       </div>
       {errorLine}
-      {childId && asList && <div className="deck-head"><h1>{t.deck.listTitle(nameOf(childId))}</h1>{views}</div>}
+      {childId && asList && <div className="deck-head"><h1>{t.deck.listTitle}</h1>{views}</div>}
       {!asList && !deck && !unreachable && <Loading />}
       {childId && deck && !asList && (
         <Deck key={childId} childId={childId} name={nameOf(childId)} works={workById} items={deck}
           reason={(item) => shortReason(item.because[0].reasons[0], t, locale, titleOf)}
-          views={views} onMore={() => show("lista")} more={more}
+          onMore={() => show("lista")} more={more}
           opened={(answers) => opened && suggestion(deck.find((i) => i.workId === opened && !i.decided && i === deck.find((d) => !d.decided)), answers)} />
       )}
       {saved.length > 0 && (

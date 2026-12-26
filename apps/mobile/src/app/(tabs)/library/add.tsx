@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
 import { Pressable, TextInput, View } from "react-native";
-import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
+import { Stack, useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
 import { LANGUAGES, MAX_PHOTOS } from "@whatbook/shared";
 import { needsTitle, ready, type Row } from "@whatbook/shared/src/adding";
 import { ApiError } from "@whatbook/shared/src/client";
@@ -54,6 +54,7 @@ export default function Add() {
   const added = rows.filter((r) => r.added).length;
   return (
     <Page>
+      <Stack.Screen options={{ title: t.add.title }} />
       <Button primary icon={{ ios: "barcode.viewfinder", android: "barcode_scanner", web: "barcode_scanner" }} label={t.add.open} onPress={open} disabled={busy !== null} />
       {canChoose(canRead) && <Button icon={{ ios: "photo.on.rectangle", android: "photo_library", web: "photo_library" }} label={busy === "reading" ? t.add.reading : t.phone.choose} onPress={choose} disabled={busy !== null} />}
       <Text kind="muted">{canRead ? t.phone.hint : t.add.hintBarcode}</Text>
@@ -69,7 +70,7 @@ export default function Add() {
           {added > 0 && !count ? (
             <>
               <Text accessibilityLiveRegion="polite">{t.add.done(added)}</Text>
-              <Button label={t.goToLibrary} onPress={() => router.navigate("/library")} />
+              <Button label={t.goToLibrary} onPress={() => router.dismissTo("/library")} />
             </>
           ) : rows.some((r) => !r.owned) && (
             <Button primary busy={busy === "saving"} label={busy === "saving" ? t.form.saving : t.add.submit(count)} onPress={() => void adding.save()} disabled={busy !== null || looking || !count} />

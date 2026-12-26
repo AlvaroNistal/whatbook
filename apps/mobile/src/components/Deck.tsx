@@ -1,12 +1,14 @@
 import { useEffect, useImperativeHandle, useRef, useState, type ReactNode, type Ref } from "react";
-import { Pressable, StyleSheet, useWindowDimensions, View } from "react-native";
+import { Pressable, StyleSheet, Text as Plain, useWindowDimensions, View } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import * as Haptics from "expo-haptics";
 import { GestureDetector, usePanGesture } from "react-native-gesture-handler";
 import Animated, { interpolate, useAnimatedStyle, useReducedMotion, useSharedValue, withSpring, withTiming } from "react-native-reanimated";
 import { scheduleOnRN } from "react-native-worklets";
-import { RATINGS, type Child, type DeckItem, type DismissReason, type Edition, type FeedbackPatch, type Rating, type Recommendation, type Work } from "@whatbook/shared";
+import { RATINGS, plotIn, type Child, type DeckItem, type DismissReason, type Edition, type FeedbackPatch, type Rating, type Recommendation, type Work } from "@whatbook/shared";
 import { toApiError, type ApiError } from "@whatbook/shared/src/client";
 import { api } from "../api";
+import { aiNote } from "@whatbook/shared/src/phrases";
 import { useApp } from "../session";
 import { color, shadow } from "../theme";
 import { Cover } from "./Cover";
@@ -17,6 +19,7 @@ import type { Answer } from "./Recommendations";
 import { Suggestion } from "./Suggestion";
 import { Why } from "./Why";
 import { Button, ErrorNote, Icon, Text } from "./ui";
+import { Flag } from "./Flag";
 
 type Way = "want" | "no" | "known";
 interface Decision { item: DeckItem; text: string; undo: () => Promise<unknown> }
@@ -26,22 +29,27 @@ const FLICK = 800;
 const FLY_MS = 220;
 
 /** Today's five books, one at a time: swipe, or use the buttons. */
-export function Deck({ childId, name, items, works, child, reason, views, onMore, onAnswer, undo }: {
+export function Deck({ childId, name, items, works, child, reason, onMore, onAnswer, undo }: {
   childId: string;
   name: string;
   items: DeckItem[];
   works: Map<string, Work>;
   child: Child;
   reason: (item: Recommendation) => string;
-  /** The switch between cards and list. */
-  views: ReactNode;
   onMore: () => void;
   /** The last answer, to offer undoing it, or null when it could not be saved. */
   onAnswer: (answer: Answer | null) => void;
   /** Where that is offered. */
   undo: ReactNode;
 }) {
-  const { t } = useApp();
+  const { t, locale } = useApp();
+  /** The cover gives way on a shorter phone, so that the answers stay in sight. */
+  const { height } = useWindowDimensions();
+  const insets = useSafeAreaInsets();
+  /** The card takes the screen: what is left under the header and the names, down to the tabs. */
+  const tall = Math.round(Math.max(470, height - insets.top - insets.bottom - 190));
+  /** And the cover takes what the words and the answers leave. */
+  const coverWidth = Math.round(Math.max(80, Math.min(230, (tall - 444) / 1.25)));
   /** The book whose card has been opened up. */
   const [opened, setOpened] = useState<string | null>(null);
   const still = useReducedMotion();
@@ -125,11 +133,15 @@ export function Deck({ childId, name, items, works, child, reason, views, onMore
     const { work, edition } = find(item);
     return (
       <Pressable style={styles.content} accessibilityRole="button" accessibilityHint={t.suggestion.open(edition.title)} onPress={() => !leaving.current && Date.now() - dragged.current > 250 && setOpened(work.id)}>
-        <Cover edition={edition} author={work.author} width={148} />
+        <Cover edition={edition} author={work.author} width={coverWidth} />
         <Text kind="heading" accessibilityRole="text" accessibilityLanguage={edition.language} style={styles.centre}>{edition.title}</Text>
-        <Text kind="muted" style={styles.centre}>{[work.author, t.bookLanguage[edition.language]].filter(Boolean).join(" · ")}</Text>
+        <View style={styles.byline}>
+          {work.author && <Text kind="muted" style={{ flexShrink: 1 }}>{work.author}</Text>}
+          <Flag language={edition.language} label={t.bookLanguage[edition.language]} />
+          {aiNote(work, t) && <View accessible accessibilityLabel={aiNote(work, t)!} style={styles.ai}><Text kind="small">{t.deck.ai}</Text></View>}
+        </View>
         <Why centred>{reason(item)}</Why>
-        {work.dna && <DnaLine dna={work.dna} />}
+        {work.dna ? <DnaLine dna={work.dna} plot={plotIn(work, locale)} /> : work.plot && <Text numberOfLines={3} style={styles.centre}>{plotIn(work, locale)!.text}</Text>}
       </Pressable>
     );
   };
@@ -148,16 +160,10 @@ export function Deck({ childId, name, items, works, child, reason, views, onMore
   return (
     <View style={{ gap: 14 }}>
       {undo}
-      <View style={styles.head}>
-        <View style={{ flex: 1, gap: 6 }}>
-          <Text kind="title">{t.deck.title(name)}</Text>
-          <View accessible accessibilityLabel={t.deck.progress(count, items.length)} style={{ flexDirection: "row", gap: 5 }}>
-            {items.map((i, n) => <View key={i.workId} style={[styles.dot, n < count && { backgroundColor: color.accent }]} />)}
-          </View>
+      <View style={{ height: tall }}>
+        <View pointerEvents="none" accessible accessibilityLabel={t.deck.progress(count, items.length)} style={styles.dots}>
+          {items.map((i, n) => <View key={i.workId} style={[styles.dot, n < count && { backgroundColor: color.accent }]} />)}
         </View>
-        {views}
-      </View>
-      <View>
         {/* Each keeps its place when the one above it leaves, so nothing jumps. */}
         {next && <SwipeCard key={next.workId} top={false} open={false}>{content(next)}</SwipeCard>}
         {current ? (
@@ -170,14 +176,20 @@ export function Deck({ childId, name, items, works, child, reason, views, onMore
             <Button label={t.deck.more} onPress={onMore} />
           </View>
         )}
+        {current && (
+          <View style={styles.answers}>
+            <View style={{ flexDirection: "row", gap: 12 }}>
+              <Button style={{ flex: 1 }} label={t.deck.no} icon={{ ios: "xmark", android: "close", web: "close" }} onPress={refuse} />
+              <Button primary style={{ flex: 1 }} label={t.discover.save} icon={{ ios: "bookmark", android: "bookmark", web: "bookmark" }} onPress={want} />
+            </View>
+            {/* The third answer is quieter. */}
+            <Pressable accessibilityRole="button" accessibilityLabel={t.discover.known} onPress={ask} style={({ pressed }) => [styles.known, pressed && { opacity: 0.6 }]}>
+              <Icon name={{ ios: "checkmark", android: "check", web: "check" }} size={16} tint={color.muted} />
+              <Text kind="muted" style={{ textDecorationLine: "underline" }}>{t.discover.known}</Text>
+            </Pressable>
+          </View>
+        )}
       </View>
-      {current && (
-        <View style={{ flexDirection: "row", gap: 8 }}>
-          <Button column style={{ flex: 1 }} label={t.deck.no} icon={{ ios: "xmark", android: "close", web: "close" }} onPress={refuse} />
-          <Button column style={{ flex: 1 }} label={t.discover.known} icon={{ ios: "checkmark", android: "check", web: "check" }} onPress={ask} />
-          <Button column primary style={{ flex: 1 }} label={t.discover.save} icon={{ ios: "bookmark", android: "bookmark", web: "bookmark" }} onPress={want} />
-        </View>
-      )}
       {current && current.workId === opened && current.because.length > 0 && (
         <Suggestion item={current} works={[...works.values()]} readers={[child]} onClose={() => setOpened(null)} onWant={want} onRefuse={refuse} onKnow={ask} />
       )}
@@ -259,13 +271,17 @@ export const whyNot = ({ work, edition }: { work: Work; edition: Edition }): Dis
 ];
 
 const styles = StyleSheet.create({
-  head: { flexDirection: "row", alignItems: "center", gap: 12 },
+  dots: { position: "absolute", zIndex: 3, top: 12, left: 0, right: 0, flexDirection: "row", justifyContent: "center", gap: 5 },
+  answers: { position: "absolute", zIndex: 2, left: 14, right: 14, bottom: 8, gap: 4 },
+  byline: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8 },
+  ai: { borderWidth: 1, borderColor: color.line, borderRadius: 999, paddingHorizontal: 6 },
   dot: { width: 9, height: 9, borderRadius: 5, backgroundColor: color.line },
   card: { backgroundColor: color.card, borderRadius: 30, ...shadow },
-  front: { zIndex: 1 },
+  front: { zIndex: 1, flex: 1 },
   behind: { ...StyleSheet.absoluteFill, overflow: "hidden" },
-  content: { minHeight: 420, padding: 20, gap: 8, alignItems: "center", justifyContent: "center" },
+  content: { flex: 1, paddingHorizontal: 16, paddingTop: 30, paddingBottom: 116, gap: 6, alignItems: "center", justifyContent: "center" },
   centre: { textAlign: "center" },
+  known: { alignSelf: "center", flexDirection: "row", alignItems: "center", gap: 6, minHeight: 44, paddingHorizontal: 16 },
   stamp: { position: "absolute", top: 24, borderWidth: 3, borderRadius: 12, paddingHorizontal: 12, paddingVertical: 3, backgroundColor: "#fff" },
   end: { minHeight: 300, alignItems: "center", justifyContent: "center", gap: 8 },
 });
