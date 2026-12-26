@@ -112,8 +112,8 @@ function Shell() {
   ] as const;
   // Creating a profile or editing a book is one task from start to finish, with its own way out.
   const tabs = inside && pathname !== "/familia/nuevo" && !/^\/biblioteca\/[^/]+\/./.test(pathname);
-  // The public page has its own header and look.
-  const landing = !OPEN.test(pathname) && !session?.family && (!!session || !wasMember());
+  // The public page has its own header and look. Families, who find the app at "/", can see and share it at "/landing".
+  const landing = /^\/landing\/?$/.test(pathname) || (!OPEN.test(pathname) && !session?.family && (!!session || !wasMember()));
   useEffect(() => {
     if (!landing) document.title = "Cuentiboo";
   }, [landing]);

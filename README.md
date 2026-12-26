@@ -63,7 +63,7 @@ In GitHub, under Actions:
 ## Public page and waiting list
 
 Whoever visits without an account sees `apps/web/src/pages/Landing.tsx` (styles and drawings in `apps/web/src/landing`, texts under `landing` in `messages.ts`).
-Its books are drawn for the page and are not real ones. `/?lang=en` opens it in English.
+Its books are drawn for the page and are not real ones. `/?lang=en` opens it in English, and `/landing` shows it even to a family that is logged in.
 
 - `POST /api/waitlist` keeps the email, the language and the date in the `waitlist` table, and nothing else. It gives the same answer to an address that was already there.
 - It is off until `CONTACT_NAME` and `CONTACT_EMAIL` are set, and takes five sign-ups a minute from one address (`ratelimits` in `wrangler.jsonc`).
