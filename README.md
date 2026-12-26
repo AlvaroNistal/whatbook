@@ -56,9 +56,20 @@ In GitHub, under Actions:
 - A family gets in with a private link, exchanged for a cookie that lasts 180 days. Only hashes of links and sessions are stored.
 - Every query in `works.ts` and `children.ts` names the family; `accounts.test.ts` checks that one family cannot reach another's data.
 - Nothing is saved about a family's children or books until a parent accepts. Raise `CONSENT_VERSION` when the privacy text changes in substance.
-- Parents can download or delete everything under Familia. `/admin` shows only names, dates and whether they accepted.
+- Parents can download or delete everything under Familia. `/admin` shows only names, dates and whether they accepted, and the waiting list.
 - D1 keeps automatic backups for 7 days on the free plan. The privacy text says so; change it if the plan changes.
 - The privacy text has not been reviewed by a professional.
+
+## Public page and waiting list
+
+Whoever visits without an account sees `apps/web/src/pages/Landing.tsx` (styles and drawings in `apps/web/src/landing`, texts under `landing` in `messages.ts`).
+Its books are drawn for the page and are not real ones. `/?lang=en` opens it in English.
+
+- `POST /api/waitlist` keeps the email, the language and the date in the `waitlist` table, and nothing else. It gives the same answer to an address that was already there.
+- It is off until `CONTACT_NAME` and `CONTACT_EMAIL` are set, and takes five sign-ups a minute from one address (`ratelimits` in `wrangler.jsonc`).
+- `/admin`, under Lista de espera, lists the emails, copies them and removes whoever asks. Nothing is sent automatically, not even a confirmation.
+- The site's address, for sharing and search engines, is `VITE_SITE_URL` in `apps/web/vite.config.ts`: change it with the domain.
+- Search engines are still told to stay away. To be found, remove `noindex` from `apps/web/index.html` and `apps/web/public/_headers`.
 
 ## Product decisions
 
@@ -134,9 +145,10 @@ or `AMAZON_APP_TAG` (phone, which Amazon approves separately) is set in `package
 
 ## API
 
-Everything except `/api/health`, `/api/session` and `/api/admin` needs a logged-in family that has accepted.
+Everything except `/api/health`, `/api/session`, `/api/waitlist` and `/api/admin` needs a logged-in family that has accepted.
 
 - `GET|POST|DELETE /api/session`, `POST /api/consent`, `GET /api/export`, `DELETE /api/family`
+- `POST /api/waitlist`, `GET /api/admin/waitlist`, `DELETE /api/admin/waitlist/:email`
 - `GET|POST /api/admin/families`, `POST /api/admin/families/:id/link`, `DELETE /api/admin/families/:id`
 - `GET /api/lookup?q=` ISBN or title search in Open Library, then Google Books (also asked when a typo leaves no good match); results are re-ranked, because catalogues contain spin-offs, missing authors and wrong languages
 - `GET /api/works?q=` search by title, ISBN, author or illustrator, ignoring accents

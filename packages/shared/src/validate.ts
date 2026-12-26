@@ -1,4 +1,4 @@
-export type ErrorCode = "required" | "invalid" | "tooLong" | "age" | "ageOrder" | "isbn" | "notFound" | "lastEdition" | "lookup" | "aiOff" | "aiLimit" | "aiUnknown" | "photo" | "audio" | "noSpeech" | "login" | "link" | "consent" | "admin" | "setup";
+export type ErrorCode = "required" | "invalid" | "tooLong" | "age" | "ageOrder" | "isbn" | "notFound" | "lastEdition" | "lookup" | "aiOff" | "aiLimit" | "aiUnknown" | "photo" | "audio" | "noSpeech" | "login" | "link" | "consent" | "admin" | "setup" | "email" | "tooMany";
 
 /** Carries a code and field so each client can show the message in its own language. */
 export class ValidationError extends Error {
@@ -21,6 +21,14 @@ export function optionalText(value: unknown, field: string, max = 200): string |
   const trimmed = value.trim();
   if (trimmed.length > max) throw new ValidationError("tooLong", field);
   return trimmed === "" ? null : trimmed;
+}
+
+/** Only catches slips: whether the address exists is known when something is sent to it. */
+export function parseEmail(value: unknown): string {
+  const email = optionalText(value, "email", 254)?.toLowerCase();
+  if (!email) throw new ValidationError("required", "email");
+  if (!/^[^\s@<>()[\],;:"\\]{1,64}@(?:[\p{L}\d](?:[\p{L}\d-]*[\p{L}\d])?\.)+\p{L}{2,}$/u.test(email) || email.includes("..") || /^\.|\.@/.test(email)) throw new ValidationError("email", "email");
+  return email;
 }
 
 export function optionalAge(value: unknown, field: string): number | null {

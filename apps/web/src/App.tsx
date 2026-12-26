@@ -4,7 +4,7 @@ import { BrowserRouter, Link, Navigate, NavLink, Route, Routes, useLocation, use
 import { I18nProvider, useI18n } from "./i18n";
 import { Crash } from "./components/Crash";
 import { LanguageSwitch } from "./components/Settings";
-import { SessionProvider, useSession } from "./session";
+import { SessionProvider, useSession, wasMember } from "./session";
 import { Consent, Enter, Privacy } from "./pages/Access";
 import { Admin } from "./pages/Admin";
 import { BookPage } from "./pages/BookPage";
@@ -15,7 +15,7 @@ import { ChildPage, Family, NewChild } from "./pages/Family";
 import { GiftPage } from "./pages/GiftPage";
 import { Library } from "./pages/Library";
 import { AddBooks } from "./pages/AddBooks";
-import { Welcome } from "./pages/Welcome";
+import { Landing } from "./pages/Landing";
 import "@fontsource-variable/fraunces";
 import "@fontsource-variable/inter";
 import "./styles.css";
@@ -76,6 +76,9 @@ function useScroll() {
   }, [key, pathname]);
 }
 
+/** Pages anyone can open, whether or not they have an account. */
+const OPEN = /^\/(entrar|lista|privacidad|admin)\/?$/;
+
 function Shell() {
   const { t } = useI18n();
   const { pathname, search } = useLocation();
@@ -111,6 +114,12 @@ function Shell() {
   const tabs = inside && pathname !== "/familia/nuevo" && !/^\/biblioteca\/[^/]+\/./.test(pathname);
   // The camera is for adding books, so on a phone it comes with the library.
   const adding = tabs && (pathname === "/biblioteca" || pathname === "/biblioteca/nuevo");
+  // The public page has its own header and look.
+  const landing = !OPEN.test(pathname) && !session?.family && (!!session || !wasMember());
+  useEffect(() => {
+    if (!landing) document.title = "Cuentiboo";
+  }, [landing]);
+  if (landing) return <Crash><Landing /></Crash>;
   return (
     <div className={`app${inside ? " inside" : ""}${tabs ? " tabs" : ""}${adding ? " adding" : ""}`}>
       <header className="top">
@@ -139,7 +148,6 @@ function Shell() {
           <Route path="*" element={
             error ? <><p className="error" role="alert">{t.errors[error.code]}</p><button onClick={refresh}>{t.retry}</button></>
               : !session ? <p className="muted">{t.loading}</p>
-              : !session.family ? <Welcome />
               : !inside ? <Consent />
               : <Pages />
           } />

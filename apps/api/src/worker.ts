@@ -13,11 +13,14 @@ import { createLearning } from "./learning.js";
 import { createPlots } from "./plots.js";
 import { createScan } from "./scan.js";
 import { createSharedBooks } from "./shared.js";
+import { createWaitlist } from "./waitlist.js";
 import { createWorkStore } from "./works.js";
 
 /** Everything but DB is set by hand in the Cloudflare dashboard. */
 interface Env {
   DB: import("./db.js").Database;
+  /** Counts sign-ups to the waiting list by address, for a minute, without storing it. See wrangler.jsonc. */
+  SIGNUPS?: import("@cloudflare/workers-types").RateLimit;
   ADMIN_KEY?: string;
   CONTACT_NAME?: string;
   CONTACT_EMAIL?: string;
@@ -48,6 +51,8 @@ function build(env: Env) {
     faults: createFaults(db),
     learning: createLearning(db),
     plots: createPlots(db, ask),
+    waitlist: createWaitlist(db),
+    mayJoin: env.SIGNUPS && (async (key) => (await env.SIGNUPS!.limit({ key })).success),
     lookup: createLookup({ googleKey: env.GOOGLE_BOOKS_API_KEY }),
     ai: ask && { describe: createDescribe(db, ask), scan: createScan(ask), listen: createListen(ask, createTranscribe(openai)) },
     adminKey: env.ADMIN_KEY,

@@ -11,6 +11,7 @@ import { migrate, type Database } from "./db.js";
 import { createLearning } from "./learning.js";
 import { createPlots } from "./plots.js";
 import { createSharedBooks } from "./shared.js";
+import { createWaitlist } from "./waitlist.js";
 import { createWorkStore } from "./works.js";
 
 const names = Array.from({ length: 30 }, (_, i) => `DB${i}`);
@@ -47,6 +48,7 @@ export async function setup(extra: Extra = {}) {
     faults: createFaults(db),
     learning: createLearning(db),
     plots: createPlots(db),
+    waitlist: createWaitlist(db),
     lookup: async () => [],
     adminKey: ADMIN_KEY,
     contact: { name: "Prueba", email: "prueba@example.com" },

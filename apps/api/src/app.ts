@@ -2,7 +2,7 @@ import { Hono, type Context } from "hono";
 import { bodyLimit } from "hono/body-limit";
 import { deleteCookie, getCookie, setCookie } from "hono/cookie";
 import {
-  bestMatch, buildDeck, buildFeed, buildTogether, oneOf, optionalText, primaryEdition, titleWords, parseChildInput, parseEditionInput, parseFeedbackPatch, parseNewWorkInput, parsePlot, PLOT_PROBLEMS,
+  bestMatch, LANGUAGES, buildDeck, buildFeed, buildTogether, oneOf, optionalText, primaryEdition, titleWords, parseChildInput, parseEditionInput, parseFeedbackPatch, parseEmail, parseNewWorkInput, parsePlot, PLOT_PROBLEMS,
   parseWorkInput, record, textList, ValidationError, type BookMatch, type ErrorCode,
 } from "@whatbook/shared";
 import { hash, SESSION_DAYS, type Accounts, type Family } from "./accounts.js";
@@ -18,6 +18,7 @@ import type { Learning } from "./learning.js";
 import type { Plots } from "./plots.js";
 import type { Scan } from "./scan.js";
 import { starterBooks } from "./seed.js";
+import type { Waitlist } from "./waitlist.js";
 import type { WorkStore } from "./works.js";
 
 export interface Services {
@@ -31,6 +32,9 @@ export interface Services {
   faults?: Faults;
   plots: Plots;
   learning: Learning;
+  waitlist: Waitlist;
+  /** Whether this sender may sign up now. Left out where nothing counts, as in the tests. */
+  mayJoin?: (sender: string) => Promise<boolean>;
   lookup: Lookup;
   /** Left out when there is no OpenAI key. */
   ai?: { describe: Describe; scan: Scan; listen: Listen };
@@ -41,7 +45,7 @@ export interface Services {
 }
 
 const STATUS: Partial<Record<ErrorCode, 401 | 403 | 404 | 422 | 429 | 502 | 503>> = {
-  notFound: 404, lookup: 502, aiOff: 503, aiLimit: 429, aiUnknown: 422, login: 401, link: 401, admin: 401, consent: 403, setup: 503,
+  notFound: 404, lookup: 502, aiOff: 503, aiLimit: 429, aiUnknown: 422, login: 401, link: 401, admin: 401, consent: 403, setup: 503, tooMany: 429,
 };
 const COOKIE = "session";
 const MIN_ADMIN_KEY = 16;
@@ -51,7 +55,7 @@ const WITHOUT_CONSENT = ["POST /api/consent", "GET /api/export", "DELETE /api/fa
 
 type Env = { Variables: { family: Family; works: WorkStore; children: ChildStore } };
 
-export function createApp({ accounts, stores, catalogue, gifts, faults, plots, learning, lookup, ai, adminKey, contact }: Services) {
+export function createApp({ accounts, stores, catalogue, gifts, faults, plots, learning, waitlist, mayJoin, lookup, ai, adminKey, contact }: Services) {
   const app = new Hono<Env>();
   type C = Context<Env>;
 
@@ -97,6 +101,17 @@ export function createApp({ accounts, stores, catalogue, gifts, faults, plots, l
     return c.body(null, 204);
   });
 
+  /** The public page's waiting list. Like families, nobody can join until it is known who is responsible for the data. */
+  app.post("/api/waitlist", async (c) => {
+    if (!contact) throw new ValidationError("setup");
+    const body = record(await readJson(c.req.raw));
+    const email = parseEmail(body.email);
+    const language = oneOf(body.language, LANGUAGES, "language");
+    if (mayJoin && !(await mayJoin(c.req.header("CF-Connecting-IP") ?? ""))) throw new ValidationError("tooMany");
+    await waitlist.join(email, language);
+    return c.body(null, 204);
+  });
+
   /** What people with a gift link see: the nickname and the books still wanted, and nothing else about the family. */
   app.get("/api/gift", async (c) => {
     const token = c.req.header("X-Gift-List") ?? "";
@@ -137,6 +152,12 @@ export function createApp({ accounts, stores, catalogue, gifts, faults, plots, l
   });
   app.delete("/api/admin/families/:id", async (c) => {
     if (!(await accounts.remove(c.req.param("id")))) throw new ValidationError("notFound");
+    return c.body(null, 204);
+  });
+
+  app.get("/api/admin/waitlist", async (c) => c.json(await waitlist.list()));
+  app.delete("/api/admin/waitlist/:email", async (c) => {
+    if (!(await waitlist.remove(c.req.param("email")))) throw new ValidationError("notFound");
     return c.body(null, 204);
   });
 

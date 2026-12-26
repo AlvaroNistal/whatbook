@@ -8,6 +8,10 @@ interface Value {
   /** False in the preview, where there is no account to leave or delete. */
   account: boolean;
 }
+const MEMBER_KEY = "whatbook.member";
+/** Whoever has never logged in here sees the public page at once, without waiting for the server. */
+export const wasMember = () => localStorage.getItem(MEMBER_KEY) !== null;
+
 const Context = createContext<Value>(null!);
 export const useSession = () => useContext(Context);
 
@@ -23,7 +27,10 @@ export function SessionProvider({ account, children }: { account: boolean; child
 
   const refresh = useCallback(async () => {
     try {
-      setSession(await api.session());
+      const now = await api.session();
+      if (now.family) localStorage.setItem(MEMBER_KEY, "1");
+      else localStorage.removeItem(MEMBER_KEY);
+      setSession(now);
       setError(null);
     } catch (err) {
       setError(err instanceof ApiError ? err : new ApiError("server"));

@@ -11,6 +11,9 @@ const STORAGE_KEY = "whatbook.locale";
 
 export function I18nProvider({ children }: { children: ReactNode }) {
   const [locale, setLocale] = useState<Language>(() => {
+    // An address can ask for a language, so that the English page can be shared.
+    const asked = new URLSearchParams(window.location.search).get("lang") as Language | null;
+    if (asked && LANGUAGES.includes(asked)) return asked;
     const saved = localStorage.getItem(STORAGE_KEY) as Language | null;
     return saved && LANGUAGES.includes(saved) ? saved : "es";
   });
