@@ -1,30 +1,32 @@
-import { primaryEdition, titleWords, words, type Edition, type Plot, type Work } from "@whatbook/shared";
+import { primaryEdition, titleWords, words, type Plot, type SharedBook, type Work } from "@whatbook/shared";
 import { slug } from "./books.js";
 import type { Database } from "./db.js";
 import { starterBooks } from "./seed.js";
 import type { NewWork } from "./works.js";
 
 /** A book every family can see, kept once. A family gets rows of its own only for the books it does something with. */
-export interface SharedBook {
-  id: string;
+export interface Kept extends SharedBook {
   /** As it is copied to a family that does something with it. */
   input: NewWork;
-  /** Its parts as a family reads them, apart from the ids, which differ for each family. */
-  work: Omit<Work, "id" | "editions">;
-  /** What it is listed under. */
-  title: string;
-  /** In the order they are listed; "n" is the place in "input", which names the edition. */
-  editions: (Omit<Edition, "id" | "workId"> & { n: number })[];
 }
 export interface SharedBooks {
+  /** Changes whenever the books do. */
+  version: string;
   /** By id, in the order they are listed. */
-  all: Map<string, SharedBook>;
+  all: Map<string, Kept>;
   /** Those that are the same book as one with this title and author. */
-  matching(title: string, author: string | null): SharedBook[];
+  matching(title: string, author: string | null): Kept[];
+  /** The list as it is sent to the apps. */
+  json(): string;
 }
 
+/** Raise it when the way a book is sent changes, so that apps do not go on using what they kept. */
+const SHAPE = 1;
+/** A short mark of some text: the books that come with the app change with it, not with the database. */
+const mark = (text: string) => [...text].reduce((h, c) => Math.imul(h ^ c.charCodeAt(0), 16777619) >>> 0, 2166136261).toString(36);
+
 /** The order books are listed in. */
-export const { compare: byTitle } = new Intl.Collator("es");
+const { compare: byTitle } = new Intl.Collator("es");
 
 /** Changes whenever what families share does, so that each server knows when to read it again. */
 export const changed = (db: Database) => db.prepare("UPDATE shared_rev SET n = n + 1");
@@ -32,7 +34,7 @@ export const revision = (db: Database) => db.prepare("SELECT n FROM shared_rev")
 
 const plotKey = (p: Plot) => p.es ?? p.en;
 
-function prepare(id: string, input: NewWork): SharedBook {
+function prepare(id: string, input: NewWork): Kept {
   const { editions, catalogueId: _, ...work } = input;
   const listed = editions.map((e, n) => ({
     n, title: e.title, language: e.language, publisher: e.publisher ?? null, translator: e.translator ?? null,
@@ -55,14 +57,14 @@ export function createSharedBooks(db: Database) {
   // Public facts about books, the same for everyone: safe to keep between requests.
   let kept: { rev: number; books: SharedBooks } | null = null;
 
-  async function read(): Promise<SharedBooks> {
+  async function read(rev: number): Promise<SharedBooks> {
     const [approved, fixes] = await db.batch<{ id: string; data: string; was: string; plot: string }>([
       db.prepare("SELECT id, data FROM catalogue WHERE status = 'approved' ORDER BY seq"),
       db.prepare("SELECT was, plot FROM plot_fixes"),
     ]);
     const better = new Map(fixes.results.map((f) => [f.was, JSON.parse(f.plot) as Plot]));
-    const all = new Map<string, SharedBook>();
-    const titled = new Map<string, { author: string[]; book: SharedBook }[]>();
+    const all = new Map<string, Kept>();
+    const titled = new Map<string, { author: string[]; book: Kept }[]>();
     const matching = (title: string, author: string | null) => {
       const names = words(author ?? "").split(" ");
       return (titled.get(titleWords(title)) ?? [])
@@ -70,7 +72,7 @@ export function createSharedBooks(db: Database) {
         .filter((c) => !author || !c.author.length || c.author.some((w) => names.includes(w)))
         .map((c) => c.book);
     };
-    const add = (book: SharedBook) => {
+    const add = (book: Kept) => {
       // The same book in two lists is shown once.
       if (book.editions.some((e) => matching(e.title, book.work.author).length)) return;
       all.set(book.id, book);
@@ -87,13 +89,17 @@ export function createSharedBooks(db: Database) {
     }
     for (const row of approved.results) add(prepare(row.id, JSON.parse(row.data) as NewWork));
     // Sorted once, here, so that no request has to sort them all.
-    return { all: new Map([...all].sort(([, a], [, b]) => byTitle(a.title, b.title))), matching };
+    const sorted = new Map([...all].sort(([, a], [, b]) => byTitle(a.title, b.title)));
+    const version = `${rev}-${SHAPE}-${mark(JSON.stringify(starterBooks()))}`;
+    let sent: string | null = null;
+    const json = () => (sent ??= JSON.stringify({ version, books: [...sorted.values()].map(({ input: _, ...book }) => book) }));
+    return { version, all: sorted, matching, json };
   }
 
   return {
     /** As they are at this revision. */
     async at(rev: number): Promise<SharedBooks> {
-      if (kept?.rev !== rev) kept = { rev, books: await read() };
+      if (kept?.rev !== rev) kept = { rev, books: await read(rev) };
       return kept.books;
     },
   };

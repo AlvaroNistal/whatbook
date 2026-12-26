@@ -1,3 +1,4 @@
+import { mergeLibrary, type Library, type SharedList } from "./library.js";
 import type { PlotProblem, BookMatch, Edition, EditionInput, NewWorkInput, ScannedBook, Work, WorkInput } from "./index.js";
 import type { Child, ChildInput, HeardProfile } from "./child.js";
 import type { Messages } from "./messages.js";
@@ -57,7 +58,21 @@ const work = (id: string) => `/api/works/${encodeURIComponent(id)}`;
 
 const child = (id: string) => `/api/children/${encodeURIComponent(id)}`;
 
-export const createApi = (request: Request) => ({
+/** The shared books are large and seldom change, so they are fetched once for each version of them. */
+function sharedBooks(request: Request) {
+  let kept: { version: string; list: Promise<SharedList> } | null = null;
+  return (version: string): Promise<SharedList> => {
+    if (kept?.version !== version) {
+      const mine = { version, list: request<SharedList>(`/api/shared/${encodeURIComponent(version)}`) };
+      kept = mine;
+      // A failed attempt is not remembered.
+      mine.list.catch(() => { if (kept === mine) kept = null; });
+    }
+    return kept.list;
+  };
+}
+
+export const createApi = (request: Request, shared = sharedBooks(request)) => ({
   session: () => request<Session>("/api/session"),
   login: (link: string) => request<Session>("/api/session", "POST", { link }),
   /** The phone app gets its session as a token, to keep in the phone's keychain. */
@@ -91,7 +106,13 @@ export const createApi = (request: Request) => ({
   createChild: (input: ChildInput & { id: string }) => request<Child>("/api/children", "POST", input),
   updateChild: (id: string, input: ChildInput) => request<Child>(child(id), "PATCH", input),
   deleteChild: (id: string) => request<void>(child(id), "DELETE"),
-  listWorks: (q: string) => request<Work[]>(`/api/works?q=${encodeURIComponent(q.trim())}`),
+  /** Everything the family sees. A search is answered by the server. */
+  listWorks: async (q: string): Promise<Work[]> => {
+    if (q.trim()) return request<Work[]>(`/api/works?q=${encodeURIComponent(q.trim())}`);
+    const mine = await request<Library>("/api/library");
+    const books = mine.version ? (await shared(mine.version)).books : [];
+    return mergeLibrary(mine.own, books, mine.gone, mine.suffix);
+  },
   getWork: (id: string) => request<Work>(work(id)),
   createWork: (input: NewWorkInput & { id: string }) => request<Work>("/api/works", "POST", input),
   updateWork: (id: string, input: Partial<WorkInput>) => request<Work>(work(id), "PATCH", input),

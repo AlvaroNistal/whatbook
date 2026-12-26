@@ -59,7 +59,7 @@ export function createApp({ accounts, stores, catalogue, gifts, plots, learning,
   });
   app.use("/api/*", async (c, next) => {
     await next();
-    c.header("Cache-Control", "no-store");
+    if (!c.res.headers.get("Cache-Control")) c.header("Cache-Control", "no-store");
   });
 
   const small = bodyLimit({ maxSize: MAX_BODY, onError: () => { throw new ValidationError("tooLong", "body"); } });
@@ -258,6 +258,17 @@ export function createApp({ accounts, stores, catalogue, gifts, plots, learning,
     return c.json(matches.sort((a, b) => known(b) - known(a)));
   });
 
+  /** What the apps ask for each time: only what is the family's own. */
+  app.get("/api/library", async (c) => c.json(await c.var.works.library()));
+  /** The books every family sees. A version never changes, so the browser may keep it. */
+  app.get("/api/shared/:version", async (c) => {
+    const books = await c.var.works.sharedList();
+    if (!books) throw new ValidationError("notFound");
+    return c.body(books.json(), 200, {
+      "Content-Type": "application/json",
+      "Cache-Control": c.req.param("version") === books.version ? "private, max-age=31536000, immutable" : "no-store",
+    });
+  });
   app.get("/api/works", async (c) => c.json(await c.var.works.list(c.req.query("q"))));
   app.post("/api/works", async (c) => {
     const body = await readJson(c.req.raw);

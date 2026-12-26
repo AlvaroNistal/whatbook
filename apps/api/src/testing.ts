@@ -59,7 +59,7 @@ export async function setup(extra: Extra = {}) {
       body: body === undefined ? undefined : JSON.stringify(body),
     });
     const text = await res.text();
-    return { status: res.status, body: (text ? JSON.parse(text) : null) as any, cookie: res.headers.get("Set-Cookie") };
+    return { status: res.status, body: (text ? JSON.parse(text) : null) as any, cookie: res.headers.get("Set-Cookie"), cache: res.headers.get("Cache-Control") };
   };
   const login = async (link: string) => {
     const res = await client()("/api/session", "POST", { link });

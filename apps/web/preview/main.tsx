@@ -57,6 +57,7 @@ const workStore = {
     return copy(w);
   },
   // Each book here is already the sample family's own.
+  library: () => ({ version: "", suffix: "", own: workStore.list(), gone: [] }),
   keep: () => {},
   removed: () => [],
   remove: (i: string) => {

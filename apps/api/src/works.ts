@@ -1,6 +1,6 @@
-import { primaryEdition, searchWorks, type Edition, type EditionInput, type NewWorkInput, type PlotProblem, type Work, type WorkInput } from "@whatbook/shared";
+import { mergeLibrary, searchWorks, sharedAs, type Edition, type EditionInput, type Library, type NewWorkInput, type PlotProblem, type Work, type WorkInput } from "@whatbook/shared";
 import type { Database } from "./db.js";
-import { byTitle, revision, type SharedBook, type SharedStore } from "./shared.js";
+import { revision, type SharedStore } from "./shared.js";
 
 type Row = Record<string, string | number | null>;
 /** A work with all its editions, as added in bulk. */
@@ -50,14 +50,9 @@ export function createWorkStore(db: Database, familyId: string, shared?: SharedS
   // A shared book's id for this family is the same before and after it has a row, and needs nothing stored to be told.
   const suffix = `~${familyId}`;
   const sharedId = (id: string) => (id.endsWith(suffix) ? id.slice(0, -suffix.length) : null);
-  const seen = (book: SharedBook): Work => {
-    const id = book.id + suffix;
-    return { id, ...book.work, editions: book.editions.map(({ n, ...e }) => ({ id: `${id}-${n}`, workId: id, ...e })) };
-  };
-
   const store = {
-    /** Matches any edition's title or ISBN, or the work's author or illustrator. With "own", only what has rows of its own. */
-    async list(query?: string, own = false): Promise<Work[]> {
+    /** What is this family's own: its rows, and which shared books it is not to be shown. */
+    async library(): Promise<Library> {
       const [works, editions, hidden, rev] = await db.batch<Row>([
         db.prepare("SELECT * FROM works WHERE family_id = ?").bind(familyId),
         db.prepare("SELECT e.* FROM works w JOIN editions e ON e.work_id = w.id WHERE w.family_id = ? ORDER BY e.language DESC, e.title").bind(familyId),
@@ -70,25 +65,26 @@ export function createWorkStore(db: Database, familyId: string, shared?: SharedS
         if (list) list.push(e);
         else byWork.set(e.workId, [e]);
       }
-      const title = (w: Work) => primaryEdition(w).title;
-      let all = works.results.filter((r) => byWork.has(r.id as string)).map((r) => toWork(r, byWork.get(r.id as string)!))
-        .sort((a, b) => byTitle(title(a), title(b)));
-      if (shared && !own) {
-        const books = await shared.at(rev.results[0].n as number);
-        // Already here: as a row of this book, as one they added themselves, or removed.
-        const gone = new Set([...hidden.results.map((r) => r.book), ...works.results.map((r) => r.catalogue_id)]);
-        for (const w of all) for (const e of w.editions) for (const b of books.matching(e.title, w.author)) gone.add(b.id);
-        // Both are in order already, so they only need putting together.
-        const merged: Work[] = [];
-        let next = 0;
-        for (const book of books.all.values()) {
-          if (gone.has(book.id)) continue;
-          while (next < all.length && byTitle(title(all[next]), book.title) <= 0) merged.push(all[next++]);
-          merged.push(seen(book));
-        }
-        all = merged.concat(all.slice(next));
-      }
-      return searchWorks(all, query ?? "");
+      const own = works.results.filter((r) => byWork.has(r.id as string)).map((r) => toWork(r, byWork.get(r.id as string)!));
+      if (!shared) return { version: "", suffix, own, gone: [] };
+      const books = await shared.at(rev.results[0].n as number);
+      // Already here: as a row of this book, as one they added themselves, or removed.
+      const gone = new Set([...hidden.results.map((r) => r.book as string), ...works.results.map((r) => r.catalogue_id as string | null)]);
+      for (const w of own) for (const e of w.editions) for (const b of books.matching(e.title, w.author)) gone.add(b.id);
+      return { version: books.version, suffix, own, gone: [...gone].filter((id) => id !== null) };
+    },
+
+    /** The books every family can see, or null where there are none. */
+    async sharedList() {
+      return shared ? shared.at((await revision(db).first<number>("n"))!) : null;
+    },
+
+    /** Matches any edition's title or ISBN, or the work's author or illustrator. With "own", only what has rows of its own. */
+    async list(query?: string, ownOnly = false): Promise<Work[]> {
+      const { version, own, gone } = await store.library();
+      // The same revision the line above read: it is kept.
+      const books = version && !ownOnly ? (await store.sharedList())!.all.values() : [];
+      return searchWorks(mergeLibrary(own, books, gone, suffix), query ?? "");
     },
 
     async get(id: string): Promise<Work | null> {
@@ -102,7 +98,7 @@ export function createWorkStore(db: Database, familyId: string, shared?: SharedS
       const from = sharedId(id);
       if (!shared || !from || hidden.results.length) return null;
       const book = (await shared.at(rev.results[0].n as number)).all.get(from);
-      return book ? seen(book) : null;
+      return book ? sharedAs(book, suffix) : null;
     },
 
     /**
