@@ -4,7 +4,7 @@ import { highlights } from "@whatbook/shared/src/phrases";
 import { useI18n } from "../i18n";
 import { TRAIT_ICONS, TraitBars } from "./TraitBars";
 
-/** The three things that stand out, side by side. */
+/** The three things that stand out, as tags. */
 export function TraitCircles({ dna }: { dna: Pick<BookDna, "traits"> }) {
   const { t } = useI18n();
   const main = highlights(dna);
@@ -12,7 +12,7 @@ export function TraitCircles({ dna }: { dna: Pick<BookDna, "traits"> }) {
     <ul className="circles">
       {main.map((trait) => {
         const Icon = TRAIT_ICONS[trait];
-        return <li key={trait}><i aria-hidden="true"><Icon size={26} strokeWidth={1.75} /></i>{t.traitWords[trait]}</li>;
+        return <li key={trait}><i aria-hidden="true"><Icon size={16} /></i>{t.traitWords[trait]}</li>;
       })}
     </ul>
   );

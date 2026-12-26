@@ -15,6 +15,7 @@ import { Loading } from "../components/Loading";
 import { useDescribe } from "../components/useDescribe";
 import { useFamily } from "../family";
 import { useI18n } from "../i18n";
+import { Flag } from "../components/Flag";
 
 export function BookPage() {
   const { id = "" } = useParams();
@@ -70,8 +71,9 @@ export function BookPage() {
                 <li key={e.id}>
                   <div>
                     <strong lang={e.language}>{e.title}</strong>
-                    <p className="muted">
-                      {[t.bookLanguage[e.language], e.publisher, e.translator && `${t.book.translator}: ${e.translator}`, e.isbn && `ISBN ${e.isbn}`]
+                    <p className="muted byline">
+                      <Flag language={e.language} label={t.bookLanguage[e.language]} />{" "}
+                      {[e.publisher, e.translator && `${t.book.translator}: ${e.translator}`, e.isbn && `ISBN ${e.isbn}`]
                         .filter(Boolean).join(" · ")}
                     </p>
                   </div>

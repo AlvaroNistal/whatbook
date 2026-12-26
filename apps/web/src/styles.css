@@ -385,12 +385,8 @@ button, input[type="range"] { touch-action: manipulation; }
   .deck .deck-card { padding-left: 14px; padding-right: 14px; }
   .deck .deck-card h2 { font-size: 1.18rem; }
   .deck .deck-card p { margin: 4px 0; }
-  .deck .deck-card .circles { margin-top: 6px; }
-  .deck .deck-card .circles i { width: 40px; height: 40px; }
   @media (max-height: 620px) {
     .deck .deck-card .plot { -webkit-line-clamp: 2; line-clamp: 2; }
-    .deck .deck-card .circles i { width: 32px; height: 32px; }
-    .deck .deck-card .circles { margin-top: 2px; }
   }
   .deck-buttons.two { bottom: auto; }
   .who-row .chips.slide { margin: 0 0 0 -16px; }
@@ -608,11 +604,11 @@ html:has(.edit-bar) { scroll-padding-top: calc(76px + env(safe-area-inset-top));
 /* The cards keep their three buttons at the bottom, so the last answer is confirmed over the title, and stays in sight. */
 .deck-notice { position: sticky; z-index: 9; top: calc(10px + env(safe-area-inset-top)); height: 0; }
 .deck-notice .notice { position: absolute; inset: 0 0 auto; bottom: auto; }
-.circles { list-style: none; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; max-width: 360px; margin: 14px 0 6px; padding: 0; font-size: 0.82rem; line-height: 1.25; text-align: center; }
-.circles li { display: grid; justify-items: center; align-content: start; gap: 7px; text-wrap: balance; }
-.circles i { display: grid; place-items: center; width: 60px; height: 60px; border-radius: 50%; background: var(--wash); color: var(--accent); }
-.deck-card .circles { margin: 12px auto 0; }
-.deck-card .circles i { width: 52px; height: 52px; }
+/* The three things that stand out in a book, as small tags. */
+.circles { list-style: none; display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0 6px; padding: 0; }
+.circles li { display: flex; align-items: center; gap: 6px; padding: 5px 11px; border-radius: 999px; background: var(--wash); color: var(--accent); font-size: 0.78rem; font-weight: 600; line-height: 1.25; }
+.circles i { display: flex; }
+.deck .deck-card .circles { margin-bottom: 0; padding: 0 16px; }
 .read-aloud { display: inline-flex; align-items: center; gap: 7px; min-height: 44px; margin-top: 4px; font-size: 0.92rem; font-weight: 600; color: var(--accent); text-decoration: none; }
 .about-more { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0 16px; }
 .about-more .read-aloud { margin: 0; }
@@ -728,10 +724,6 @@ html:has(.edit-bar) { scroll-padding-top: calc(76px + env(safe-area-inset-top));
 .deck .deck-card .deck-name h2 { flex: 1; min-width: 0; font-size: 1.25rem; text-align: left; }
 .deck-name .flag { width: 24px; height: 24px; }
 .deck .deck-card .plot, .deck .deck-card .dna-line > p { margin: 8px 16px 0; color: var(--muted); }
-.deck .deck-card .circles { display: flex; flex-wrap: wrap; gap: 8px; max-width: none; margin: 10px 0 0; padding: 0 16px; text-align: left; }
-.deck .deck-card .circles li { display: flex; align-items: center; gap: 6px; padding: 5px 11px; border-radius: 999px; background: var(--wash); color: var(--accent); font-size: 0.78rem; font-weight: 600; }
-.deck .deck-card .circles i { width: auto; height: auto; background: none; color: inherit; }
-.deck .deck-card .circles i svg { width: 16px; height: 16px; }
 .deck .deck-card .ai-tag { position: absolute; top: 12px; right: 12px; background: rgb(255 255 255 / 0.92); color: var(--ink); }
 .deck .deck-buttons.two { display: flex; gap: 12px; margin-top: 12px; padding: 0; }
 .deck .deck-buttons.two button { flex: 1; height: 54px; min-height: 54px; padding: 0; border-radius: 27px; }
