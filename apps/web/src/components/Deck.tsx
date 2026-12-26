@@ -4,7 +4,6 @@ import { Link, type LinkProps } from "react-router-dom";
 import { RATINGS, plotIn, type DeckItem, type DismissReason, type Edition, type Rating, type Recommendation, type Work } from "@whatbook/shared";
 import { toApiError, type ApiError } from "@whatbook/shared/src/client";
 import { api } from "../api";
-import { aiNote } from "@whatbook/shared/src/phrases";
 import { useI18n } from "../i18n";
 import { Flag } from "./Flag";
 import { Cover } from "./Cover";
@@ -177,7 +176,6 @@ export function Deck({ childId, name, items, works, corner, onMore, more, opened
           </span>
         </Link>
         {work.dna ? <DnaLine dna={work.dna} plot={plotIn(work, locale)} /> : work.plot && <p className="plot" lang={plotIn(work, locale)!.language}>{plotIn(work, locale)!.text}</p>}
-        {aiNote(work, t) && <abbr className="ai-tag" title={aiNote(work, t)!} aria-label={aiNote(work, t)!}>{t.deck.ai}</abbr>}
       </article>
     );
   };
