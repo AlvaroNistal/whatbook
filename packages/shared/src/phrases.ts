@@ -1,5 +1,6 @@
 import { words, type Edition, type Language, type Work } from "./index.js";
-import { TRAITS, type BookDna, type Trait } from "./dna.js";
+import { TRAITS, type BookDna, type Theme, type Topic, type Trait } from "./dna.js";
+import { KINDS, type Found, type Kind, type Point, type Wish, type Word } from "./explore.js";
 import type { Messages } from "./messages.js";
 import type { Caution, Reason } from "./recommend.js";
 
@@ -13,9 +14,10 @@ export function joinList(items: string[], locale: Language): string {
   return `${start} ${/^h?i(?!e)/i.test(last) ? "e" : "y"} ${last}`;
 }
 
-/** The three things most worth knowing: what stands out, and always whether it stirs strong feelings. */
-export function highlights({ traits }: Pick<BookDna, "traits">): Trait[] {
-  const standOut = TRAITS.filter((v) => traits[v] >= 2).sort((a, b) => traits[b] - traits[a]);
+/** The three things most worth knowing: what stands out, what they asked for before the rest, and always whether it stirs strong feelings. */
+export function highlights({ traits }: Pick<BookDna, "traits">, asked: readonly string[] = []): Trait[] {
+  const weight = (v: Trait) => traits[v] + (asked.includes(v) ? 3 : 0);
+  const standOut = TRAITS.filter((v) => traits[v] >= 2).sort((a, b) => weight(b) - weight(a));
   const first = standOut.slice(0, 3);
   return standOut.includes("intensity") && !first.includes("intensity") ? [...first.slice(0, 2), "intensity"] : first;
 }
@@ -79,6 +81,44 @@ export function fullReason(reason: Reason, name: string, t: Messages, locale: La
       ]));
   }
 }
+
+const isKind = (word: Word): word is Kind => (KINDS as readonly string[]).includes(word);
+/** A word as it is offered. */
+export function wordName(word: Word, t: Messages): string {
+  if (isKind(word)) return word === "interactive" || word === "earlyReader" ? t.formats[word] : t.genres[word];
+  return t.traitWords[word as Trait] ?? t.topics[word as Topic] ?? t.themes[word as Theme];
+}
+/** A word as it was chosen, wanted or not. */
+export const wishName = ({ word, wanted }: Wish, t: Messages) => (wanted ? wordName(word, t) : t.explore.without[word] ?? t.explore.no(wordName(word, t)));
+
+/** What a book has of what was asked for, or what it does not, in short lines. */
+export function pointLines(points: Point[], met: boolean, { work, edition }: Pick<Found, "work" | "edition">, t: Messages, locale: Language, titleOf: (workId: string) => string): string[] {
+  const x = t.explore;
+  const noun = (w: Word) => x.traits[w as Trait] ?? wordName(w, t).toLocaleLowerCase(locale);
+  const lines: string[] = [];
+  for (const wanted of [true, false]) {
+    const asked = points.flatMap((p) => (p.kind === "word" && p.wanted === wanted ? [p.word] : []));
+    const there = wanted === met;
+    const things = joinList(asked.filter((w) => !isKind(w)).map(noun), locale);
+    if (things) lines.push(there ? x.has(things) : wanted ? x.lacks(things) : x.free(things));
+    for (const w of asked) if (isKind(w)) lines.push(there ? x.is(x.kinds[w]) : x.isNot(x.kinds[w]));
+  }
+  for (const p of points) {
+    if (p.kind === "age") lines.push(met ? t.book.ages(work.ageMin, work.ageMax) : x.otherAge(t.book.ages(work.ageMin, work.ageMax)));
+    if (p.kind === "language") lines.push((met ? x.in : x.onlyIn)(t.bookLanguage[edition.language]));
+    if (p.kind === "book") {
+      const title = titleOf(p.workId);
+      const shared = [...p.themes.map((v) => t.themes[v]), ...p.topics.map((v) => t.topics[v]), ...p.traits.map((v) => t.explore.traits[v])].slice(0, 3);
+      const list = joinList(shared.map((v) => v.toLocaleLowerCase(locale)), locale);
+      if (p.alike) lines.push(met ? t.shortReasons.like(title, list) : x.notLike(title));
+      else lines.push(met ? x.unlikeBook(title) : p.topics.length + p.themes.length ? x.shares(title, list) : x.sameAuthor(title));
+    }
+  }
+  return lines;
+}
+/** "4 y 7 años". */
+export const agesName = (ages: number[], t: Messages, locale: Language) =>
+  (ages.length ? t.explore.ages(joinList([...new Set(ages)].sort((a, b) => a - b).map(String), locale)) : t.explore.anyAge);
 
 const CATALOGUE = "https://www.juntadeandalucia.es/cultura/absys/abnopac/abnetcl.cgi";
 

@@ -54,7 +54,7 @@ Every later push to the connected branch is deployed. To change the tables, add 
 2. Family profiles and sample data with Book DNA (done)
 3. Book details, ISBN lookup, covers, shelves, reading status
 4. Discover feed and recommendations (done, ahead of stage 3)
-5. Explore and mobile polish
+5. Explore: describing a book by tapping words (done). Mobile polish
 
 ## Starting books
 

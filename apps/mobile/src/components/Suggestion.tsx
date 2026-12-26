@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { Modal, Platform, Pressable, ScrollView, View } from "react-native";
 import { useRouter } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -14,11 +15,15 @@ import { ReadAloud } from "./ReadAloud";
 import { Button, Icon, IconButton, Text } from "./ui";
 
 /** One recommendation opened up: why, what to know first, what it is like, and the same three answers. */
-export function Suggestion({ item, works, readers, onClose, onWant, onRefuse, onKnow }: {
+export function Suggestion({ item, works, readers, why, wanted = false, onClose, onWant, onRefuse, onKnow }: {
   item: Recommendation;
   works: Work[];
   /** Who it is for. */
   readers: Child[];
+  /** In place of the reasons, when it was looked for rather than recommended. */
+  why?: ReactNode;
+  /** Already on their list: the main button takes it off. */
+  wanted?: boolean;
   onClose: () => void;
   onWant: () => void;
   onRefuse: () => void;
@@ -67,13 +72,17 @@ export function Suggestion({ item, works, readers, onClose, onWant, onRefuse, on
 
           {plot && <Text accessibilityLanguage={plot.language} style={{ marginTop: 4 }}>{plot.text}</Text>}
           <ReadAloud work={work} edition={edition} />
-          <Text kind="heading" style={{ marginTop: 12 }}>{readers.length > 1 ? t.suggestion.whyAll : t.suggestion.why(readers[0].nickname)}</Text>
-          {item.because.flatMap((b) => b.reasons.map((r) => (
-            <View key={b.childId + r.kind} style={{ flexDirection: "row", gap: 9 }}>
-              <View style={{ marginTop: 2 }}><Icon name={REASON_ICONS[r.kind]} size={19} tint={color.green} /></View>
-              <Text style={{ flex: 1 }}>{fullReason(r, nameOf(b.childId), t, locale, titleOf)}</Text>
-            </View>
-          )))}
+          {why ?? (
+            <>
+              <Text kind="heading" style={{ marginTop: 12 }}>{readers.length > 1 ? t.suggestion.whyAll : t.suggestion.why(readers[0].nickname)}</Text>
+              {item.because.flatMap((b) => b.reasons.map((r) => (
+                <View key={b.childId + r.kind} style={{ flexDirection: "row", gap: 9 }}>
+                  <View style={{ marginTop: 2 }}><Icon name={REASON_ICONS[r.kind]} size={19} tint={color.green} /></View>
+                  <Text style={{ flex: 1 }}>{fullReason(r, nameOf(b.childId), t, locale, titleOf)}</Text>
+                </View>
+              )))}
+            </>
+          )}
 
           {warnings.length > 0 && <Text kind="heading" style={{ marginTop: 12 }}>{t.suggestion.before}</Text>}
           {warnings.map((c) => (
@@ -122,7 +131,7 @@ export function Suggestion({ item, works, readers, onClose, onWant, onRefuse, on
         <View style={{ flexDirection: "row", gap: 8, paddingHorizontal: 16, paddingTop: 10, paddingBottom: Math.max(insets.bottom, 14), width: "100%", maxWidth: 640, alignSelf: "center" }}>
           <Button column style={{ flex: 1 }} label={t.deck.no} icon={{ ios: "xmark", android: "close", web: "close" }} onPress={answer(onRefuse)} />
           {onKnow && <Button column style={{ flex: 1 }} label={t.discover.known} icon={{ ios: "checkmark", android: "check", web: "check" }} onPress={answer(onKnow)} />}
-          <Button column primary style={{ flex: 1 }} label={t.discover.save} icon={{ ios: "bookmark", android: "bookmark", web: "bookmark" }} onPress={answer(onWant)} />
+          <Button column primary style={{ flex: 1 }} label={wanted ? t.explore.saved : t.discover.save} icon={wanted ? { ios: "bookmark.fill", android: "bookmark_added", web: "bookmark_added" } : { ios: "bookmark", android: "bookmark", web: "bookmark" }} onPress={answer(onWant)} />
         </View>
       </View>
     </Modal>

@@ -12,6 +12,9 @@ interface Value {
   setLocale: (l: Language) => void;
   /** Null until the server has answered. */
   session: Session | null;
+  /** Who books are being looked for: a child, TOGETHER, or null for the first one. The same on every screen. */
+  who: string | null;
+  setWho: (who: string) => void;
   error: ApiError | null;
   refresh: () => Promise<void>;
   /** Takes the family's private link, or just the secret at its end. */
@@ -19,6 +22,7 @@ interface Value {
   /** Forgets the family on this phone, after whatever the server has to do. */
   leave: (action: () => Promise<unknown>) => Promise<void>;
 }
+export const TOGETHER = "together";
 const Context = createContext<Value>(null!);
 export const useApp = () => useContext(Context);
 
@@ -26,12 +30,14 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const [locale, setLocaleState] = useState<Language>("es");
   const [session, setSession] = useState<Session | null>(null);
   const [error, setError] = useState<ApiError | null>(null);
+  const [who, setWho] = useState<string | null>(null);
 
   // Another family must not find what this one was adding.
   useEffect(() => () => {
     adding.clear();
     drafts.clear();
     store.clear();
+    setWho(null);
   }, [session?.family?.id]);
 
   const refresh = useCallback(async () => {
@@ -55,7 +61,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
   }, [refresh]);
 
   const value: Value = {
-    t: MESSAGES[locale], locale, session, error, refresh,
+    t: MESSAGES[locale], locale, session, error, refresh, who, setWho,
     setLocale: (l) => {
       setLocaleState(l);
       storage.set("locale", l).catch(() => {});

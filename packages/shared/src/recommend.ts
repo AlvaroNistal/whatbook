@@ -150,12 +150,6 @@ function favouriteAuthor({ authors }: Known, work: Work): string | null {
 }
 
 const LIKENESS = ["humour", "adventure", "rhyme", "repetition"] as const satisfies Trait[];
-/** What two books share. */
-const common = (a: BookDna, b: BookDna) => ({
-  topics: a.topics.filter((t) => b.topics.includes(t)),
-  themes: a.themes.filter((t) => b.themes.includes(t)),
-  traits: LIKENESS.filter((t) => a.traits[t] >= 2 && b.traits[t] >= 2),
-});
 /** All of that as one bit each, because every book is compared with everything the child has an opinion on. */
 const marksOf = (d: BookDna) => {
   let marks = 0;
@@ -171,12 +165,22 @@ function overlapOf(a: number, b: number): number {
   return sum;
 }
 
+/** What two books share. */
+export function common(a: BookDna, b: BookDna) {
+  return {
+    topics: a.topics.filter((t) => b.topics.includes(t)),
+    themes: a.themes.filter((t) => b.themes.includes(t)),
+    traits: LIKENESS.filter((t) => a.traits[t] >= 2 && b.traits[t] >= 2),
+    overlap: overlapOf(marksOf(a), marksOf(b)),
+  };
+}
+
 /** Books at home that resemble this one, closest first. They must share a subject: being funny is not enough. */
 export function similarAtHome(work: Work, works: Work[], most = 3): Work[] {
   if (!work.dna) return [];
   return works
     .filter((w) => w.id !== work.id && w.dna && w.editions.some((e) => e.owned))
-    .map((w) => ({ w, ...common(work.dna!, w.dna!), overlap: overlapOf(marksOf(work.dna!), marksOf(w.dna!)) }))
+    .map((w) => ({ w, ...common(work.dna!, w.dna!) }))
     .filter((s) => s.overlap >= 2 && s.topics.length + s.themes.length > 0)
     .sort((a, b) => b.overlap - a.overlap || a.w.id.localeCompare(b.w.id))
     .slice(0, most)

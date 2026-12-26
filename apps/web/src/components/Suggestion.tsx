@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef } from "react";
+import { useLayoutEffect, useRef, type ReactNode } from "react";
 import { Bookmark, Check, ChevronRight, X } from "lucide-react";
 import { Link } from "react-router-dom";
 import { cautions, plotIn, primaryEdition, similarAtHome, type Child, type Recommendation, type Work } from "@whatbook/shared";
@@ -13,12 +13,16 @@ import { ReadAloud } from "./ReadAloud";
 import { Traits } from "./Traits";
 
 /** One recommendation opened up: why, what to know first, what it is like, and the same three answers. */
-export function Suggestion({ item, works, readers, from, onClose, onWant, onRefuse, onKnow }: {
+export function Suggestion({ item, works, readers, from, why, wanted = false, onClose, onWant, onRefuse, onKnow }: {
   item: Recommendation;
   works: Work[];
   /** Who it is for. */
   readers: Child[];
   from: string;
+  /** In place of the reasons, when it was looked for rather than recommended. */
+  why?: ReactNode;
+  /** Already on their list: the main button takes it off. */
+  wanted?: boolean;
   onClose: () => void;
   onWant: () => void;
   onRefuse: () => void;
@@ -67,13 +71,17 @@ export function Suggestion({ item, works, readers, from, onClose, onWant, onRefu
 
         {plot && <p className="sheet-plot" lang={plot.language}>{plot.text}</p>}
         <ReadAloud work={work} edition={edition} />
-        <h3>{readers.length > 1 ? t.suggestion.whyAll : t.suggestion.why(readers[0].nickname)}</h3>
-        <ul className="points">
-          {item.because.flatMap((b) => b.reasons.map((r) => {
-            const Icon = REASON_ICONS[r.kind];
-            return <li key={b.childId + r.kind}><Icon size={19} aria-hidden="true" /><span>{fullReason(r, nameOf(b.childId), t, locale, titleOf)}</span></li>;
-          }))}
-        </ul>
+        {why ?? (
+          <>
+            <h3>{readers.length > 1 ? t.suggestion.whyAll : t.suggestion.why(readers[0].nickname)}</h3>
+            <ul className="points">
+              {item.because.flatMap((b) => b.reasons.map((r) => {
+                const Icon = REASON_ICONS[r.kind];
+                return <li key={b.childId + r.kind}><Icon size={19} aria-hidden="true" /><span>{fullReason(r, nameOf(b.childId), t, locale, titleOf)}</span></li>;
+              }))}
+            </ul>
+          </>
+        )}
 
         {warnings.length > 0 && (
           <>
@@ -112,7 +120,7 @@ export function Suggestion({ item, works, readers, from, onClose, onWant, onRefu
       <div className="deck-buttons">
         <button onClick={answer(onRefuse)}><X size={20} aria-hidden="true" /> {t.deck.no}</button>
         {onKnow && <button onClick={answer(onKnow)}><Check size={20} aria-hidden="true" /> {t.discover.known}</button>}
-        <button className="primary" onClick={answer(onWant)}><Bookmark size={20} aria-hidden="true" /> {t.discover.save}</button>
+        <button className="primary" onClick={answer(onWant)}><Bookmark size={20} fill={wanted ? "currentColor" : "none"} aria-hidden="true" /> {wanted ? t.explore.saved : t.discover.save}</button>
       </div>
     </dialog>
   );
