@@ -221,8 +221,8 @@ export function Deck({ childId, name, items, works, corner, readable, onMore, mo
       </div>
       {current && (
         <div className="deck-buttons two">
-          <button aria-label={t.deck.no} title={t.deck.no} onClick={refuse}><X size={28} aria-hidden="true" /></button>
-          <button className="primary" aria-label={t.discover.save} title={t.discover.save} onClick={want}><Bookmark size={28} aria-hidden="true" /></button>
+          <button onClick={refuse}><X size={22} aria-hidden="true" />{t.deck.no}</button>
+          <button className="primary" onClick={want}><Bookmark size={22} aria-hidden="true" />{t.discover.save}</button>
         </div>
       )}
       {asking && <Question {...question(find(current).edition)} about={find(current).edition.title} cancel={t.form.cancel} onCancel={() => setAsking(null)} />}
