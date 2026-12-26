@@ -9,6 +9,7 @@ import { ErrorNote } from "./ErrorNote";
 import { FormCard } from "./Forms";
 import { Question } from "./Question";
 import { TraitBars } from "./TraitBars";
+import { Flag } from "./Flag";
 
 const STATUSES = ["pending", "approved", "rejected"] as const;
 type Status = CatalogueBook["status"];
@@ -130,7 +131,7 @@ function Entry({ book, admin, onChange }: { book: CatalogueBook; admin: Admin; o
       <div>
         <h2>{main.title}</h2>
         <p className="muted">{[book.author, book.illustrator !== book.author && book.illustrator].filter(Boolean).join(" · ")}</p>
-        {book.editions.map((e) => <p key={e.title + e.language} className="muted">{t.bookLanguage[e.language]}: {e.title}</p>)}
+        {book.editions.map((e) => <p key={e.title + e.language} className="muted byline"><Flag language={e.language} label={t.bookLanguage[e.language]} /> {e.title}</p>)}
         <p>{t.book.ages(book.ageMin, book.ageMax)} · {t.genres[dna.genre]} · {t.formats[dna.format]}</p>
         {book.plot ? LANGUAGES.map((l) => <p key={l} lang={l}>{book.plot![l]}</p>) : <p className="muted">{t.plot.none}</p>}
         <Pills items={[...dna.topics.map((v) => t.topics[v]), ...dna.themes.map((v) => t.themes[v])]} />

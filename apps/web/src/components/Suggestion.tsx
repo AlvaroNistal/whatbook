@@ -11,6 +11,7 @@ import { IconButton } from "./IconButton";
 import { LibraryLink } from "./LibraryLink";
 import { ReadAloud } from "./ReadAloud";
 import { Traits } from "./Traits";
+import { Flag } from "./Flag";
 
 /** One recommendation opened up: why, what to know first, what it is like, and the same three answers. */
 export function Suggestion({ item, works, readers, from, why, wanted = false, onClose, onWant, onRefuse, onKnow }: {
@@ -62,7 +63,7 @@ export function Suggestion({ item, works, readers, from, why, wanted = false, on
           <Cover edition={edition} author={work.author} />
           <div>
             <h2 lang={edition.language}>{edition.title}</h2>
-            <p className="muted">{[work.author, t.bookLanguage[edition.language]].filter(Boolean).join(" · ")}</p>
+            <p className="muted byline">{work.author} <Flag language={edition.language} label={t.bookLanguage[edition.language]} /></p>
             {(work.ageMin !== null || work.ageMax !== null) && <p className="muted">{t.book.ages(work.ageMin, work.ageMax)}</p>}
             {(edition.owned || other) && <p className="muted">{edition.owned ? t.discover.atHome : t.discover.otherOwned(t.bookLanguage[other!.language])}</p>}
           </div>

@@ -7,6 +7,7 @@ import { Cover } from "../components/Cover";
 import { ErrorNote } from "../components/ErrorNote";
 import { useI18n } from "../i18n";
 import { useSession } from "../session";
+import { Flag } from "../components/Flag";
 
 /** What someone with the link sees, with no account. The secret is after the #, which browsers never send to servers or link previews. */
 export function GiftPage() {
@@ -44,7 +45,7 @@ export function GiftPage() {
             <Cover edition={b} author={b.author} />
             <div>
               <h2 lang={b.language}>{b.title}</h2>
-              <p className="muted">{[b.author, t.bookLanguage[b.language]].filter(Boolean).join(" · ")}</p>
+              <p className="muted byline">{b.author} <Flag language={b.language} label={t.bookLanguage[b.language]} /></p>
               {b.isbn && <p className="isbn">ISBN {b.isbn}</p>}
               <AmazonLink work={b} edition={b} />
             </div>

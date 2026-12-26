@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Ban, BookHeart, Bookmark, Check, ChevronDown, Plus, SlidersHorizontal, X } from "lucide-react";
+import { Ban, BookHeart, Bookmark, Check, ChevronDown, Plus, SlidersHorizontal, X, Globe } from "lucide-react";
 import { Link, useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import {
   ageOf, ANYTHING, explore, familiarBooks, fromQuery, nextWords, primaryEdition, setBook, setWord, STARTERS, toQuery,
@@ -18,6 +18,7 @@ import { TRAIT_ICONS } from "../components/TraitBars";
 import { useAnswers } from "../components/useAnswers";
 import { useFamily } from "../family";
 import { useI18n } from "../i18n";
+import { Flag } from "../components/Flag";
 
 const BATCH = 12;
 const NOTHING: Work[] = [];
@@ -136,7 +137,7 @@ export function Explore() {
         <Link {...more(work.id)} className="rec-cover" tabIndex={-1} aria-hidden="true"><Cover edition={edition} author={work.author} /></Link>
         <div className="rec-body">
           <h3><Link {...more(work.id)} lang={edition.language}>{edition.title}</Link></h3>
-          <p className="muted">{[work.author, t.bookLanguage[edition.language]].filter(Boolean).join(" · ")}</p>
+          <p className="muted byline">{work.author} <Flag language={edition.language} label={t.bookLanguage[edition.language]} /></p>
           {state && <p className="muted at-home">{state}</p>}
           {lacks.length > 0 && <p className="lacks">{lacks.join(" · ")}</p>}
           {pointLines(alike, true, f, t, locale, titleOf).map((l) => <p key={l} className="why">{l}</p>)}
@@ -173,7 +174,7 @@ export function Explore() {
       <ErrorNote error={error ?? unreachable} />
       <div className="chosen-words" role="group" aria-label={x.chosen} tabIndex={-1} ref={summary}>
         <button aria-haspopup="dialog" onClick={() => setOpen("age")}>{agesName(choices.ages ?? own, t, locale)} <ChevronDown size={16} aria-hidden="true" /></button>
-        <button aria-haspopup="dialog" onClick={() => setOpen("language")}>{choices.language ? t.bookLanguage[choices.language] : x.anyLanguage} <ChevronDown size={16} aria-hidden="true" /></button>
+        <button aria-haspopup="dialog" aria-label={choices.language ? t.bookLanguage[choices.language] : x.anyLanguage} onClick={() => setOpen("language")}>{choices.language ? <Flag language={choices.language} label={t.bookLanguage[choices.language]} /> : <Globe size={18} aria-hidden="true" />} <ChevronDown size={16} aria-hidden="true" /></button>
         {wishes.map((w) => (
           <button key={w.word} className={w.wanted ? "yes" : "not"} aria-label={x.remove(wishName(w, t))} onClick={() => tap((c) => setWord(c, w.word, null))}>
             {!w.wanted && <Ban size={15} aria-hidden="true" />}<span>{wishName(w, t)}</span> <X size={16} aria-hidden="true" />

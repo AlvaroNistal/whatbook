@@ -16,6 +16,7 @@ import { Loading } from "../components/Loading";
 import { useAnswers } from "../components/useAnswers";
 import { useFamily } from "../family";
 import { useI18n } from "../i18n";
+import { Flag } from "../components/Flag";
 
 const VIEW = "whatbook:ver";
 const preferred = () => {
@@ -122,7 +123,7 @@ export function Discover() {
           {item.label !== "explore" && <span className={`label ${item.label}`}>{t.discover.labels[item.label]}</span>}
           <h3><Link {...more(work.id)} lang={edition.language}>{edition.title}</Link></h3>
           <p className="muted">
-            {[work.author, t.bookLanguage[edition.language]].filter(Boolean).join(" · ")}
+            {work.author} <Flag language={edition.language} label={t.bookLanguage[edition.language]} />
             {(edition.owned || other) && (
               <><br />{edition.owned ? t.discover.atHome : t.discover.otherOwned(t.bookLanguage[other!.language])}</>
             )}

@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Ban, Check } from "lucide-react";
+import { Ban, Check, Globe } from "lucide-react";
 import {
   KINDS, LANGUAGES, primaryEdition, searchWorks, setBook, setWord, THEMES, TOPICS, TRAITS,
   type Child, type Choices, type Work,
@@ -9,6 +9,7 @@ import { useI18n } from "../i18n";
 import { Cover } from "./Cover";
 import { WORD_ICONS } from "./icons";
 import { Sheet } from "./Sheet";
+import { Flag } from "./Flag";
 
 export type Edit = (choices: Choices) => Choices;
 interface Props { choices: Choices; onChange: (edit: Edit) => void; onClose: () => void }
@@ -116,12 +117,14 @@ export function LanguageSheet({ choices, onChange, onClose }: Props) {
   const { t } = useI18n();
   return (
     <Sheet small title={t.explore.language} onClose={onClose}>
+      <div className="language-picks">
       {[null, ...LANGUAGES].map((language) => (
-        <button key={language ?? "any"} className="option" aria-pressed={choices.language === language} onClick={() => {
+        <button key={language ?? "any"} className="option" aria-label={language ? t.bookLanguage[language] : t.explore.anyLanguage} aria-pressed={choices.language === language} onClick={() => {
           onChange((c) => ({ ...c, language }));
           onClose();
-        }}>{language ? t.bookLanguage[language] : t.explore.anyLanguage}</button>
+        }}>{language ? <Flag language={language} label={t.bookLanguage[language]} /> : <Globe size={22} aria-hidden="true" />}</button>
       ))}
+      </div>
     </Sheet>
   );
 }

@@ -7,6 +7,7 @@ import { ErrorNote } from "../components/ErrorNote";
 import { Loading } from "../components/Loading";
 import { useFamily } from "../family";
 import { useI18n } from "../i18n";
+import { Flag } from "../components/Flag";
 
 export function Library() {
   const { t } = useI18n();
@@ -32,7 +33,7 @@ export function Library() {
       <div className="chips slide" role="group" aria-label={t.library.filter}>
         {(["all", ...LANGUAGES, "missing"] as const).map((l) => (
           <button key={l} aria-pressed={language === l} onClick={() => setLanguage(l)}>
-            {l === "all" || l === "missing" ? t.library[l] : t.bookLanguage[l]}
+            {l === "all" || l === "missing" ? t.library[l] : <Flag language={l} label={t.bookLanguage[l]} />}
           </button>
         ))}
       </div>
@@ -55,7 +56,7 @@ export function Library() {
                   <span className="muted">{work.author}</span>
                   <span className="tags">
                     {LANGUAGES.filter((l) => owned.some((e) => e.language === l)).map((l) => (
-                      <span key={l}>{t.bookLanguage[l]}</span>
+                      <Flag key={l} language={l} label={t.bookLanguage[l]} />
                     ))}
                     {owned.length === 0 && <span>{t.book.notOwned}</span>}
                   </span>
