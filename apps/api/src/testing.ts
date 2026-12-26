@@ -4,6 +4,7 @@ import { Miniflare } from "miniflare";
 import { createAccounts } from "./accounts.js";
 import { createApp, type Services } from "./app.js";
 import { createCatalogue } from "./catalogue.js";
+import { createFaults } from "./faults.js";
 import { createChildStore } from "./children.js";
 import { createGifts } from "./gifts.js";
 import { migrate, type Database } from "./db.js";
@@ -43,6 +44,7 @@ export async function setup(extra: Extra = {}) {
     stores: (id) => ({ works: createWorkStore(db, id, shared), children: createChildStore(db, id) }),
     catalogue: createCatalogue(db),
     gifts: createGifts(db),
+    faults: createFaults(db),
     learning: createLearning(db),
     plots: createPlots(db),
     lookup: async () => [],

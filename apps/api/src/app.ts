@@ -9,6 +9,7 @@ import { hash, SESSION_DAYS, type Accounts, type Family } from "./accounts.js";
 import { STATUSES, type Catalogue } from "./catalogue.js";
 import type { ChildStore } from "./children.js";
 import type { Describe } from "./describe.js";
+import type { Faults } from "./faults.js";
 import type { Gifts } from "./gifts.js";
 import type { Listen } from "./listen.js";
 import type { Lookup } from "./lookup.js";
@@ -26,6 +27,8 @@ export interface Services {
   /** Where the books shared by every family are chosen. Left out in the preview, where each family has only its own. */
   catalogue?: Catalogue;
   gifts: Gifts;
+  /** Left out in the preview. */
+  faults?: Faults;
   plots: Plots;
   learning: Learning;
   lookup: Lookup;
@@ -48,13 +51,15 @@ const WITHOUT_CONSENT = ["POST /api/consent", "GET /api/export", "DELETE /api/fa
 
 type Env = { Variables: { family: Family; works: WorkStore; children: ChildStore } };
 
-export function createApp({ accounts, stores, catalogue, gifts, plots, learning, lookup, ai, adminKey, contact }: Services) {
+export function createApp({ accounts, stores, catalogue, gifts, faults, plots, learning, lookup, ai, adminKey, contact }: Services) {
   const app = new Hono<Env>();
   type C = Context<Env>;
 
-  app.onError((err, c) => {
+  app.onError(async (err, c) => {
     if (err instanceof ValidationError) return c.json({ code: err.code, field: err.field }, STATUS[err.code] ?? 400);
     console.error(JSON.stringify({ message: "request failed", path: c.req.routePath, error: err instanceof Error ? err.stack : String(err) }));
+    // If the database is what failed, this fails too, and the health check says so.
+    await faults?.record(c.req.routePath, err instanceof Error ? err.name : "unknown").catch(() => {});
     return c.json({ code: "server" }, 500);
   });
   app.use("/api/*", async (c, next) => {
@@ -68,7 +73,8 @@ export function createApp({ accounts, stores, catalogue, gifts, plots, learning,
 
   // Open to everyone.
 
-  app.get("/api/health", (c) => c.json({ ok: true }));
+  /** For the alerts: it asks the database, and says how many requests failed in the last hour. */
+  app.get("/api/health", async (c) => c.json({ ok: true, errors: (await faults?.recent()) ?? 0 }));
 
   /** Browsers send a cookie; the phone app sends the same thing in a header. */
   const sessionOf = (c: C) => c.req.header("Authorization")?.match(/^Bearer ([\w-]{1,100})$/)?.[1] ?? getCookie(c, COOKIE, "host");

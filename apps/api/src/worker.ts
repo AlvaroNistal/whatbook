@@ -4,6 +4,7 @@ import { createCatalogue } from "./catalogue.js";
 import { createChildStore } from "./children.js";
 import { migrate } from "./db.js";
 import { createDescribe } from "./describe.js";
+import { createFaults } from "./faults.js";
 import { createGifts } from "./gifts.js";
 import { createListen } from "./listen.js";
 import { createLookup } from "./lookup.js";
@@ -44,6 +45,7 @@ function build(env: Env) {
     stores: (familyId) => ({ works: createWorkStore(db, familyId, shared), children: createChildStore(db, familyId) }),
     catalogue: createCatalogue(db),
     gifts: createGifts(db),
+    faults: createFaults(db),
     learning: createLearning(db),
     plots: createPlots(db, ask),
     lookup: createLookup({ googleKey: env.GOOGLE_BOOKS_API_KEY }),

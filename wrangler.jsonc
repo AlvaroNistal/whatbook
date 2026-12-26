@@ -18,5 +18,12 @@
   "d1_databases": [{ "binding": "DB", "database_name": "whatbook", "jurisdiction": "eu" }],
   // Runs the API near the database, since most requests make several queries.
   "placement": { "mode": "smart" },
-  "observability": { "enabled": true, "traces": { "enabled": true } }
+  "observability": { "enabled": true, "traces": { "enabled": true } },
+  // The copy for trying changes: its own Worker (whatbookapp-staging) and its own database, never the families'.
+  // The "staging" branch is published to it by .github/workflows/staging.yml. Bindings are not inherited.
+  "env": {
+    "staging": {
+      "d1_databases": [{ "binding": "DB", "database_name": "whatbook-staging", "jurisdiction": "eu" }]
+    }
+  }
 }

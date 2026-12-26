@@ -1,0 +1,17 @@
+# Asks the live site whether it is well. A failed run makes GitHub send an email.
+name: Alerts
+on:
+  schedule:
+    - cron: "7,37 * * * *"
+  workflow_dispatch:
+permissions: {}
+jobs:
+  live:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: The live site and its database answer, with no failed requests in the last hour
+        run: |
+          answer=$(curl --silent --show-error --fail --max-time 30 --retry 3 --retry-delay 20 --retry-all-errors https://whatbookapp.alvaretion.workers.dev/api/health)
+          echo "$answer"
+          echo "$answer" | jq --exit-status '.ok == true and .errors == 0'

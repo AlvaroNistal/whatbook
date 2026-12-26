@@ -33,6 +33,24 @@ Open `/admin` to create a family link, then open the link.
 
 Every later push to the connected branch is deployed. To change the tables, add a version at the end of `MIGRATIONS` in `apps/api/src/db.ts`.
 
+## Test copy, restoring and alerts
+
+The test copy is a second Worker, `whatbookapp-staging`, with its own database. It never holds real families.
+
+Set up once:
+
+1. In Cloudflare (My Profile, API Tokens), create a token from the "Edit Cloudflare Workers" template and add the permission Account, D1, Edit.
+2. In GitHub (Settings, Secrets and variables, Actions), add it as `CLOUDFLARE_API_TOKEN`, and the account id as `CLOUDFLARE_ACCOUNT_ID`.
+3. Push the `staging` branch. After the first publish, give the new Worker its own `ADMIN_KEY` secret (not the live one), and `OPENAI_API_KEY` if scanning and voice are to be tried there.
+
+To try a change: push it to `staging` (`git push -f origin HEAD:staging`), look at the test copy, then push to `main`.
+
+In GitHub, under Actions:
+
+- **Restore**, with "drill", rehearses on the test copy: it deletes a row and brings it back.
+- **Restore**, with "restore", puts a database back to a moment within the last 7 days (30 on the paid plan). Anything written after that moment is lost, including a family's deletion of their data, which must then be repeated.
+- **Alerts** asks the live site every half hour whether it and its database answer, and whether any request failed in the last hour. A failed run sends you GitHub's email. What failed is in the `server_errors` table and Cloudflare's logs. GitHub pauses timed runs after 60 days without changes to a public repository.
+
 ## Families and privacy
 
 - A family gets in with a private link, exchanged for a cookie that lasts 180 days. Only hashes of links and sessions are stored.

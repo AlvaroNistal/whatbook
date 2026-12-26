@@ -190,6 +190,11 @@ const MIGRATIONS: string[][] = [
     `ALTER TABLE works ADD COLUMN edited INTEGER NOT NULL DEFAULT 0`,
     `UPDATE works SET edited = 1 WHERE dna ->> 'source' = 'parent' OR plot ->> 'source' = 'parent'`,
   ],
+  [
+    // What failed and when, for the alerts: the kind of request and of error, and nothing about who made it.
+    `CREATE TABLE server_errors (at TEXT NOT NULL, path TEXT NOT NULL, kind TEXT NOT NULL)`,
+    `CREATE INDEX server_errors_at_idx ON server_errors (at)`,
+  ],
 ];
 
 /** Brings the database up to date. Each version is applied whole or not at all, even if two requests race. */
