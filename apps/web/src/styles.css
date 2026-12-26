@@ -745,3 +745,14 @@ html:has(.edit-bar) { scroll-padding-top: calc(76px + env(safe-area-inset-top));
 .library-add { flex: none; display: grid; place-items: center; width: 48px; height: 48px; border-radius: 50%; background: var(--accent); color: var(--accent-ink); box-shadow: 0 6px 18px rgb(189 67 39 / 0.3); }
 .question.who-pick > div { background: var(--paper); -webkit-backdrop-filter: none; backdrop-filter: none; }
 .who-pick .option[aria-pressed="true"] i { background: #fff; }
+
+/* A story in two languages: a flag for each, the one showing ringed. */
+.versions { display: flex; flex: none; gap: 4px; position: relative; z-index: 1; }
+.versions button { position: relative; width: 40px; height: 40px; min-height: 40px; padding: 0; border: 2px solid transparent; border-radius: 50%; background: none; cursor: pointer; }
+.versions button[aria-pressed="false"]:not(:disabled) svg.flag { opacity: 0.45; }
+.versions button[aria-pressed="true"] { border-color: var(--ink); }
+.versions button:disabled { border-color: transparent; cursor: default; }
+.versions svg.flag { width: 26px; height: 26px; }
+.versions button > svg:not(.flag) { position: absolute; right: -3px; bottom: -3px; width: 17px; height: 17px; padding: 2px; border-radius: 50%; background: var(--ink); color: #fff; }
+.other-language { margin-top: 16px; }
+.other-language h2 { font-size: 1rem; margin: 0 0 10px; }

@@ -82,3 +82,23 @@ test("one family cannot see another's, and it goes with the child", async () => 
   assert.equal(await db.prepare("SELECT count(*) AS n FROM decks").first("n"), 0);
 });
 
+
+test("a story they have in one language is offered in the other only if they want that", async () => {
+  const { today, send, db } = await start();
+  const preferences = () => send("/api/family/preferences");
+  assert.deepEqual((await preferences()).body, { otherLanguage: null }, "not asked yet");
+  const works = (await send("/api/works")).body;
+  const both = (await today()).map((d: any) => ({ ...d, work: works.find((w: any) => w.id === d.workId) }))
+    .find((d: any) => new Set(d.work.editions.map((e: any) => e.language)).size === 2);
+  assert.ok(both, "a book in two languages was dealt");
+  const other = both.work.editions.find((e: any) => e.id !== both.editionId);
+  await send(`/api/works/${both.workId}/editions/${other.id}`, "PATCH", { ...other, owned: true });
+  const offer = async () => (await today()).find((d: any) => d.workId === both.workId);
+  assert.equal((await offer()).decided, false, "until they answer, it stays on offer");
+  assert.equal((await send("/api/family/preferences", "PUT", { otherLanguage: "no" })).status, 400);
+  assert.equal((await send("/api/family/preferences", "PUT", { otherLanguage: false })).status, 204);
+  assert.deepEqual((await preferences()).body, { otherLanguage: false });
+  assert.equal(await offer(), undefined);
+  assert.equal((await today()).length, 5, "another book takes its place");
+  assert.equal((await send("/api/export")).body.otherLanguage, false);
+});

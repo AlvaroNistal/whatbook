@@ -5,7 +5,7 @@ import { RATINGS, plotIn, type DeckItem, type DismissReason, type Edition, type 
 import { toApiError, type ApiError } from "@whatbook/shared/src/client";
 import { api } from "../api";
 import { useI18n } from "../i18n";
-import { Flag } from "./Flag";
+import { Versions } from "./Versions";
 import { Cover } from "./Cover";
 import { DnaLine } from "./DnaLine";
 import { ErrorNote } from "./ErrorNote";
@@ -26,18 +26,20 @@ const STARTED = 8;
 const FLY_MS = 220;
 
 /** Today's five books, one at a time: swipe, or use the buttons. */
-export function Deck({ childId, name, items, works, corner, onMore, more, opened }: {
+export function Deck({ childId, name, items, works, corner, readable, onMore, more, opened }: {
   childId: string;
   name: string;
   items: DeckItem[];
   works: Map<string, Work>;
   /** Whose books these are, drawn over the card. */
   corner?: ReactNode;
+  /** Whether this child takes books in that language at all. */
+  readable: (language: Edition["language"]) => boolean;
   onMore: () => void;
   /** Where one recommendation opens up. */
   more: (workId: string) => LinkProps;
   /** The opened one, given what each of its answers does. */
-  opened: (answers: Record<Way, () => void>) => ReactNode;
+  opened: (answers: Record<Way, () => void>, editionId: string) => ReactNode;
 }) {
   const { t, locale } = useI18n();
   const [last, setLast] = useState<Decision | null>(null);
@@ -50,7 +52,11 @@ export function Deck({ childId, name, items, works, corner, onMore, more, opened
   const start = useRef<{ x: number; id: number } | null>(null);
   const swiped = useRef(false);
 
-  const left = items.map((i) => (i.workId === leaving?.item.workId ? leaving.item : i)).filter((i) => !i.decided);
+  /** The version each card is showing, where it was switched. Looking records nothing. */
+  const [shown, setShown] = useState<Record<string, string>>({});
+  /** Answered for the other version than the one dealt, which the day's books do not notice by themselves. */
+  const [handled, setHandled] = useState<string[]>([]);
+  const left = items.map((i) => (i.workId === leaving?.item.workId ? leaving.item : handled.includes(i.workId) ? { ...i, decided: true } : i)).filter((i) => !i.decided);
   const [current, next] = left;
   const total = items.length;
   const asking = open?.workId === current?.workId ? open : null;
@@ -91,6 +97,7 @@ export function Deck({ childId, name, items, works, corner, onMore, more, opened
     () => feedback(current.workId, { dismissed: true, dismissReason: "other" }), () => feedback(current.workId, { dismissed: false }));
   function know(edition: Edition, owned: boolean, rating: Rating | null) {
     const own = (value: boolean) => api.updateEdition(edition.workId, edition.id, { ...edition, owned: value });
+    if (!rating && edition.id !== current.editionId) setHandled((h) => [...h, edition.workId]);
     decide("known", rating ? t.discover.noted(name, t.ratings[rating]) : t.discover.addedHome,
       () => Promise.all([owned && own(true), rating && feedback(edition.workId, { rating })]),
       () => Promise.all([owned && own(false), rating && feedback(edition.workId, { rating: null })]));
@@ -99,6 +106,7 @@ export function Deck({ childId, name, items, works, corner, onMore, more, opened
   function undo() {
     const decision = last!;
     setLast(null);
+    setHandled((h) => h.filter((id) => id !== decision.item.workId));
     send(decision.undo, () => {});
   }
   function because(why: DismissReason) {
@@ -154,11 +162,15 @@ export function Deck({ childId, name, items, works, corner, onMore, more, opened
 
   const find = (item: DeckItem) => {
     const work = works.get(item.workId)!;
-    return { work, edition: work.editions.find((e) => e.id === item.editionId)! };
+    const edition = work.editions.find((e) => e.id === shown[item.workId]) ?? work.editions.find((e) => e.id === item.editionId)!;
+    return { work, edition };
   };
   const card = (item: DeckItem, top: boolean) => {
     const { work, edition } = find(item);
     const by = top ? drag ?? 0 : 0;
+    // One for each language, the one showing first among its own.
+    const versions = (["es", "en"] as const).flatMap((l) => (edition.language === l ? [edition]
+      : readable(l) ? work.editions.filter((e) => e.language === l).sort((a, b) => Number(b.owned) - Number(a.owned)).slice(0, 1) : []));
     return (
       <article key={item.workId} className={["deck-card", top ? "front" : "behind", top && leaving ? `go-${leaving.way}` : "", top && drag !== null ? "dragging" : ""].join(" ")}
         // Out of reach until it is on top. This version of React only knows "inert" as plain text.
@@ -167,14 +179,14 @@ export function Deck({ childId, name, items, works, corner, onMore, more, opened
         <span className="stamp yes" aria-hidden="true" style={{ opacity: Math.min(1, Math.max(0, by / ENOUGH)) }}>{t.discover.save}</span>
         <span className="stamp no" aria-hidden="true" style={{ opacity: Math.min(1, Math.max(0, -by / ENOUGH)) }}>{t.deck.no}</span>
         {/* The whole card opens the book: the link stretches over it. */}
-        <Link className="deck-open" {...more(work.id)} draggable={false}>
+        <Link className="deck-open" {...more(work.id)} aria-label={t.suggestion.open(edition.title)} draggable={false}>
           {/* The cover takes whatever height the words leave. */}
           <span className="art"><Cover edition={edition} author={work.author} /></span>
-          <span className="deck-name">
-            <h2 lang={edition.language}>{edition.title}</h2>
-            <Flag language={edition.language} label={t.bookLanguage[edition.language]} />
-          </span>
         </Link>
+        <div className="deck-name">
+          <h2 lang={edition.language}>{edition.title}</h2>
+          <Versions editions={versions} shown={edition} show={(id) => setShown((s) => ({ ...s, [work.id]: id }))} />
+        </div>
         {work.dna ? <DnaLine dna={work.dna} plot={plotIn(work, locale)} /> : work.plot && <p className="plot" lang={plotIn(work, locale)!.language}>{plotIn(work, locale)!.text}</p>}
       </article>
     );
@@ -219,7 +231,7 @@ export function Deck({ childId, name, items, works, corner, onMore, more, opened
         <Question title={t.discover.whyNot} about={find(done.item).edition.title} cancel={t.phone.close} onCancel={() => setLast({ ...done, why: false })}
           options={[...whyNot(find(done.item)), "other" as const].map((r) => [r, t.discover.dismissReasons[r], () => because(r)])} />
       )}
-      {current && !leaving && opened({ want, no: refuse, known: ask })}
+      {current && !leaving && opened({ want, no: refuse, known: ask }, find(current).edition.id)}
       <ErrorNote error={error} />
     </section>
   );

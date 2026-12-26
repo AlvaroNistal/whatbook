@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { Pencil, Trash2 } from "lucide-react";
 import { ageOf, LANGUAGES, primaryEdition, summarizeFavourites } from "@whatbook/shared";
+import { toApiError } from "@whatbook/shared/src/client";
 import { api, ApiError } from "../api";
 import { Back } from "../components/Back";
 import { Pills } from "../components/Choices";
@@ -47,9 +48,30 @@ export function Family() {
           ))}
         </ul>
       )}
+      {family && family.children.length > 0 && <OtherLanguage wanted={family.otherLanguage} />}
       <Settings />
       <YourData />
     </>
+  );
+}
+
+/** The answer to the question Discover asks once, to change it whenever they like. */
+function OtherLanguage({ wanted }: { wanted: boolean | null }) {
+  const { t } = useI18n();
+  const [error, setError] = useState<ApiError | null>(null);
+  const choose = (value: boolean) => {
+    setError(null);
+    api.setOtherLanguage(value).catch((err) => setError(toApiError(err)));
+  };
+  return (
+    <section className="card other-language">
+      <h2 id="other-language">{t.discover.otherSetting}</h2>
+      <div className="chips" role="group" aria-labelledby="other-language">
+        <button aria-pressed={wanted === true} onClick={() => choose(true)}>{t.discover.bothLanguages}</button>
+        <button aria-pressed={wanted === false} onClick={() => choose(false)}>{t.discover.oneLanguage}</button>
+      </div>
+      <ErrorNote error={error} />
+    </section>
   );
 }
 

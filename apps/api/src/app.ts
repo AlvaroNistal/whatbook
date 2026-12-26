@@ -2,7 +2,7 @@ import { Hono, type Context } from "hono";
 import { bodyLimit } from "hono/body-limit";
 import { deleteCookie, getCookie, setCookie } from "hono/cookie";
 import {
-  bestMatch, LANGUAGES, buildDeck, buildFeed, buildTogether, oneOf, optionalText, primaryEdition, titleWords, parseChildInput, parseEditionInput, parseFeedbackPatch, parseEmail, parseNewWorkInput, parsePlot, PLOT_PROBLEMS,
+  bestMatch, LANGUAGES, buildDeck, buildFeed, buildTogether, offered, oneOf, optionalText, primaryEdition, titleWords, parseChildInput, parseEditionInput, parseFeedbackPatch, parseEmail, parseNewWorkInput, parsePlot, PLOT_PROBLEMS,
   parseWorkInput, record, textList, ValidationError, type BookMatch, type ErrorCode,
 } from "@whatbook/shared";
 import { hash, SESSION_DAYS, type Accounts, type Family } from "./accounts.js";
@@ -223,14 +223,21 @@ export function createApp({ accounts, stores, catalogue, gifts, faults, plots, l
     }
     return c.body(null, 204);
   });
+  app.get("/api/family/preferences", async (c) => c.json({ otherLanguage: await accounts.otherLanguage(c.var.family.id) }));
+  app.put("/api/family/preferences", async (c) => {
+    const { otherLanguage } = record(await readJson(c.req.raw));
+    if (typeof otherLanguage !== "boolean") throw new ValidationError("invalid", "otherLanguage");
+    await accounts.setOtherLanguage(c.var.family.id, otherLanguage);
+    return c.body(null, 204);
+  });
   app.get("/api/export", async (c) => {
     const { id, name } = c.var.family;
     // Only what is theirs: the books they have done something with, and those they removed.
-    const [children, books, removedBooks, feedback, history, consentedAt] = await Promise.all([
-      c.var.children.list(), c.var.works.list("", true), c.var.works.removed(), c.var.children.feedback(), c.var.children.history(), accounts.consentedAt(id),
+    const [children, books, removedBooks, feedback, history, consentedAt, otherLanguage] = await Promise.all([
+      c.var.children.list(), c.var.works.list("", true), c.var.works.removed(), c.var.children.feedback(), c.var.children.history(), accounts.consentedAt(id), accounts.otherLanguage(id),
     ]);
     c.header("Content-Disposition", 'attachment; filename="cuentiboo.json"');
-    return c.json({ family: name, consentedAt, children, books, removedBooks, feedback, history });
+    return c.json({ family: name, consentedAt, otherLanguage, children, books, removedBooks, feedback, history });
   });
   app.delete("/api/family", async (c) => {
     await accounts.remove(c.var.family.id);
@@ -399,8 +406,8 @@ export function createApp({ accounts, stores, catalogue, gifts, faults, plots, l
   app.get("/api/children/:id/today", async (c) => {
     const child = await findChild(c);
     const day = new Intl.DateTimeFormat("sv-SE", { timeZone: "Europe/Madrid" }).format(new Date());
-    const [works, feedback, dealt] = await Promise.all([c.var.works.list(), c.var.children.feedback(), c.var.children.deck(child.id, day)]);
-    const deck = buildDeck(child, works, feedback, dealt);
+    const [all, feedback, dealt, otherLanguage] = await Promise.all([c.var.works.list(), c.var.children.feedback(), c.var.children.deck(child.id, day), accounts.otherLanguage(c.var.family.id)]);
+    const deck = buildDeck(child, offered(all, otherLanguage), feedback, dealt);
     const entries = deck.map(({ workId, editionId }) => ({ workId, editionId }));
     if (JSON.stringify(entries) !== JSON.stringify(dealt)) {
       // What was offered is remembered, and that needs the book to be theirs.

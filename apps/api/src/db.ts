@@ -203,6 +203,10 @@ const MIGRATIONS: string[][] = [
       joined_at TEXT NOT NULL
     )`,
   ],
+  [
+    // Whether to offer, in the other language, a story the family already has. Null until they are asked.
+    `ALTER TABLE families ADD COLUMN other_language INTEGER`,
+  ],
 ];
 
 /** Brings the database up to date. Each version is applied whole or not at all, even if two requests race. */

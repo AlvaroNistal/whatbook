@@ -2,9 +2,15 @@ import type { Child } from "./child.js";
 import { toApiError, type Api, type ApiError } from "./client.js";
 import type { EditionInput, Work } from "./index.js";
 import { primaryEdition } from "./index.js";
-import { applyFeedback, buildDeck, buildFeed, buildTogether, type DeckEntry, type DeckItem, type Feedback, type Section } from "./recommend.js";
+import { applyFeedback, buildDeck, buildFeed, buildTogether, offered, type DeckEntry, type DeckItem, type Feedback, type Section } from "./recommend.js";
 
-export interface Family { children: Child[]; works: Work[]; feedback: Feedback[] }
+export interface Family {
+  children: Child[];
+  works: Work[];
+  feedback: Feedback[];
+  /** Whether to offer, in the other language, a story they already have. Null until they are asked. */
+  otherLanguage: boolean | null;
+}
 type Decks = Record<string, { day: string; dealt: DeckEntry[] }>;
 interface Known { family: Family; decks: Decks }
 
@@ -62,10 +68,10 @@ export function createStore(remote: Api) {
     const mine = round;
     for (let tries = 0; ; tries++) {
       const before = settled;
-      const [children, works, feedback] = await Promise.all([remote.listChildren(), remote.listWorks(""), remote.listFeedback()]);
+      const [children, works, feedback, { otherLanguage }] = await Promise.all([remote.listChildren(), remote.listWorks(""), remote.listFeedback(), remote.preferences()]);
       if (mine !== round) return;
       if (before !== settled && tries < 4) continue;
-      known = { family: whole({ children, works, feedback }), decks: known?.decks ?? {} };
+      known = { family: whole({ children, works, feedback, otherLanguage }), decks: known?.decks ?? {} };
       error = null;
       refreshed++;
       emit();
@@ -144,6 +150,9 @@ export function createStore(remote: Api) {
     setFeedback: (childId, workId, patch) => promptly(
       (f) => withFeedback(f, applyFeedback(childId, workId, f.feedback.find((x) => x.childId === childId && x.workId === workId), patch)),
       () => remote.setFeedback(childId, workId, patch), withFeedback),
+    setOtherLanguage: (otherLanguage) => promptly(
+      (f) => ({ ...f, otherLanguage }),
+      () => remote.setOtherLanguage(otherLanguage), (f) => ({ ...f, otherLanguage })),
     updateEdition: (workId: string, editionId: string, input: EditionInput) => promptly(
       (f) => ({ ...f, works: f.works.map((w) => (w.id !== workId ? w : { ...w, editions: w.editions.map((e) => (e.id === editionId ? { ...e, ...input, id: e.id, workId } : e)) })) }),
       () => remote.updateEdition(workId, editionId, input), withWork),
@@ -182,17 +191,18 @@ export function createStore(remote: Api) {
       emit();
     },
     /** Today's books for a child, or null while the server has not dealt them. */
-    deck: ({ children, works, feedback }: Family, childId: string): DeckItem[] | null => {
+    deck: ({ children, works, feedback, otherLanguage }: Family, childId: string): DeckItem[] | null => {
       const child = children.find((c) => c.id === childId);
       const deck = known?.decks[childId];
-      return child && deck?.day === today() ? buildDeck(child, works, feedback, deck.dealt) : null;
+      return child && deck?.day === today() ? buildDeck(child, offered(works, otherLanguage), feedback, deck.dealt) : null;
     },
   };
 }
 export type Store = ReturnType<typeof createStore>;
 
 /** The whole list for one child, or for everyone together. */
-export const feedFor = ({ children, works, feedback }: Family, childId: string | null): Section[] => {
+export const feedFor = ({ children, works: all, feedback, otherLanguage }: Family, childId: string | null): Section[] => {
+  const works = offered(all, otherLanguage);
   const child = children.find((c) => c.id === childId);
   return child ? buildFeed(child, works, feedback) : children.length ? buildTogether(children, works, feedback) : [];
 };

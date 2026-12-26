@@ -368,6 +368,10 @@ export function buildFeed(child: Child, works: Work[], feedback: Feedback[], yea
   return SECTIONS.map((key) => sections.find((s) => s.key === key)!).filter((s) => s.items.length);
 }
 
+/** A family that does not want a story twice is only offered the version it has. */
+export const offered = (works: Work[], otherLanguage: boolean | null): Work[] => (otherLanguage !== false ? works
+  : works.map((w) => (w.editions.some((e) => e.owned) ? { ...w, editions: w.editions.filter((e) => e.owned) } : w)));
+
 /** Books that work for every child at once, ranked by the child they suit least. */
 export function buildTogether(children: Child[], works: Work[], feedback: Feedback[], year = yearNow()): Section[] {
   if (children.length < 2) return [];

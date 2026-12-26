@@ -30,6 +30,7 @@ function setup() {
     await answer("listChildren", [child]);
     await answer("listWorks", server.works);
     await answer("listFeedback", server.feedback);
+    await answer("preferences", { otherLanguage: null });
   };
   const store = createStore(remote);
   return { store, waiting, answer, all, server, tick };
@@ -94,6 +95,7 @@ test("a refresh overtaken by a change asks again", async () => {
   await saving;
   await answer("listWorks", server.works);
   await answer("listFeedback", []);
+  await answer("preferences", { otherLanguage: null });
   assert.equal(store.get().family!.feedback[0].saved, true, "the old answer is not used");
   server.feedback = [feedback({ saved: true })];
   await all();
@@ -123,6 +125,7 @@ test("another family never sees the last one's books, not even an answer still o
   await answer("listChildren", [child]);
   await answer("listWorks", server.works);
   await answer("listFeedback", []);
+  await answer("preferences", { otherLanguage: null });
   assert.equal(store.get().family, null);
 });
 

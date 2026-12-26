@@ -1,10 +1,10 @@
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import { Bookmark, Check, ChevronRight, GalleryHorizontalEnd, List, RotateCcw, X } from "lucide-react";
 import { Link, useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { ageOf, primaryEdition, type FeedbackPatch, type Recommendation } from "@whatbook/shared";
 import { shortReason } from "@whatbook/shared/src/phrases";
 import { feedFor } from "@whatbook/shared/src/store";
-import { store } from "../api";
+import { api, store } from "../api";
 import { Cover } from "../components/Cover";
 import { Deck } from "../components/Deck";
 import { ErrorNote } from "../components/ErrorNote";
@@ -18,6 +18,7 @@ import { useFamily } from "../family";
 import { useI18n } from "../i18n";
 import { Flag } from "../components/Flag";
 import { WhoCorner } from "../components/WhoCorner";
+import { Question } from "../components/Question";
 
 const VIEW = "whatbook:ver";
 const preferred = () => {
@@ -52,6 +53,8 @@ export function Discover() {
 
   const readers = useMemo(() => family?.children.filter((c) => !childId || c.id === childId) ?? [], [family, childId]);
   const { error, act, setAll, want, refuse, know, canTell, question, notice } = useAnswers(readers);
+  /** They closed the question without answering: not again until the app is opened anew. */
+  const [later, setLater] = useState(false);
 
   const shown = error ?? unreachable;
   const errorLine = shown && <ErrorNote error={shown} />;
@@ -185,6 +188,15 @@ export function Discover() {
     </div>
   );
   const asList = list || !views;
+  const top = deck?.find((d) => !d.decided);
+  const elsewhere = (item?: { workId: string; editionId: string }) => {
+    const editions = item && workById.get(item.workId)?.editions;
+    return !!editions && editions.some((e) => e.owned) && !editions.find((e) => e.id === item.editionId)?.owned;
+  };
+  // Without it, a card we no longer offer would leave a gap until the next visit.
+  const chooseOther = (wanted: boolean) => act(() => api.setOtherLanguage(wanted)).then(() => store.refresh(true));
+  /** Whether what is on screen offers a story they have, in the other language. */
+  const translating = asList ? sections.some((s) => s.key === "translation") : elsewhere(top);
   const openInList = (workId: string) => {
     const item = sections.flatMap((s) => s.items).find((i) => i.workId === workId);
     const work = workById.get(workId)!;
@@ -216,7 +228,11 @@ export function Discover() {
         <Deck key={childId} childId={childId} name={nameOf(childId)} works={workById} items={deck}
           corner={children.length > 1 && <WhoCorner children={children} current={child!} choose={choose} />}
           onMore={() => show("lista")} more={more}
-          opened={(answers) => opened && suggestion(deck.find((i) => i.workId === opened && !i.decided && i === deck.find((d) => !d.decided)), answers)} />
+          readable={(language) => child!.languages[language].exposure !== "none"}
+          opened={(answers, editionId) => {
+            const item = deck.find((i) => i.workId === opened && !i.decided && i === deck.find((d) => !d.decided));
+            return item && suggestion({ ...item, editionId }, answers);
+          }} />
       )}
       {saved.length > 0 && (
         <button className="wanted" onClick={() => document.getElementById("wanted")?.scrollIntoView()}>
@@ -239,6 +255,11 @@ export function Discover() {
       {shelf(t.discover.dismissedList, dismissed, t.discover.restore, { dismissed: false })}
       {question}
       {notice}
+      {/* Asked once, the first time a story they have at home is offered in the other language. */}
+      {family.otherLanguage === null && !later && !opened && translating && (
+        <Question title={t.discover.askOther} cancel={t.phone.close} onCancel={() => setLater(true)}
+          options={[["approve", t.discover.bothLanguages, () => chooseOther(true)], ["wrong", t.discover.oneLanguage, () => chooseOther(false)]]} />
+      )}
     </>
   );
 }

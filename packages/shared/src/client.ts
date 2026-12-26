@@ -94,6 +94,8 @@ export const createApi = (request: Request, shared = sharedBooks(request)) => ({
   reportPlot: (id: string, problem: PlotProblem | null) => request<Work>(`${work(id)}/plot-problem`, "PUT", { problem }),
   lookup: (q: string) => request<BookMatch[]>(`/api/lookup?q=${encodeURIComponent(q)}`),
   listFeedback: () => request<Feedback[]>("/api/feedback"),
+  preferences: () => request<{ otherLanguage: boolean | null }>("/api/family/preferences"),
+  setOtherLanguage: (otherLanguage: boolean) => request<void>("/api/family/preferences", "PUT", { otherLanguage }),
   setFeedback: (childId: string, workId: string, patch: FeedbackPatch) =>
     request<Feedback>(`${child(childId)}/feedback/${workId}`, "PUT", patch),
   feed: (childId: string | null) => request<Section[]>(childId ? `${child(childId)}/feed` : "/api/feed/together"),

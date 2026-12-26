@@ -97,6 +97,16 @@ export function createAccounts(db: Database) {
       return meta.changes > 0;
     },
 
+    /** Null while they have not been asked. */
+    async otherLanguage(id: string): Promise<boolean | null> {
+      const value = await db.prepare("SELECT other_language FROM families WHERE id = ?").bind(id).first<number>("other_language");
+      return value === null ? null : value === 1;
+    },
+
+    async setOtherLanguage(id: string, wanted: boolean): Promise<void> {
+      await db.prepare("UPDATE families SET other_language = ? WHERE id = ?").bind(wanted ? 1 : 0, id).run();
+    },
+
     async consentedAt(id: string): Promise<string | null> {
       return db.prepare("SELECT consented_at FROM families WHERE id = ?").bind(id).first<string>("consented_at");
     },
