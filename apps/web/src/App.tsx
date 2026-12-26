@@ -114,8 +114,8 @@ function Shell() {
   const tabs = inside && pathname !== "/familia/nuevo" && !/^\/biblioteca\/[^/]+\/./.test(pathname);
   // The camera is for adding books, so on a phone it comes with the library.
   const adding = tabs && (pathname === "/biblioteca" || pathname === "/biblioteca/nuevo");
-  // The public page has its own header and look.
-  const landing = !OPEN.test(pathname) && !session?.family && (!!session || !wasMember());
+  // The public page has its own header and look. Families, who find the app at "/", can see and share it at "/landing".
+  const landing = /^\/landing\/?$/.test(pathname) || (!OPEN.test(pathname) && !session?.family && (!!session || !wasMember()));
   useEffect(() => {
     if (!landing) document.title = "Cuentiboo";
   }, [landing]);
