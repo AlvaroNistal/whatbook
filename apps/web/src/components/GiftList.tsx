@@ -49,6 +49,7 @@ export function GiftList({ childId, name, empty }: { childId: string; name: stri
           <a className="button primary whatsapp" href={`https://wa.me/?text=${encodeURIComponent(t.gift.message(name, url))}`} target="_blank" rel="noreferrer">
             <MessageCircle size={20} aria-hidden="true" /> {t.gift.send}
           </a>
+          <p className="muted small">{t.gift.sendNote}</p>
           <div className="actions">
             <button onClick={() => navigator.clipboard.writeText(url).then(() => setCopied(true), () => window.prompt(t.gift.copy, url))}>
               {copied ? <Check size={16} aria-hidden="true" /> : <Copy size={16} aria-hidden="true" />} {copied ? t.admin.copied : t.gift.copy}

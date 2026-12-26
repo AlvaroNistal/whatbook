@@ -125,6 +125,8 @@ const CATALOGUE = "https://www.juntadeandalucia.es/cultura/absys/abnopac/abnetcl
 /** What of a book's description was made with AI, if anything. */
 export function aiNote({ plot, dna }: Work, t: Messages): string | null {
   if (plot?.source === "ai") return dna?.source === "ai" ? t.plot.allAi : t.plot.ai;
+  // The summaries that come with our books were drafted by AI too, though we may since have corrected them.
+  if (plot?.source === "estimate") return dna?.source === "ai" ? t.plot.allAi : t.plot.ours;
   return dna?.source === "ai" ? t.dna.ai : null;
 }
 

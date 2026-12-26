@@ -32,8 +32,8 @@ export function Welcome() {
       <section>
         <h2>{t.tour.books}</h2>
         <p className="muted">{t.tour.booksHint}</p>
-        <Samples />
         <AmazonNotice />
+        <Samples />
       </section>
       <section>
         <h2>{t.tour.trust}</h2>

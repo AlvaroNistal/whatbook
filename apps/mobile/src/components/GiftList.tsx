@@ -45,6 +45,7 @@ export function GiftList({ childId, name, empty }: { childId: string; name: stri
         <>
           {/* This address opens WhatsApp, or explains itself where it is not installed. */}
           <Button primary icon={{ ios: "message.fill", android: "chat", web: "chat" }} label={t.gift.send} onPress={() => void Linking.openURL(`https://wa.me/?text=${encodeURIComponent(message)}`).catch(() => Share.share({ message }))} />
+          <Text kind="muted">{t.gift.sendNote}</Text>
           <Button icon={copied ? { ios: "checkmark", android: "check", web: "check" } : { ios: "doc.on.doc", android: "content_copy", web: "content_copy" }} label={copied ? t.admin.copied : t.gift.copy} onPress={() => void Clipboard.setStringAsync(url).then(() => setCopied(true), () => Share.share({ message }))} />
           <View style={{ flexDirection: "row", gap: 12 }}>
             <Button style={{ flex: 1 }} label={t.gift.look} onPress={() => void Linking.openURL(url).catch(() => {})} />
