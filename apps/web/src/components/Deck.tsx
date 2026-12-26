@@ -195,8 +195,7 @@ export function Deck({ childId, name, items, works, corner, onMore, more, opened
           </div>
         )}
       </div>
-      <h1 className="sr-only">{t.deck.today}</h1>
-      {corner}
+      <header className="deck-top"><h1>{t.nav.discover}</h1>{corner}</header>
       <div className="deck-stack">
         <span className="sr-only">{t.deck.progress(count, total)}</span>
         {/* The next card is drawn first, so it lies underneath. */}
