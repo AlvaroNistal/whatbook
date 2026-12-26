@@ -10,6 +10,7 @@ import { Back } from "../components/Back";
 import { Cover } from "../components/Cover";
 import { IconLink } from "../components/IconButton";
 import { LibraryLink } from "../components/LibraryLink";
+import { GetBook } from "../components/GetBook";
 import { ErrorNote } from "../components/ErrorNote";
 import { Loading } from "../components/Loading";
 import { useDescribe } from "../components/useDescribe";
@@ -19,7 +20,7 @@ import { Flag } from "../components/Flag";
 
 export function BookPage() {
   const { id = "" } = useParams();
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const { family, checked, error: unreachable } = useFamily();
   const work = family?.works.find((w) => w.id === id);
   const [error, setError] = useState<ApiError | null>(null);
@@ -42,6 +43,9 @@ export function BookPage() {
     api.updateEdition(id, edition.id, { ...edition, owned: !edition.owned }).catch((err) => setError(toApiError(err)));
   };
 
+  // How to get it, large, while they have it in no language: in theirs if there is one.
+  const toGet = work.editions.some((e) => e.owned) ? undefined : (work.editions.find((e) => e.language === locale) ?? main);
+
   return (
     <>
       {back}
@@ -60,6 +64,7 @@ export function BookPage() {
         </div>
 
         <div className="book-body">
+          {toGet && <GetBook work={work} edition={toGet} />}
           <About key={work.id} work={work} />
           <section className="card">
             <div className="page-head">
@@ -82,13 +87,13 @@ export function BookPage() {
                     <button className="own" aria-pressed={e.owned} aria-label={`${t.book.owned}: ${e.title}`} onClick={() => own(e)}>
                       <House size={16} aria-hidden="true" /> {e.owned ? t.book.owned : t.book.notOwned}
                     </button>
-                    {!e.owned && <LibraryLink work={work} edition={e} short />}
-                    {!e.owned && <AmazonLink work={work} edition={e} />}
+                    {!e.owned && e !== toGet && <LibraryLink work={work} edition={e} short />}
+                    {!e.owned && e !== toGet && <AmazonLink work={work} edition={e} />}
                   </div>
                 </li>
               ))}
             </ul>
-            {work.editions.some((e) => !e.owned) && <AmazonNotice />}
+            {work.editions.some((e) => !e.owned && e !== toGet) && <AmazonNotice />}
           </section>
         </div>
       </div>

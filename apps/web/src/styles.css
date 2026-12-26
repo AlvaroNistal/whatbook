@@ -359,9 +359,8 @@ button, input[type="range"] { touch-action: manipulation; }
 .deck-buttons button { flex-direction: column; gap: 2px; min-height: 60px; padding: 6px 4px; font-size: 0.85rem; border-radius: 30px; }
 .deck-buttons button:not(.primary) { border-color: transparent; background: var(--glass); -webkit-backdrop-filter: var(--blur); backdrop-filter: var(--blur); box-shadow: var(--rim); }
 /* Two answers to tap; the third is a quieter line under them. */
-.deck-buttons.two { grid-template-columns: 1fr 1fr; gap: 2px 12px; margin-top: 10px; }
-.deck-buttons.two button { flex-direction: row; gap: 8px; min-height: 52px; font-size: 0.92rem; }
-.deck-buttons.two button.known { grid-column: 1 / -1; justify-self: center; min-height: 40px; padding: 4px 16px; font-size: 0.85rem; color: var(--muted); background: none; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; text-decoration: underline; }
+.deck-buttons.card-answers { grid-template-columns: 1fr 1fr; gap: 2px 12px; margin-top: 10px; }
+.deck-buttons.card-answers button { flex-direction: row; gap: 8px; min-height: 52px; font-size: 0.92rem; }
 .deck-stack { position: relative; }
 .deck-dots { position: absolute; z-index: 3; top: 12px; left: 0; right: 0; justify-content: center; pointer-events: none; }
 .deck-card { display: flex; flex-direction: column; padding-top: 30px; padding-bottom: 118px; }
@@ -374,7 +373,7 @@ button, input[type="range"] { touch-action: manipulation; }
 .deck-card .plot { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; line-clamp: 3; overflow: hidden; font-size: 0.92rem; line-height: 1.4; }
 @media (min-height: 760px) { .deck-card .plot { -webkit-line-clamp: 5; line-clamp: 5; } }
 /* The answers sit inside the card's foot, and stay put while it is swiped. */
-.deck-buttons.two { position: relative; bottom: auto; margin-top: -114px; padding: 0 14px 8px; }
+.deck-buttons.card-answers { position: relative; bottom: auto; margin-top: -114px; padding: 0 14px 8px; }
 .who-row { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; }
 .who-row .chips { flex: 1; min-width: 0; margin: 0; }
 /* On a phone the card takes the screen down to the menu. */
@@ -388,7 +387,7 @@ button, input[type="range"] { touch-action: manipulation; }
   @media (max-height: 620px) {
     .deck .deck-card .plot { -webkit-line-clamp: 2; line-clamp: 2; }
   }
-  .deck-buttons.two { bottom: auto; }
+  .deck-buttons.card-answers { bottom: auto; }
   .who-row .chips.slide { margin: 0 0 0 -16px; }
 }
 .deck-end { display: grid; align-content: center; justify-items: center; text-align: center; border: 1px dashed var(--line); border-radius: 18px; padding: 24px; }
@@ -724,9 +723,9 @@ html:has(.edit-bar) { scroll-padding-top: calc(76px + env(safe-area-inset-top));
 .deck .deck-card .deck-name h2 { flex: 1; min-width: 0; font-size: 1.25rem; text-align: left; }
 .deck-name .flag { width: 24px; height: 24px; }
 .deck .deck-card .plot, .deck .deck-card .dna-line > p { margin: 8px 16px 0; color: var(--muted); }
-.deck .deck-buttons.two { display: flex; gap: 12px; margin-top: 12px; padding: 0; }
-.deck .deck-buttons.two button { flex: 1; height: 54px; min-height: 54px; padding: 0; border-radius: 27px; font-size: 0.95rem; font-weight: 600; }
-.deck .deck-buttons.two button:not(.primary) { background: #fff; color: var(--ink); border: 1px solid var(--line); }
+.deck .deck-buttons.card-answers { display: flex; gap: 8px; margin-top: 12px; padding: 0; }
+.deck .deck-buttons.card-answers button { flex: 1; min-width: 0; flex-direction: column; gap: 2px; height: 54px; min-height: 54px; padding: 0; border-radius: 27px; font-size: 0.82rem; font-weight: 600; }
+.deck .deck-buttons.card-answers button:not(.primary) { background: #fff; color: var(--ink); border: 1px solid var(--line); }
 .who-corner { flex: none; width: 44px; height: 44px; min-height: 44px; padding: 0; border-radius: 50%; border: 2px solid #fff; background: var(--ink); color: #fff; font-weight: 700; }
 .who-pick .option i { display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; background: var(--wash); color: var(--accent); font-style: normal; font-weight: 700; }
 /* On a phone it fills what is left above the menu. */
@@ -737,8 +736,8 @@ html:has(.edit-bar) { scroll-padding-top: calc(76px + env(safe-area-inset-top));
   .app.inside .deck { min-height: max(470px, calc(100dvh - var(--tabs) - 22px - env(safe-area-inset-top))); }
   .deck-top { min-height: 36px; margin-bottom: 6px; }
   .deck .deck-card .art { min-height: 90px; }
-  .deck .deck-buttons.two { margin-top: 8px; }
-  .deck .deck-buttons.two button { height: 46px; min-height: 46px; }
+  .deck .deck-buttons.card-answers { margin-top: 8px; }
+  .deck .deck-buttons.card-answers button { height: 46px; min-height: 46px; }
 }
 
 /* Adding books starts at the top of the library, not in the menu. */
@@ -756,3 +755,29 @@ html:has(.edit-bar) { scroll-padding-top: calc(76px + env(safe-area-inset-top));
 .versions button > svg:not(.flag) { position: absolute; right: -3px; bottom: -3px; width: 17px; height: 17px; padding: 2px; border-radius: 50%; background: var(--ink); color: #fff; }
 .other-language { margin-top: 16px; }
 .other-language h2 { font-size: 1rem; margin: 0 0 10px; }
+
+/* How to get a book: buying is the one that stands out, the library sits underneath. */
+.get-book { display: flex; flex-direction: column; gap: 8px; margin: 14px 0; }
+.get-book > .button { justify-content: center; }
+.get-book .amazon-notice { margin: 0; text-align: center; }
+a.buy { display: flex; align-items: center; justify-content: center; gap: 10px; position: relative; overflow: hidden; min-height: 58px; padding: 0 44px; border-radius: 30px;
+  background: linear-gradient(135deg, #a8361a, #d9601f); color: #fff; font-size: 1.05rem; font-weight: 700; text-decoration: none; box-shadow: 0 10px 24px rgb(184 66 31 / 0.35); }
+a.buy:hover { color: #fff; filter: brightness(1.06); }
+a.buy:active { transform: scale(0.98); }
+a.buy .buy-go { position: absolute; right: 18px; }
+/* A light that crosses it now and then. */
+a.buy::after { content: ""; position: absolute; top: 0; bottom: 0; left: -40%; width: 30%; transform: skewX(-20deg); background: linear-gradient(90deg, transparent, rgb(255 255 255 / 0.35), transparent); animation: shine 4s ease-in-out infinite; pointer-events: none; }
+@keyframes shine { 0%, 65% { left: -40%; } 100% { left: 130%; } }
+@media (prefers-reduced-motion: reduce) { a.buy::after { display: none; } }
+
+/* Invisible until a swipe: it must not swallow a tap on the cover. */
+.deck-card .stamp { pointer-events: none; }
+
+/* The narrowest phones: every label stays on one line. */
+.deck .deck-buttons.card-answers button, .sheet .deck-buttons button { white-space: nowrap; }
+@media (max-width: 359px) {
+  .deck .deck-buttons.card-answers button, .sheet .deck-buttons button { font-size: 0.72rem; letter-spacing: -0.01em; }
+  .sheet .deck-buttons { padding-left: 10px; padding-right: 10px; gap: 6px; }
+  a.buy { font-size: 0.95rem; padding: 0 30px 0 14px; white-space: nowrap; }
+  a.buy .buy-go { right: 10px; }
+}

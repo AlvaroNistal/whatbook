@@ -47,7 +47,7 @@ export function GiftPage() {
               <h2 lang={b.language}>{b.title}</h2>
               <p className="muted byline">{b.author} <Flag language={b.language} label={t.bookLanguage[b.language]} /></p>
               {b.isbn && <p className="isbn">ISBN {b.isbn}</p>}
-              <AmazonLink work={b} edition={b} />
+              <AmazonLink work={b} edition={b} big />
             </div>
           </li>
         ))}

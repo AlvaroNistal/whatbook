@@ -220,8 +220,9 @@ export function Deck({ childId, name, items, works, corner, readable, onMore, mo
         )}
       </div>
       {current && (
-        <div className="deck-buttons two">
+        <div className="deck-buttons card-answers">
           <button onClick={refuse}><X size={22} aria-hidden="true" />{t.deck.no}</button>
+          <button onClick={ask}><Check size={22} aria-hidden="true" />{t.discover.known}</button>
           <button className="primary" onClick={want}><Bookmark size={22} aria-hidden="true" />{t.discover.save}</button>
         </div>
       )}

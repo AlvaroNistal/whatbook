@@ -2,13 +2,12 @@ import { useLayoutEffect, useRef, type ReactNode } from "react";
 import { Bookmark, Check, ChevronRight, X } from "lucide-react";
 import { Link } from "react-router-dom";
 import { cautions, plotIn, primaryEdition, similarAtHome, type Child, type Recommendation, type Work } from "@whatbook/shared";
-import { AMAZON_TAG, aiNote, cautionText, dnaSentence, fullReason } from "@whatbook/shared/src/phrases";
+import { aiNote, cautionText, dnaSentence, fullReason } from "@whatbook/shared/src/phrases";
 import { useI18n } from "../i18n";
-import { AmazonLink, AmazonNotice } from "./AmazonLink";
+import { GetBook } from "./GetBook";
 import { Cover } from "./Cover";
 import { REASON_ICONS } from "./icons";
 import { IconButton } from "./IconButton";
-import { LibraryLink } from "./LibraryLink";
 import { ReadAloud } from "./ReadAloud";
 import { Traits } from "./Traits";
 import { Flag } from "./Flag";
@@ -71,6 +70,7 @@ export function Suggestion({ item, works, readers, from, why, wanted = false, on
         </div>
 
         {plot && <p className="sheet-plot" lang={plot.language}>{plot.text}</p>}
+        {!edition.owned && <GetBook work={work} edition={edition} />}
         <ReadAloud work={work} edition={edition} />
         {why ?? (
           <>
@@ -107,13 +107,6 @@ export function Suggestion({ item, works, readers, from, why, wanted = false, on
                 return <li key={w.id}><Link to={`/biblioteca/${w.id}`} state={{ from }}><Cover edition={main} author={w.author} /><span>{main.title}</span></Link></li>;
               })}
             </ul>
-          </>
-        )}
-        {/* Never buying alone: borrowing it is free, and comes first. */}
-        {AMAZON_TAG && !edition.owned && (
-          <>
-            <div className="get"><LibraryLink work={work} edition={edition} short /><AmazonLink work={work} edition={edition} /></div>
-            <AmazonNotice />
           </>
         )}
         <Link className="sheet-full" to={`/biblioteca/${work.id}`} state={{ from }}>{t.suggestion.full} <ChevronRight size={18} aria-hidden="true" /></Link>

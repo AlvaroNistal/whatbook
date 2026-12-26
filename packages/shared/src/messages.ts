@@ -557,9 +557,9 @@ const es = {
     noPattern: "Todavía no vemos un patrón claro.",
   },
   library: {
-    searchPublic: "Buscar en bibliotecas de Andalucía",
+    searchPublic: "Encontradlo en la biblioteca",
     publicShort: "Biblioteca",
-    searchPublicFor: (title: string) => `Buscar «${title}» en las bibliotecas públicas de Andalucía (abre otra página)`,
+    searchPublicFor: (title: string) => `Encontradlo en la biblioteca: «${title}», en las públicas de Andalucía (abre otra página)`,
     title: "Mi biblioteca",
     add: "Añadir libros",
     search: "Buscar por título, autor o ISBN",
@@ -1234,9 +1234,9 @@ const en: typeof es = {
     noPattern: "No clear pattern yet.",
   },
   library: {
-    searchPublic: "Look in Andalusia’s libraries",
+    searchPublic: "Find it at the library",
     publicShort: "Library",
-    searchPublicFor: (title) => `Look for “${title}” in Andalusia’s public libraries (opens another page)`,
+    searchPublicFor: (title) => `Find it at the library: “${title}”, in Andalusia’s public libraries (opens another page)`,
     title: "My Library",
     add: "Add books",
     search: "Search by title, author or ISBN",
