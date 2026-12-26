@@ -70,7 +70,7 @@ export default function Add() {
           {added > 0 && !count ? (
             <>
               <Text accessibilityLiveRegion="polite">{t.add.done(added)}</Text>
-              <Button label={t.goToLibrary} onPress={() => router.navigate("/library")} />
+              <Button label={t.goToLibrary} onPress={() => router.dismissTo("/library")} />
             </>
           ) : rows.some((r) => !r.owned) && (
             <Button primary busy={busy === "saving"} label={busy === "saving" ? t.form.saving : t.add.submit(count)} onPress={() => void adding.save()} disabled={busy !== null || looking || !count} />

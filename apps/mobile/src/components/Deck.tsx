@@ -19,6 +19,7 @@ import type { Answer } from "./Recommendations";
 import { Suggestion } from "./Suggestion";
 import { Why } from "./Why";
 import { Button, ErrorNote, Icon, Text } from "./ui";
+import { Flag } from "./Flag";
 
 type Way = "want" | "no" | "known";
 interface Decision { item: DeckItem; text: string; undo: () => Promise<unknown> }
@@ -136,10 +137,7 @@ export function Deck({ childId, name, items, works, child, reason, onMore, onAns
         <Text kind="heading" accessibilityRole="text" accessibilityLanguage={edition.language} style={styles.centre}>{edition.title}</Text>
         <View style={styles.byline}>
           {work.author && <Text kind="muted" style={{ flexShrink: 1 }}>{work.author}</Text>}
-          {/* The language as a round flag, named for screen readers. */}
-          <View accessible accessibilityRole="image" accessibilityLabel={t.bookLanguage[edition.language]} style={styles.flag}>
-            <Plain style={{ fontSize: 28, lineHeight: 34 }}>{edition.language === "es" ? "🇪🇸" : "🇬🇧"}</Plain>
-          </View>
+          <Flag language={edition.language} label={t.bookLanguage[edition.language]} />
           {aiNote(work, t) && <View accessible accessibilityLabel={aiNote(work, t)!} style={styles.ai}><Text kind="small">{t.deck.ai}</Text></View>}
         </View>
         <Why centred>{reason(item)}</Why>
@@ -276,7 +274,6 @@ const styles = StyleSheet.create({
   dots: { position: "absolute", zIndex: 3, top: 12, left: 0, right: 0, flexDirection: "row", justifyContent: "center", gap: 5 },
   answers: { position: "absolute", zIndex: 2, left: 14, right: 14, bottom: 8, gap: 4 },
   byline: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8 },
-  flag: { width: 20, height: 20, borderRadius: 10, overflow: "hidden", alignItems: "center", justifyContent: "center" },
   ai: { borderWidth: 1, borderColor: color.line, borderRadius: 999, paddingHorizontal: 6 },
   dot: { width: 9, height: 9, borderRadius: 5, backgroundColor: color.line },
   card: { backgroundColor: color.card, borderRadius: 30, ...shadow },
