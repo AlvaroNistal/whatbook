@@ -195,6 +195,14 @@ const MIGRATIONS: string[][] = [
     `CREATE TABLE server_errors (at TEXT NOT NULL, path TEXT NOT NULL, kind TEXT NOT NULL)`,
     `CREATE INDEX server_errors_at_idx ON server_errors (at)`,
   ],
+  [
+    // Who asked, on the public page, to hear when Cuentiboo opens. Not linked to any family.
+    `CREATE TABLE waitlist (
+      email     TEXT PRIMARY KEY,
+      language  TEXT NOT NULL CHECK (language IN ('es', 'en')),
+      joined_at TEXT NOT NULL
+    )`,
+  ],
 ];
 
 /** Brings the database up to date. Each version is applied whole or not at all, even if two requests race. */

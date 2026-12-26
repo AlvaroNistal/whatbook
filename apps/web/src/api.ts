@@ -1,4 +1,4 @@
-import type { EditionInput, Plot, PlotProblem, Reason, WorkInput } from "@whatbook/shared";
+import type { EditionInput, Language, Plot, PlotProblem, Reason, WorkInput } from "@whatbook/shared";
 import { createAdding } from "@whatbook/shared/src/adding";
 import { createApi, createRequest } from "@whatbook/shared/src/client";
 import { createStore } from "@whatbook/shared/src/store";
@@ -9,6 +9,8 @@ export interface AdminView {
   families: { id: string; name: string; consented: boolean; createdAt: string }[];
   ready: { contact: boolean; ai: boolean };
 }
+
+export interface Waiting { email: string; language: Language; joinedAt: string }
 
 const request = createRequest({ onSessionEnd: () => window.dispatchEvent(new Event("whatbook:session")) });
 export const store = createStore(createApi(request));
@@ -43,6 +45,8 @@ export const adminApi = (key: string) => {
     create: (name: string) => send<{ link: string }>("families", "POST", { name }),
     renew: (id: string) => send<{ link: string }>(`families/${id}/link`, "POST"),
     remove: (id: string) => send<void>(`families/${id}`, "DELETE"),
+    waitlist: () => send<Waiting[]>("waitlist"),
+    leaveWaitlist: (email: string) => send<void>(`waitlist/${encodeURIComponent(email)}`, "DELETE"),
     learning: () => send<LearningReport>("learning"),
     plots: () => send<PlotReport>("plots"),
     draftPlot: (was: string) => send<{ es: string | null; en: string | null }>("plots/draft", "POST", { was }),

@@ -1,5 +1,5 @@
 import { mergeLibrary, type Library, type SharedList } from "./library.js";
-import type { PlotProblem, BookMatch, Edition, EditionInput, NewWorkInput, ScannedBook, Work, WorkInput } from "./index.js";
+import type { Language, PlotProblem, BookMatch, Edition, EditionInput, NewWorkInput, ScannedBook, Work, WorkInput } from "./index.js";
 import type { Child, ChildInput, HeardProfile } from "./child.js";
 import type { Messages } from "./messages.js";
 import type { DeckItem, Feedback, FeedbackPatch, Section } from "./recommend.js";
@@ -78,6 +78,8 @@ export const createApi = (request: Request, shared = sharedBooks(request)) => ({
   /** The phone app gets its session as a token, to keep in the phone's keychain. */
   loginPhone: (link: string) => request<Session & { token: string }>("/api/session", "POST", { link, app: true }),
   logout: () => request<void>("/api/session", "DELETE"),
+  /** The same answer whether or not the address was already on the list. */
+  joinWaitlist: (email: string, language: Language) => request<void>("/api/waitlist", "POST", { email, language }),
   exportData: () => request<unknown>("/api/export"),
   consent: () => request<void>("/api/consent", "POST", { accept: true }),
   deleteFamily: () => request<void>("/api/family", "DELETE"),

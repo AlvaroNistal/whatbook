@@ -16,6 +16,8 @@
   },
   // Created by the first deploy. It can only be placed in the EU then, not later.
   "d1_databases": [{ "binding": "DB", "database_name": "whatbook", "jurisdiction": "eu" }],
+  // At most five sign-ups a minute to the waiting list from one address.
+  "ratelimits": [{ "name": "SIGNUPS", "namespace_id": "1001", "simple": { "limit": 5, "period": 60 } }],
   // Runs the API near the database, since most requests make several queries.
   "placement": { "mode": "smart" },
   "observability": { "enabled": true, "traces": { "enabled": true } },
@@ -23,7 +25,8 @@
   // The "staging" branch is published to it by .github/workflows/staging.yml. Bindings are not inherited.
   "env": {
     "staging": {
-      "d1_databases": [{ "binding": "DB", "database_name": "whatbook-staging", "jurisdiction": "eu" }]
+      "d1_databases": [{ "binding": "DB", "database_name": "whatbook-staging", "jurisdiction": "eu" }],
+      "ratelimits": [{ "name": "SIGNUPS", "namespace_id": "1002", "simple": { "limit": 5, "period": 60 } }]
     }
   }
 }
