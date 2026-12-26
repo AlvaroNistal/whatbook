@@ -19,10 +19,6 @@ export default function Tabs() {
         <NativeTabs.Trigger.Icon sf={{ default: "books.vertical", selected: "books.vertical.fill" }} md="local_library" />
         <NativeTabs.Trigger.Label>{t.nav.library}</NativeTabs.Trigger.Label>
       </NativeTabs.Trigger>
-      <NativeTabs.Trigger name="add">
-        <NativeTabs.Trigger.Icon sf={{ default: "barcode.viewfinder", selected: "barcode.viewfinder" }} md="add_a_photo" />
-        <NativeTabs.Trigger.Label>{t.phone.add}</NativeTabs.Trigger.Label>
-      </NativeTabs.Trigger>
       <NativeTabs.Trigger name="family">
         <NativeTabs.Trigger.Icon sf={{ default: "person.2", selected: "person.2.fill" }} md="group" />
         <NativeTabs.Trigger.Label>{t.nav.family}</NativeTabs.Trigger.Label>

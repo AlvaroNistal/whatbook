@@ -69,17 +69,19 @@ export default function Discover() {
       setPulling(true);
       refresh().finally(() => setPulling(false));
     }}>
-      {children.length > 1 && (
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginHorizontal: -16, flexGrow: 0 }} contentContainerStyle={{ gap: 8, paddingHorizontal: 16 }}>
-          {children.map((c) => <Chip key={c.id} label={c.nickname} selected={!together && c.id === childId} onPress={() => setWanted(c.id)} />)}
-          <Chip label={t.discover.together} selected={together} onPress={() => setWanted(TOGETHER)} />
+      <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
+        {/* Always there: it is where the screen says whose books these are. */}
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginLeft: -16, flex: 1 }} contentContainerStyle={{ gap: 8, paddingHorizontal: 16 }}>
+            {children.map((c) => <Chip key={c.id} label={c.nickname} selected={!together && c.id === childId} onPress={() => setWanted(c.id)} />)}
+            {children.length > 1 && <Chip label={t.discover.together} selected={together} onPress={() => setWanted(TOGETHER)} />}
         </ScrollView>
-      )}
+        {!asList && views}
+      </View>
       <ErrorNote error={error ?? unreachable} />
       {asList ? (
         <>
           <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
-            <Text kind="title" style={{ flex: 1 }}>{together ? t.discover.together : t.deck.listTitle(child.nickname)}</Text>
+            <Text kind="title" style={{ flex: 1 }}>{together ? t.discover.together : t.deck.listTitle}</Text>
             {views}
           </View>
           {sections.length
@@ -89,7 +91,7 @@ export default function Discover() {
       ) : !deck ? !unreachable && <Loading /> : (
         <Deck key={childId} childId={childId} child={child} name={child.nickname} items={deck} works={byId}
           reason={(item) => shortReason(item.because[0].reasons[0], t, locale, (id) => primaryEdition(byId.get(id)!).title)}
-          views={views} onMore={() => show(true)} onAnswer={setAnswer} undo={undo} />
+          onMore={() => show(true)} onAnswer={setAnswer} undo={undo} />
       )}
       {saved.length > 0 && <Text kind="heading" style={{ marginTop: 14 }}>{t.discover.savedList}</Text>}
       {saved.map((work) => {

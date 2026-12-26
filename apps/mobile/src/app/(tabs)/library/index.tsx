@@ -3,7 +3,7 @@ import { FlatList, Platform, Pressable, ScrollView, TextInput, useWindowDimensio
 import { Stack, useRouter } from "expo-router";
 import { LANGUAGES, primaryEdition, searchWorks, type Language } from "@whatbook/shared";
 import { Cover } from "../../../components/Cover";
-import { Button, Chip, ErrorNote, Loading, Pill, Text } from "../../../components/ui";
+import { Button, Chip, ErrorNote, IconButton, Loading, Pill, Text } from "../../../components/ui";
 import { useFamily } from "../../../fresh";
 import { useApp } from "../../../session";
 import { color, glow } from "../../../theme";
@@ -25,9 +25,10 @@ export default function Library() {
 
   const columns = width > 700 ? 4 : 2;
   const cover = Math.floor((Math.min(width, 960) - 32 - GAP * (columns - 1)) / columns);
+  const add = () => router.push({ pathname: "/library/add", params: { camera: String(Date.now()) } });
   return (
     <>
-      <Stack.Screen options={{ headerSearchBarOptions: { placeholder: t.library.search, hideWhenScrolling: false, onChangeText: (e) => setQuery(e.nativeEvent.text), onCancelButtonPress: () => setQuery("") } }} />
+      <Stack.Screen options={{ headerRight: () => <IconButton icon={{ ios: "camera", android: "add_a_photo", web: "add_a_photo" }} label={t.nav.add} onPress={add} />, headerSearchBarOptions: { placeholder: t.library.search, hideWhenScrolling: false, onChangeText: (e) => setQuery(e.nativeEvent.text), onCancelButtonPress: () => setQuery("") } }} />
       <FlatList
         key={columns} data={visible ?? []} numColumns={columns} keyExtractor={(w) => w.id} contentInsetAdjustmentBehavior="automatic" keyboardDismissMode="on-drag" keyboardShouldPersistTaps="handled"
         style={{ backgroundColor: color.paper, experimental_backgroundImage: glow }} contentContainerStyle={{ padding: 16, paddingBottom: 48, gap: 24, width: "100%", maxWidth: 960, alignSelf: "center" }} columnWrapperStyle={{ gap: GAP }}
@@ -48,9 +49,6 @@ export default function Library() {
           </View>
         }
         ListEmptyComponent={family ? <Text kind="muted" style={{ textAlign: "center", padding: 32 }}>{query || filter !== "all" ? t.library.noMatches : t.library.empty}</Text> : error ? undefined : <Loading />}
-        ListFooterComponent={family ? (
-          <Button icon={{ ios: "barcode.viewfinder", android: "add_a_photo", web: "add_a_photo" }} label={t.nav.add} onPress={() => router.navigate({ pathname: "/add", params: { camera: String(Date.now()) } })} />
-        ) : undefined}
         renderItem={({ item: work }) => {
           const owned = work.editions.filter((e) => e.owned);
           const edition = owned.find((e) => e.language === filter) ?? primaryEdition(work);

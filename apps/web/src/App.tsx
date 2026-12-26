@@ -109,12 +109,14 @@ function Shell() {
   ] as const;
   // Creating a profile or editing a book is one task from start to finish, with its own way out.
   const tabs = inside && pathname !== "/familia/nuevo" && !/^\/biblioteca\/[^/]+\/./.test(pathname);
+  // The camera is for adding books, so on a phone it comes with the library.
+  const adding = tabs && (pathname === "/biblioteca" || pathname === "/biblioteca/nuevo");
   return (
-    <div className={`app${inside ? " inside" : ""}${tabs ? " tabs" : ""}`}>
+    <div className={`app${inside ? " inside" : ""}${tabs ? " tabs" : ""}${adding ? " adding" : ""}`}>
       <header className="top">
         <Link className="brand" to="/">Cuentiboo</Link>
         <nav aria-label={t.nav.main}>
-          {tabs && links.map(([to, label, Icon]) => {
+          {tabs && links.filter(([to]) => adding || to !== "/biblioteca/nuevo").map(([to, label, Icon]) => {
             const add = to === "/biblioteca/nuevo";
             return (
               <NavLink key={to} to={to === "/explorar" ? { pathname: to, search: exploring.current } : to === "/" && who ? `/?para=${who}` : to} end={to === "/"} state={add ? { camera: true } : undefined} onClick={() => pathname === to && window.scrollTo({ top: 0, behavior: "smooth" })}

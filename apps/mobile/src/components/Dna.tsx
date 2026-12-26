@@ -61,11 +61,11 @@ export function Traits({ dna, beside, children }: {
 }
 
 /** The Book DNA at a glance: one sentence and up to three traits. */
-export function DnaLine({ dna }: { dna: BookDna }) {
+export function DnaLine({ dna, plot }: { dna: BookDna; plot?: { text: string; language: string } | null }) {
   const { t, locale } = useApp();
   return (
     <View style={{ gap: 6, alignItems: "center", width: "100%" }}>
-      <Text style={{ textAlign: "center" }}>{dnaSentence(dna, t, locale)}</Text>
+      {plot ? <Text numberOfLines={3} accessibilityLanguage={plot.language} style={{ textAlign: "center" }}>{plot.text}</Text> : <Text style={{ textAlign: "center" }}>{dnaSentence(dna, t, locale)}</Text>}
       <TraitCircles dna={dna} small />
     </View>
   );
