@@ -56,6 +56,9 @@ const workStore = {
     w.plot = { ...w.plot, problem };
     return copy(w);
   },
+  // Each book here is already the sample family's own.
+  keep: () => {},
+  removed: () => [],
   remove: (i: string) => {
     feedback = feedback.filter((f) => f.workId !== i);
     return works.delete(i);

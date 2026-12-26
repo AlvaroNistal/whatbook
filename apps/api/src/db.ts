@@ -1,7 +1,9 @@
 import type { D1Database } from "@cloudflare/workers-types";
 
+import { slug } from "./books.js";
 import covers from "./covers.json" with { type: "json" };
 import plots from "./plots.json" with { type: "json" };
+import { starterBooks } from "./seed.js";
 
 export type Database = D1Database;
 
@@ -177,6 +179,14 @@ const MIGRATIONS: string[][] = [
     `CREATE TABLE shared_rev (n INTEGER NOT NULL)`,
     `INSERT INTO shared_rev (n) VALUES (1)`,
     // Set once a family writes its own facts about a book. Until then its row follows the corrections made for everyone.
+    // Families from before had their own copies, so a shared book they have no copy of is one they removed: it stays removed.
+    `INSERT INTO family_hidden (family_id, book)
+     SELECT f.id, s.value ->> 0 FROM families f, json_each('${JSON.stringify(starterBooks().map((w) => [`start-${slug(w)}`, w.editions[0].title])).replaceAll("'", "''")}') s
+     WHERE f.consent_version IS NOT NULL
+       AND NOT EXISTS (SELECT 1 FROM works w JOIN editions e ON e.work_id = w.id WHERE w.family_id = f.id AND e.title = s.value ->> 1)`,
+    `INSERT OR IGNORE INTO family_hidden (family_id, book)
+     SELECT f.id, c.id FROM families f JOIN catalogue c ON c.seq <= f.catalogue_seen
+     WHERE c.status = 'approved' AND NOT EXISTS (SELECT 1 FROM works w WHERE w.family_id = f.id AND w.catalogue_id = c.id)`,
     `ALTER TABLE works ADD COLUMN edited INTEGER NOT NULL DEFAULT 0`,
     `UPDATE works SET edited = 1 WHERE dna ->> 'source' = 'parent' OR plot ->> 'source' = 'parent'`,
   ],
