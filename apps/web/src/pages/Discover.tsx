@@ -17,6 +17,7 @@ import { useAnswers } from "../components/useAnswers";
 import { useFamily } from "../family";
 import { useI18n } from "../i18n";
 import { Flag } from "../components/Flag";
+import { WhoCorner } from "../components/WhoCorner";
 
 const VIEW = "whatbook:ver";
 const preferred = () => {
@@ -198,7 +199,7 @@ export function Discover() {
   return (
     <>
       {!childId && <h1>{t.discover.title}</h1>}
-      <div className="who-row">
+      {(asList || !childId) && <div className="who-row">
         <div className="chips slide who" role="group" aria-label={t.discover.for}>
           {children.map((c) => (
             <button key={c.id} aria-pressed={childId === c.id} onClick={() => choose(c.id)}><i aria-hidden="true">{c.nickname[0].toUpperCase()}</i>{c.nickname}</button>
@@ -207,14 +208,13 @@ export function Discover() {
             <button aria-pressed={childId === null} onClick={() => choose("juntos")}>{t.discover.together}</button>
           )}
         </div>
-        {!asList && views}
-      </div>
+      </div>}
       {errorLine}
       {childId && asList && <div className="deck-head"><h1>{t.deck.listTitle}</h1>{views}</div>}
       {!asList && !deck && !unreachable && <Loading />}
       {childId && deck && !asList && (
         <Deck key={childId} childId={childId} name={nameOf(childId)} works={workById} items={deck}
-          reason={(item) => shortReason(item.because[0].reasons[0], t, locale, titleOf)}
+          corner={children.length > 1 && <WhoCorner children={children} current={child!} choose={choose} />}
           onMore={() => show("lista")} more={more}
           opened={(answers) => opened && suggestion(deck.find((i) => i.workId === opened && !i.decided && i === deck.find((d) => !d.decided)), answers)} />
       )}

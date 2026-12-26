@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type PointerEvent, type ReactNode } from "react";
-import { Bookmark, Check, ChevronRight, X } from "lucide-react";
+import { Bookmark, Check, X } from "lucide-react";
 import { Link, type LinkProps } from "react-router-dom";
 import { RATINGS, plotIn, type DeckItem, type DismissReason, type Edition, type Rating, type Recommendation, type Work } from "@whatbook/shared";
 import { toApiError, type ApiError } from "@whatbook/shared/src/client";
@@ -27,12 +27,13 @@ const STARTED = 8;
 const FLY_MS = 220;
 
 /** Today's five books, one at a time: swipe, or use the buttons. */
-export function Deck({ childId, name, items, works, reason, onMore, more, opened }: {
+export function Deck({ childId, name, items, works, corner, onMore, more, opened }: {
   childId: string;
   name: string;
   items: DeckItem[];
   works: Map<string, Work>;
-  reason: (item: Recommendation) => string;
+  /** Whose books these are, drawn over the card. */
+  corner?: ReactNode;
   onMore: () => void;
   /** Where one recommendation opens up. */
   more: (workId: string) => LinkProps;
@@ -166,18 +167,17 @@ export function Deck({ childId, name, items, works, reason, onMore, more, opened
         style={by ? { transform: `translateX(${by}px) rotate(${by / 22}deg)` } : undefined} {...(top ? pointer : {})}>
         <span className="stamp yes" aria-hidden="true" style={{ opacity: Math.min(1, Math.max(0, by / ENOUGH)) }}>{t.discover.save}</span>
         <span className="stamp no" aria-hidden="true" style={{ opacity: Math.min(1, Math.max(0, -by / ENOUGH)) }}>{t.deck.no}</span>
+        {/* The whole card opens the book: the link stretches over it. */}
         <Link className="deck-open" {...more(work.id)} draggable={false}>
           {/* The cover takes whatever height the words leave. */}
           <span className="art"><Cover edition={edition} author={work.author} /></span>
-          <h2 lang={edition.language}>{edition.title}</h2>
+          <span className="deck-name">
+            <h2 lang={edition.language}>{edition.title}</h2>
+            <Flag language={edition.language} label={t.bookLanguage[edition.language]} />
+          </span>
         </Link>
-        <p className="muted byline">
-          {work.author && <span>{work.author}</span>}
-          <Flag language={edition.language} label={t.bookLanguage[edition.language]} />
-          {aiNote(work, t) && <abbr className="ai-tag" title={aiNote(work, t)!} aria-label={aiNote(work, t)!}>{t.deck.ai}</abbr>}
-        </p>
-        <p className="why"><Link {...more(work.id)} draggable={false} aria-label={`${reason(item)}. ${t.suggestion.open(edition.title)}`}>{reason(item)}<ChevronRight size={17} aria-hidden="true" /></Link></p>
         {work.dna ? <DnaLine dna={work.dna} plot={plotIn(work, locale)} /> : work.plot && <p className="plot" lang={plotIn(work, locale)!.language}>{plotIn(work, locale)!.text}</p>}
+        {aiNote(work, t) && <abbr className="ai-tag" title={aiNote(work, t)!} aria-label={aiNote(work, t)!}>{t.deck.ai}</abbr>}
       </article>
     );
   };
@@ -195,12 +195,10 @@ export function Deck({ childId, name, items, works, reason, onMore, more, opened
           </div>
         )}
       </div>
-      {/* The button above already says whose these are. */}
       <h1 className="sr-only">{t.deck.today}</h1>
+      {corner}
       <div className="deck-stack">
-        <span className="deck-dots" role="img" aria-label={t.deck.progress(count, total)}>
-          {items.map((i, n) => <i key={i.workId} className={n < count ? "on" : ""} />)}
-        </span>
+        <span className="sr-only">{t.deck.progress(count, total)}</span>
         {/* The next card is drawn first, so it lies underneath. */}
         {next && card(next, false)}
         {current ? card(current, true) : (
@@ -214,9 +212,8 @@ export function Deck({ childId, name, items, works, reason, onMore, more, opened
       </div>
       {current && (
         <div className="deck-buttons two">
-          <button onClick={refuse}><X size={20} aria-hidden="true" /> {t.deck.no}</button>
-          <button className="primary" onClick={want}><Bookmark size={20} aria-hidden="true" /> {t.discover.save}</button>
-          <button className="known" onClick={ask}><Check size={16} aria-hidden="true" /> {t.discover.known}</button>
+          <button aria-label={t.deck.no} title={t.deck.no} onClick={refuse}><X size={28} aria-hidden="true" /></button>
+          <button className="primary" aria-label={t.discover.save} title={t.discover.save} onClick={want}><Bookmark size={28} aria-hidden="true" /></button>
         </div>
       )}
       {asking && <Question {...question(find(current).edition)} about={find(current).edition.title} cancel={t.form.cancel} onCancel={() => setAsking(null)} />}

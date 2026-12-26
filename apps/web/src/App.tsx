@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef } from "react";
-import { Camera, Compass, LibraryBig, Sparkles, Users } from "lucide-react";
+import { Compass, LibraryBig, Sparkles, Users } from "lucide-react";
 import { BrowserRouter, Link, Navigate, NavLink, Route, Routes, useLocation, useNavigationType } from "react-router-dom";
 import { I18nProvider, useI18n } from "./i18n";
 import { Crash } from "./components/Crash";
@@ -108,12 +108,9 @@ function Shell() {
     ["/explorar", t.nav.explore, Compass],
     ["/biblioteca", t.nav.library, LibraryBig],
     ["/familia", t.nav.family, Users],
-    ["/biblioteca/nuevo", t.nav.add, Camera],
   ] as const;
   // Creating a profile or editing a book is one task from start to finish, with its own way out.
   const tabs = inside && pathname !== "/familia/nuevo" && !/^\/biblioteca\/[^/]+\/./.test(pathname);
-  // The camera is for adding books, so on a phone it comes with the library.
-  const adding = tabs && (pathname === "/biblioteca" || pathname === "/biblioteca/nuevo");
   // The public page has its own header and look. Families, who find the app at "/", can see and share it at "/landing".
   const landing = /^\/landing\/?$/.test(pathname) || (!OPEN.test(pathname) && !session?.family && (!!session || !wasMember()));
   useEffect(() => {
@@ -121,19 +118,15 @@ function Shell() {
   }, [landing]);
   if (landing) return <Crash><Landing /></Crash>;
   return (
-    <div className={`app${inside ? " inside" : ""}${tabs ? " tabs" : ""}${adding ? " adding" : ""}`}>
+    <div className={`app${inside ? " inside" : ""}${tabs ? " tabs" : ""}`}>
       <header className="top">
         <Link className="brand" to="/">Cuentiboo</Link>
         <nav aria-label={t.nav.main}>
-          {tabs && links.filter(([to]) => adding || to !== "/biblioteca/nuevo").map(([to, label, Icon]) => {
-            const add = to === "/biblioteca/nuevo";
-            return (
-              <NavLink key={to} to={to === "/explorar" ? { pathname: to, search: exploring.current } : to === "/" && who ? `/?para=${who}` : to} end={to === "/"} state={add ? { camera: true } : undefined} onClick={() => pathname === to && window.scrollTo({ top: 0, behavior: "smooth" })}
-                className={({ isActive }) => [add ? "tab-add" : "", isActive && (add || pathname !== "/biblioteca/nuevo") ? "active" : ""].join(" ")}>
-                <i><Icon size={add ? 26 : 23} strokeWidth={1.8} aria-hidden="true" /></i><span>{label}</span>
-              </NavLink>
-            );
-          })}
+          {tabs && links.map(([to, label, Icon]) => (
+            <NavLink key={to} to={to === "/explorar" ? { pathname: to, search: exploring.current } : to === "/" && who ? `/?para=${who}` : to} end={to === "/"} onClick={() => pathname === to && window.scrollTo({ top: 0, behavior: "smooth" })}>
+              <i><Icon size={23} strokeWidth={1.8} aria-hidden="true" /></i><span>{label}</span>
+            </NavLink>
+          ))}
         </nav>
         <LanguageSwitch />
       </header>

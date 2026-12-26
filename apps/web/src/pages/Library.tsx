@@ -26,7 +26,7 @@ export function Library() {
     <>
       <div className="page-head">
         <h1>{t.library.title}</h1>
-        <Link className="button primary wide-only" to="/biblioteca/nuevo"><Camera size={18} aria-hidden="true" /> {t.library.add}</Link>
+        <Link className="library-add" to="/biblioteca/nuevo" state={{ camera: true }} aria-label={t.library.add} title={t.library.add}><Camera size={22} aria-hidden="true" /></Link>
       </div>
       <input className="search" type="search" value={query} onChange={(e) => setQuery(e.target.value)}
         placeholder={t.library.search} aria-label={t.library.search} />
