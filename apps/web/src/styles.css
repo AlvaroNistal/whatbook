@@ -642,7 +642,10 @@ html:has(.edit-bar) { scroll-padding-top: calc(76px + env(safe-area-inset-top));
 .recs:empty { display: none; }
 .recs + .more { margin-top: 16px; }
 .found { grid-template-columns: 96px minmax(0, 1fr); gap: 14px; padding: 12px; }
-.found .cover-title { font-size: 0.8rem; }
+.found .cover { padding: 9px 7px; }
+.found .cover.photo { padding: 0; }
+.found .cover-title { font-size: 0.72rem; }
+.found .cover-author { font-size: 0.62rem; }
 .found .rec-body { display: flex; flex-direction: column; align-items: flex-start; }
 .found h3 { margin-top: 0; font-size: 1.08rem; }
 .found p { margin: 0 0 4px; font-size: 0.88rem; }
@@ -680,6 +683,7 @@ html:has(.edit-bar) { scroll-padding-top: calc(76px + env(safe-area-inset-top));
 .choosing .matches { min-height: 336px; margin: 12px 0 0; }
 .choosing .matches button { background: var(--card); }
 .choosing .matches .cover { flex-basis: 46px; }
+.choosing .matches .cover:not(.photo) { padding: 5px 3px 3px 5px; }
 .choosing .matches .cover .cover-title { font-size: 0.5rem; line-height: 1.15; }
 .ages { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
 .ages button { min-height: 52px; background: var(--card); border-color: transparent; font-size: 1.1rem; }
